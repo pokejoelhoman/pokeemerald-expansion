@@ -36,7 +36,9 @@ enum Screen {
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
     u16 pic, newMove, prize, second;
-    u32 money, xp, target[PARTY_SIZE];
+    u32 bonuses, target[PARTY_SIZE];
+    struct RunRewards rewards;
+    u32 earned[PARTY_SIZE];
     bool8 bonus, stats, team, dirty;
     u8 learnIndex;
     MainCallback next;
@@ -222,6 +224,55 @@ static const u32 *Growth(struct Pokemon *mon)
     return gExperienceTables[gSpeciesInfo[GetMonData(mon, MON_DATA_SPECIES)].growthRate];
 }
 
+// Snapshot equipment before battle so switching, fainting and item changes
+// cannot remove a bonus or grant a second copy of it.
+u32 RunHeldBonuses(void)
+{
+    u32 bonuses = 0;
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+    {
+        switch (GetMonData(&TEAM[i], MON_DATA_HELD_ITEM))
+        {
+        case ITEM_AMULET_COIN: bonuses |= RUN_AMULET_COIN; break;
+        case ITEM_EXP_SHARE: bonuses |= RUN_EXP_SHARE; break;
+        case ITEM_MACHO_BRACE: bonuses |= RUN_MACHO_BRACE; break;
+        }
+    }
+    return bonuses;
+}
+
+void RunRecordPayDay(void)
+{
+    UI.bonuses |= RUN_PAY_DAY;
+}
+
+struct RunRewards RunCalculateRewards(u32 bonuses)
+{
+    struct RunRewards rewards = {};
+    bool32 boss = gRunOpponent >= BROCK;
+    rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
+    rewards.baseMoney = (200 + RUN.floor * 10) * (boss ? 2 : 1);
+    if (bonuses & RUN_EXP_SHARE)
+        rewards.xpPercent = 5;
+    if (bonuses & RUN_AMULET_COIN)
+        rewards.moneyPercent += 10;
+    if (bonuses & RUN_PAY_DAY)
+        rewards.moneyPercent += 15;
+    rewards.xp = rewards.baseXp * (100 + rewards.xpPercent) / 100;
+    rewards.money = rewards.baseMoney * (100 + rewards.moneyPercent) / 100;
+
+    u32 total = 0;
+    for (u32 i = 0; i < NUM_STATS; i++)
+        total += RUN.evs[i];
+    rewards.stat = gRunOpponents[gRunOpponent].stat;
+    u32 gain = boss ? 8 : 4;
+    if (bonuses & RUN_MACHO_BRACE)
+        gain *= 2;
+    if (total < 510)
+        rewards.evGain = min(gain, min(510 - total, 255u - RUN.evs[rewards.stat]));
+    return rewards;
+}
+
 static void StartLevels(bool32 bonus, u32 slot)
 {
     UI.bonus = bonus;
@@ -229,13 +280,8 @@ static void StartLevels(bool32 bonus, u32 slot)
     if (!bonus)
     {
         HealPlayerParty();
-        u32 total = 0;
-        for (u32 i = 0; i < NUM_STATS; i++)
-            total += RUN.evs[i];
-        u8 *ev = &RUN.evs[gRunOpponents[gRunOpponent].stat];
-        u32 gain = gRunOpponent >= BROCK ? 8 : 4;
-        *ev += min(gain, min(510 - total, 255u - *ev));
-        UI.xp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
+        UI.rewards = RunCalculateRewards(UI.bonuses);
+        RUN.evs[UI.rewards.stat] += UI.rewards.evGain;
     }
     for (u32 i = 0; i < TEAM_SIZE; i++)
     {
@@ -244,7 +290,10 @@ static void StartLevels(bool32 bonus, u32 slot)
         const u32 *curve = Growth(mon);
         u32 exp = GetMonData(mon, MON_DATA_EXP);
         if (!bonus)
-            exp = min(exp + UI.xp, curve[MAX_LEVEL]);
+        {
+            UI.earned[i] = min(UI.rewards.xp, curve[MAX_LEVEL] - exp);
+            exp += UI.earned[i];
+        }
         else if (slot == i)
             exp = curve[min(MAX_LEVEL, GetMonData(mon, MON_DATA_LEVEL) + 2)];
         UI.target[i] = exp;
@@ -306,8 +355,9 @@ static void Progress(void)
 static void Pay(void)
 {
     u32 id = gRunOpponent;
-    UI.money = (200 + RUN.floor * 10) * (id >= BROCK ? 2 : 1);
-    AddMoney(&gSaveBlock1Ptr->money, UI.money);
+    u32 before = GetMoney(&gSaveBlock1Ptr->money);
+    AddMoney(&gSaveBlock1Ptr->money, UI.rewards.money);
+    UI.rewards.money = GetMoney(&gSaveBlock1Ptr->money) - before;
     if (id >= BROCK && id <= VIRIDIAN)
         FlagSet(FLAG_BADGE01_GET + id - BROCK);
     UI.prize = gRunOpponents[id].item;
@@ -324,15 +374,14 @@ static void Pay(void)
     if (RUN.floor == 100)
     {
         RUN.phase = RUN_WON;
-        Go(FINISH);
     }
     else
     {
         // Advance once before saving. Retrying a save must never repeat Pay.
         RUN.floor++;
         RUN.phase = RUN.floor % 5 == 3 ? RUN_REWARD : RUN_PREP;
-        Go(SAVE_WIN);
     }
+    Go(SAVE_WIN);
 }
 
 static void Print(u32 x, u32 y, const u8 *text)
@@ -456,6 +505,27 @@ static void DrawDraft(void)
         Print(4 + 105 * (i % 2), 105 + 17 * (i / 2), GetMoveName(GetMonData(mon, MON_DATA_MOVE1 + i)));
 }
 
+static void DrawRewardLine(u32 y, const u8 *label, u32 base, u32 percent, u32 total, bool32 money)
+{
+    u8 bonus[16];
+    u8 *end = StringCopy(bonus, T("{COLOR BLUE}+"));
+    end = ConvertIntToDecimalStringN(end, percent, STR_CONV_MODE_LEFT_ALIGN, 3);
+    StringCopy(end, T("%"));
+    Print(4, y, label);
+    if (money)
+    {
+        Money(66, y, base);
+        Money(166, y, total);
+    }
+    else
+    {
+        Number(66, y, base);
+        Number(166, y, total);
+    }
+    Print(111, y, bonus);
+    Print(149, y, T("="));
+}
+
 static void Draw(void)
 {
     RemovePic();
@@ -509,20 +579,42 @@ static void Draw(void)
         Row(119, T("Skip new move"));
         break;
     case REPORT:
-        Print(4, 4, T("{COLOR BLUE}Victory!  Team restored."));
-        Number(4, 29, UI.xp);
-        Print(62, 29, T("EXP each"));
-        Money(4, 49, UI.money);
-        Print(62, 49, T("prize money"));
+    {
+        static const u8 stats[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
+        const struct RunRewards *r = &UI.rewards;
+        Row(120, T("Continue"));
+        Print(126, 120, UI.stats ? T("R  Rewards") : T("R  Party EXP"));
+        if (UI.stats)
+        {
+            Print(4, 0, T("{COLOR BLUE}EXP gained"));
+            for (u32 i = 0; i < TEAM_SIZE; i++)
+            {
+                u32 y = 18 + 16 * i;
+                Print(4, y, GetSpeciesName(GetMonData(&TEAM[i], MON_DATA_SPECIES)));
+                Number(100, y, UI.earned[i]);
+                if (UI.earned[i] < r->xp)
+                    Print(155, y, T("Lv. 100"));
+            }
+            break;
+        }
+        Print(4, 0, T("{COLOR BLUE}Victory!  Team restored."));
+        DrawRewardLine(22, T("EXP each"), r->baseXp, r->xpPercent, r->xp, FALSE);
+        DrawRewardLine(40, T("Money"), r->baseMoney, r->moneyPercent, r->money, TRUE);
+        Print(4, 58, T("EV bank"));
+        Print(66, 58, stats[r->stat]);
+        Print(111, 58, T("+"));
+        Number(119, 58, r->evGain);
+        if (UI.bonuses & RUN_MACHO_BRACE)
+            Print(144, 58, T("Macho Brace"));
         if (UI.prize)
         {
-            Print(4, 72, GetItemName(UI.prize));
+            Print(4, 78, GetItemName(UI.prize));
             if (GetItemPocket(UI.prize) == POCKET_TM_HM)
-                Print(64, 72, GetMoveName(GetItemTMHMMoveId(UI.prize)));
+                Print(64, 78, GetMoveName(GetItemTMHMMoveId(UI.prize)));
         }
-        if (UI.second) Print(4, 90, GetItemName(UI.second));
-        Row(118, T("Continue"));
+        if (UI.second) Print(4, 96, GetItemName(UI.second));
         break;
+    }
     case REWARD:
         Print(4, 0, T("{COLOR BLUE}Choose a reward"));
         Money(148, 0, GetMoney(&gSaveBlock1Ptr->money));
@@ -537,6 +629,12 @@ static void Draw(void)
         Print(4, 4, T("Choose one item"));
         for (u32 i = 0; i < 3; i++)
             Row(40 + 22 * i, GetItemName(gRunItems[i]));
+        switch (gRunItems[UI.cursor])
+        {
+        case ITEM_AMULET_COIN: Print(4, 116, T("Held: +10% prize money")); break;
+        case ITEM_EXP_SHARE: Print(4, 116, T("Held: +5% EXP for the party")); break;
+        case ITEM_MACHO_BRACE: Print(4, 116, T("Double EVs, half holder's Speed")); break;
+        }
         break;
     case MART:
         Print(4, 4, T("{COLOR BLUE}Poké Mart"));
@@ -740,7 +838,10 @@ static void SelectRow(u32 row)
         Close();
         Go(LEVELS);
         break;
-    case REPORT: Go(RUN.phase == RUN_REWARD ? REWARD : PREP); break;
+    case REPORT:
+        if (RUN.phase == RUN_WON) Go(RESULT);
+        else Go(RUN.phase == RUN_REWARD ? REWARD : PREP);
+        break;
     case REWARD: ChooseReward(row); break;
     case ITEM_PICK:
         Go(AddBagItem(gRunItems[row], 1) ? SAVE_PREP : FULL_BAG);
@@ -824,6 +925,7 @@ void RunField(void)
         Close();
         Go(BUSY);
         gSaveBlock2Ptr->optionsBattleStyle = OPTIONS_BATTLE_STYLE_SET;
+        UI.bonuses = RunHeldBonuses();
         RunLaunch();
         return;
     case BUSY: case SHOP: return;
@@ -839,7 +941,12 @@ void RunField(void)
         Draw();
         return;
     }
-    if (UI.screen == PICK && UI.cursor < 3 && TEAM_SIZE && (JOY_NEW(L_BUTTON) || (UI.team && JOY_NEW(B_BUTTON))))
+    if (UI.screen == REPORT && (JOY_NEW(R_BUTTON) || (UI.stats && JOY_NEW(B_BUTTON))))
+    {
+        UI.stats ^= 1;
+        Draw();
+    }
+    else if (UI.screen == PICK && UI.cursor < 3 && TEAM_SIZE && (JOY_NEW(L_BUTTON) || (UI.team && JOY_NEW(B_BUTTON))))
     {
         UI.team ^= 1;
         Draw();

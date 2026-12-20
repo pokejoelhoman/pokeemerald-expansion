@@ -33,6 +33,19 @@ void RunStart(void);
 void RunContinue(void);
 void RunField(void);
 void RunBattleReturn(void);
+enum RunBonus {
+    RUN_AMULET_COIN = 1 << 0,
+    RUN_EXP_SHARE = 1 << 1,
+    RUN_MACHO_BRACE = 1 << 2,
+    RUN_PAY_DAY = 1 << 3,
+};
+struct RunRewards {
+    u32 baseXp, xp, baseMoney, money;
+    u8 xpPercent, moneyPercent, evGain, stat;
+};
+u32 RunHeldBonuses(void);
+void RunRecordPayDay(void);
+struct RunRewards RunCalculateRewards(u32 bonuses);
 void RunLaunch(void);
 u8 RunPortrait(u32 opponent, u32 trainer);
 void RunGenerateEnemy(void);

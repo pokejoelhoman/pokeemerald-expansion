@@ -18,6 +18,7 @@
 #include "menu.h"
 #include "palette.h"
 #include "recorded_battle.h"
+#include "run.h"
 #include "string_util.h"
 #include "strings.h"
 #include "test_runner.h"
@@ -2723,6 +2724,9 @@ void BufferStringBattle(enum StringID stringID, enum BattlerId battler)
         }
         break;
     case STRINGID_USEDMOVE: // Pokémon used a move msg
+        // Observe actual use by either side, including misses and finishing blows.
+        if (gBattleMsgDataPtr->currentMove == MOVE_PAY_DAY && HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER))
+            RunRecordPayDay();
         if (gBattleMsgDataPtr->currentMove >= MOVES_COUNT
          && !IsZMove(gBattleMsgDataPtr->currentMove)
          && !IsMaxMove(gBattleMsgDataPtr->currentMove))

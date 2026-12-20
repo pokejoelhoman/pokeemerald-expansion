@@ -340,3 +340,52 @@ TEST("Kanto run: offers, trainers and bosses use the same 1 in 512 shiny cutoff"
         for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
             EXPECT_EQ(GetMonData(mon, field), 31);
 }
+
+TEST("Kanto run: held reward bonuses include reserves and count each item once")
+{
+    RunStart();
+    TEAM_SIZE = PARTY_SIZE;
+    const u16 items[] = {ITEM_NONE, ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE, ITEM_AMULET_COIN, ITEM_EXP_SHARE};
+    for (u32 i = 0; i < PARTY_SIZE; i++)
+    {
+        CreateMon(&TEAM[i], SPECIES_PIKACHU, 10, i, OTID_STRUCT_PLAYER_ID);
+        SetMonData(&TEAM[i], MON_DATA_HELD_ITEM, &items[i]);
+    }
+    EXPECT_EQ(RunHeldBonuses(), RUN_AMULET_COIN | RUN_EXP_SHARE | RUN_MACHO_BRACE);
+    gRunOpponent = HIKER;
+    RUN.floor = 12;
+    struct RunRewards rewards = RunCalculateRewards(RunHeldBonuses() | RUN_PAY_DAY);
+    EXPECT_EQ(rewards.baseMoney, 320);
+    EXPECT_EQ(rewards.moneyPercent, 25);
+    EXPECT_EQ(rewards.money, 400);
+    EXPECT_EQ(rewards.xpPercent, 5);
+    EXPECT_EQ(rewards.baseXp, RunXP(13) - RunXP(12));
+    EXPECT_EQ(rewards.xp, rewards.baseXp + rewards.baseXp / 20);
+    EXPECT_EQ(rewards.evGain, 8);
+    EXPECT_EQ(rewards.stat, STAT_DEF);
+    RUN.evs[rewards.stat] += rewards.evGain;
+    RunGenerateOffers();
+    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_DEF_EV), 8);
+}
+
+TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both bank caps")
+{
+    RunStart();
+    RUN.floor = 10;
+    gRunOpponent = BROCK;
+    struct RunRewards normal = RunCalculateRewards(0);
+    EXPECT_EQ(normal.money, 600);
+    EXPECT_EQ(normal.xp, normal.baseXp);
+    EXPECT_EQ(normal.evGain, 8);
+    EXPECT_EQ(RunCalculateRewards(RUN_AMULET_COIN).money, 660);
+    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY).money, 690);
+    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY | RUN_AMULET_COIN).money, 750);
+    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 16);
+    RUN.evs[STAT_DEF] = 250;
+    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 5);
+    RUN.evs[STAT_HP] = 255;
+    RUN.evs[STAT_ATK] = 3;
+    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 2);
+    RUN.evs[STAT_ATK] = 5;
+    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 0);
+}

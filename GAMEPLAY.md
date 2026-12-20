@@ -47,6 +47,19 @@ Selecting a category saves it immediately. Continue reopens that category with t
 
 Ordinary wins pay 200 plus 10 times the battle number. Major fights pay double. For example, the first two wins pay 430 total. TMs cost 2,000, 3,500 or 6,000 and are single-use. HMs can be reused and forgotten. Evolution stones and the Linking Cord cost 2,500 each. Use the cord on Kadabra, Machoke, Graveler or Haunter. Rare Candy costs 4,000. The six medicines are Full Heal, Hyper Potion, Max Potion, Full Restore, Revive and Max Revive.
 
+## Victory bonuses
+
+Three items from the item reward pool benefit the whole party. Equip them before battle. Each effect counts once, even if multiple partners hold the same item. The holder can stay on the bench or faint.
+
+| Bonus | Effect on a win |
+| --- | --- |
+| Amulet Coin | Adds 10% to prize money. |
+| Pay Day | Adds 15% to prize money if either side uses it, once per fight. With Amulet Coin the total bonus is 25%. |
+| Exp. Share | Adds 5% to each party member’s battle EXP. It does not change the two-level reward or Rare Candies. |
+| Macho Brace | Doubles the shared EV deposit to 8 for a normal fight or 16 for a boss, subject to the usual caps. The holder’s Speed is halved in battle. |
+
+Percentages apply to the base award, including the higher boss payout. The game rounds down once. The victory screen shows the calculation and the actual EV deposit. Press **R** to see each partner’s EXP gain after the level 100 cap.
+
 ## The boss schedule
 
 Each trainer has a team power budget that increases with level. A level 5 Pinsir takes the whole budget, while a midgame Growlithe leaves room for more teammates. The game rates the form that enters battle, so Arcanine costs more when it becomes eligible. These ratings only affect enemy team selection and levels.

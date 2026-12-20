@@ -4,7 +4,7 @@ Open the GBA file in an emulator with battery saves enabled. Use a fresh save fo
 
 ## Playing a run
 
-Use Up and Down to move the cursor, A to select and B to back out where offered. Press R in the lab to switch between moves and stats. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
+Use Up and Down to move the cursor, A to select and B to back out where offered. In the lab, press L to compare the offers with your current team and levels. Press L again to return. Press R to switch between moves and stats. Red marks a stat raised by nature and blue marks a lowered stat. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
 
 - Win by clearing 100 battles. A whiteout or confirmed forfeit ends the run.
 - Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. Choose **Next battle → Save and battle** to lock in your decisions.

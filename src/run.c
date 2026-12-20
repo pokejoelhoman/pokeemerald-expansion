@@ -22,6 +22,7 @@
 #include "sound.h"
 #include "string_util.h"
 #include "trainer_pokemon_sprites.h"
+#include "constants/characters.h"
 #include "constants/items.h"
 #include "constants/maps.h"
 #include "constants/songs.h"
@@ -35,7 +36,7 @@ struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
     u16 pic, newMove, prize, second;
     u32 money, xp, target[PARTY_SIZE];
-    bool8 bonus, stats, dirty;
+    bool8 bonus, stats, team, dirty;
     u8 learnIndex;
     MainCallback next;
 };
@@ -83,7 +84,7 @@ u32 RunPrice(u32 item)
 static void Go(enum Screen screen)
 {
     UI.screen = screen;
-    UI.cursor = UI.count = UI.stats = 0;
+    UI.cursor = UI.count = UI.stats = UI.team = 0;
     UI.dirty = TRUE;
 }
 
@@ -324,6 +325,13 @@ static void Number(u32 x, u32 y, u32 value)
     Print(x, y, buf);
 }
 
+static void Money(u32 x, u32 y, u32 value)
+{
+    u8 buf[MAX_MONEY_DIGITS + 2] = {CHAR_CURRENCY};
+    ConvertIntToDecimalStringN(buf + 1, value, STR_CONV_MODE_LEFT_ALIGN, MAX_MONEY_DIGITS);
+    Print(x, y, buf);
+}
+
 static void Row(u32 y, const u8 *text)
 {
     if (UI.cursor == UI.count++)
@@ -346,12 +354,52 @@ static void ShowPic(u32 species, bool32 shiny, u32 pid)
         gSprites[UI.pic].oam.priority = 0;
 }
 
+static void DrawDraftTeam(void)
+{
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+    {
+        u32 x = 4 + (i % 2) * 110, y = 90 + (i / 2) * 17;
+        u8 level[8];
+        u8 *end = StringCopy(level, T("Lv."));
+        ConvertIntToDecimalStringN(end, GetMonData(&TEAM[i], MON_DATA_LEVEL), STR_CONV_MODE_LEFT_ALIGN, 3);
+        AddTextPrinterParameterized(UI.window, FONT_SMALL, GetSpeciesName(GetMonData(&TEAM[i], MON_DATA_SPECIES)), x, y, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(UI.window, FONT_SMALL, level, x + 70, y, TEXT_SKIP_DRAW, NULL);
+    }
+}
+
+static void DrawDraftStats(struct Pokemon *mon)
+{
+    static const u8 labels[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
+    const struct NatureInfo *nature = &gNaturesInfo[GetMonData(mon, MON_DATA_HIDDEN_NATURE)];
+    for (u32 i = 0; i < NUM_STATS; i++)
+    {
+        u32 x = 4 + 72 * (i % 3), y = 105 + 17 * (i / 3);
+        u8 colors[] = {TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
+        u8 value[5];
+        if (i != STAT_HP && nature->statUp != nature->statDown)
+        {
+            if (i == nature->statUp)
+                colors[1] = TEXT_COLOR_RED;
+            else if (i == nature->statDown)
+                colors[1] = TEXT_COLOR_BLUE;
+        }
+        ConvertIntToDecimalStringN(value, GetMonData(mon, MON_DATA_MAX_HP + i), STR_CONV_MODE_LEFT_ALIGN, 3);
+        AddTextPrinterParameterized3(UI.window, FONT_NORMAL, x, y, colors, TEXT_SKIP_DRAW, labels[i]);
+        AddTextPrinterParameterized3(UI.window, FONT_NORMAL, x + 30, y, colors, TEXT_SKIP_DRAW, value);
+    }
+}
+
 static void DrawDraft(void)
 {
     Print(4, 0, T("{COLOR BLUE}OAK'S LAB"));
-    Print(88, 0, T("Pick"));
-    Number(116, 0, RUN.phase == RUN_DRAFT ? RUN.draft + 1 : 1);
-    Print(146, 0, UI.stats ? T("R  Moves") : T("R  Stats"));
+    if (RUN.phase == RUN_DRAFT)
+        Number(74, 0, RUN.draft + 1);
+    if (UI.cursor < 3)
+    {
+        if (TEAM_SIZE)
+            Print(98, 0, UI.team ? T("{COLOR BLUE}L  Back") : T("L  Team"));
+        Print(161, 0, UI.stats && !UI.team ? T("R  Moves") : T("R  Stats"));
+    }
     for (u32 i = 0; i < 3; i++)
     {
         Row(20 + 17 * i, GetSpeciesName(GetMonData(&gRunOffers[i], MON_DATA_SPECIES)));
@@ -361,9 +409,17 @@ static void DrawDraft(void)
     if (TEAM_SIZE == PARTY_SIZE)
         Row(71, T("Keep current team"));
     if (UI.cursor >= 3)
+    {
+        DrawDraftTeam();
         return;
+    }
     struct Pokemon *mon = &gRunOffers[UI.cursor];
     ShowPic(GetMonData(mon, MON_DATA_SPECIES), GetMonData(mon, MON_DATA_IS_SHINY), GetMonData(mon, MON_DATA_PERSONALITY));
+    if (UI.team)
+    {
+        DrawDraftTeam();
+        return;
+    }
     Print(4, 88, gNaturesInfo[GetNature(mon)].name);
     Print(74, 88, T("Lv."));
     Number(94, 88, GetMonData(mon, MON_DATA_LEVEL));
@@ -371,13 +427,7 @@ static void DrawDraft(void)
     Number(154, 88, GetMonData(mon, MON_DATA_HP));
     if (UI.stats)
     {
-        static const u8 labels[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
-        for (u32 i = 0; i < NUM_STATS; i++)
-        {
-            u32 x = 4 + 72 * (i % 3), y = 105 + 17 * (i / 3);
-            Print(x, y, labels[i]);
-            Number(x + 30, y, GetMonData(mon, MON_DATA_MAX_HP + i));
-        }
+        DrawDraftStats(mon);
         return;
     }
     for (u32 i = 0; i < MAX_MON_MOVES; i++)
@@ -436,7 +486,7 @@ static void Draw(void)
         Print(4, 4, T("{COLOR BLUE}Victory!  Team restored."));
         Number(4, 29, UI.xp);
         Print(62, 29, T("EXP each"));
-        Number(4, 49, UI.money);
+        Money(4, 49, UI.money);
         Print(62, 49, T("prize money"));
         if (UI.prize)
         {
@@ -479,7 +529,7 @@ static void Draw(void)
         if (UI.pic < MAX_SPRITES)
             gSprites[UI.pic].oam.priority = 0;
         Print(4, 42, T("Money"));
-        Number(52, 42, GetMoney(&gSaveBlock1Ptr->money));
+        Money(52, 42, GetMoney(&gSaveBlock1Ptr->money));
         if (UI.screen == PREP)
         {
             Row(68, T("Next battle"));
@@ -688,9 +738,15 @@ void RunField(void)
         Draw();
         return;
     }
-    if (UI.screen == PICK && JOY_NEW(R_BUTTON))
+    if (UI.screen == PICK && UI.cursor < 3 && TEAM_SIZE && (JOY_NEW(L_BUTTON) || (UI.team && JOY_NEW(B_BUTTON))))
     {
-        UI.stats ^= 1;
+        UI.team ^= 1;
+        Draw();
+    }
+    else if (UI.screen == PICK && UI.cursor < 3 && JOY_NEW(R_BUTTON))
+    {
+        UI.stats = UI.team || !UI.stats;
+        UI.team = FALSE;
         Draw();
     }
     else if (JOY_NEW(DPAD_UP | DPAD_DOWN))

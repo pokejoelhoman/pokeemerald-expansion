@@ -1,7 +1,4 @@
 TrainerTower_1F_Frlg_MapScripts::
-	map_script MAP_SCRIPT_ON_RESUME, TrainerTower_OnResume
-	map_script MAP_SCRIPT_ON_TRANSITION, TrainerTower_OnTransition
-	map_script MAP_SCRIPT_ON_FRAME_TABLE, TrainerTower_OnFrame
 	.byte 0
 
 @ All Trainer Tower floors/roof share these scripts for their object events

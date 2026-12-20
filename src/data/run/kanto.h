@@ -1,0 +1,70 @@
+// Pools list the strongest form. We walk back to the legal stage at the rolled level.
+#define ENTRY(id, label, trainerId, statId, prize, ...) \
+    [id] = {COMPOUND_STRING(label), TRAINER_##trainerId, ITEM_##prize, STAT_##statId, {__VA_ARGS__}}
+const struct Encounter gRunOpponents[] =
+{
+    ENTRY(BUG_CATCHER,"Bug Catcher",NONE,SPEED,NONE,12,15,47,49,123,127),
+    ENTRY(HIKER,"Hiker",NONE,DEF,NONE,76,95,112,68,57,28,51),
+    ENTRY(LASS,"Lass",NONE,HP,NONE,36,40,45,31,18,34),
+    ENTRY(SCIENTIST,"Scientist",NONE,SPATK,NONE,82,101,89,110),
+    ENTRY(TEAM_ROCKET,"Rocket",NONE,ATK,NONE,20,24,42,110,28,53),
+    ENTRY(COOLTRAINER,"Cooltrainer",NONE,SPDEF,NONE,9,6,3,59,65,130,103,134,135),
+    ENTRY(BIKER,"Biker",NONE,ATK,NONE,89,110,24,34),
+    ENTRY(SWIMMER,"Swimmer",NONE,SPEED,NONE,62,91,121,119,73,117,55,87),
+    ENTRY(PSYCHIC,"Psychic",NONE,SPATK,NONE,65,97,80,103,122),
+    ENTRY(BIRD_KEEPER,"Bird Keeper",NONE,SPEED,NONE,18,22,85,83,42),
+    ENTRY(BLACK_BELT,"Black Belt",NONE,ATK,NONE,68,57,106,107),
+    ENTRY(FISHERMAN,"Fisherman",NONE,HP,NONE,130,119,73,99,117,91),
+    ENTRY(BROCK,"Brock",LEADER_BROCK,DEF,TM39,95,76,38,42),
+    ENTRY(MISTY,"Misty",LEADER_MISTY,SPEED,TM03,121,55,119,87),
+    ENTRY(SURGE,"Lt. Surge",LEADER_LT_SURGE,ATK,TM34,26,101,82),
+    ENTRY(ERIKA,"Erika",LEADER_ERIKA,SPDEF,TM19,45,71,114,103),
+    ENTRY(KOGA,"Koga",LEADER_KOGA,SPEED,TM06,110,89,49,42),
+    ENTRY(SABRINA,"Sabrina",LEADER_SABRINA,SPATK,TM04,65,97,122,80),
+    ENTRY(BLAINE,"Blaine",LEADER_BLAINE,SPATK,TM38,59,78,38,126),
+    ENTRY(VIRIDIAN,"Giovanni - Gym",LEADER_GIOVANNI,DEF,TM26,112,51,31,34),
+    ENTRY(HIDEOUT,"Giovanni - Hideout",BOSS_GIOVANNI,HP,NONE,53,95,112,115),
+    ENTRY(SILPH,"Giovanni - Silph",BOSS_GIOVANNI_2,ATK,NONE,34,31,112,110,53),
+    ENTRY(ANNE,"Blue - S.S. Anne",RIVAL_SS_ANNE_SQUIRTLE,SPEED,NONE,9,18,65,20),
+    ENTRY(BLUE_SILPH,"Blue - Silph",RIVAL_SILPH_SQUIRTLE,SPATK,NONE,9,18,65,59,103,130),
+    ENTRY(LORELEI,"Lorelei",ELITE_FOUR_LORELEI,SPDEF,HM03,131,87,91,124,80),
+    ENTRY(BRUNO,"Bruno",ELITE_FOUR_BRUNO,ATK,HM04,68,95,106,107),
+    ENTRY(AGATHA,"Agatha",ELITE_FOUR_AGATHA,SPDEF,HM05,94,42,24,110),
+    ENTRY(LANCE,"Lance",ELITE_FOUR_LANCE,ATK,HM02,149,130,142,6),
+    ENTRY(KOICHI,"Koichi",BLACK_BELT_KOICHI,ATK,TM31,106,107,68,57),
+    ENTRY(SLEEPER,"Snorlax",FISHERMAN_DALE,HP,LEFTOVERS,143),
+    ENTRY(GHOST_BOSS,"Marowak Ghost",PSYCHIC_JOHAN,DEF,MAX_REVIVE,105,94,92,93),
+    ENTRY(ACE_M,"Samuel",COOLTRAINER_SAMUEL,ATK,REVIVE,149,143,68,128,121),
+    ENTRY(ACE_F,"Mary",COOLTRAINER_MARY,SPDEF,REVIVE,65,131,135,103,94),
+    ENTRY(BIRDS,"Legendary birds",BIRD_KEEPER_SEBASTIAN,SPATK,FULL_RESTORE,144,145,146),
+    ENTRY(CHAMPION,"Champion Blue",CHAMPION_FIRST_SQUIRTLE,SPEED,FULL_RESTORE,18,65,112,59,103,9),
+    ENTRY(FINAL_BOSS,"Mewtwo",SCIENTIST_TED,SPATK,MASTER_BALL,150),
+};
+#undef ENTRY
+
+static const u16 *const sTrainers[] =
+{
+#include "trainers.inc"
+};
+
+// Indexed by Kanto number. A missing entry is a base form.
+// Non-level methods require a legal precursor, with no extra level cost.
+struct Stage { u8 previous, level; };
+static const struct Stage sStage[152] =
+{
+    [2]={1,16}, [3]={2,32}, [5]={4,16}, [6]={5,36}, [8]={7,16}, [9]={8,36},
+    [11]={10,7}, [12]={11,10}, [14]={13,7}, [15]={14,10}, [17]={16,18}, [18]={17,36},
+    [20]={19,20}, [22]={21,20}, [24]={23,22}, [26]={25,5}, [28]={27,22},
+    [30]={29,16}, [31]={30,16}, [33]={32,16}, [34]={33,16}, [36]={35,5},
+    [38]={37,5}, [40]={39,5}, [42]={41,22}, [44]={43,21}, [45]={44,21},
+    [47]={46,24}, [49]={48,31}, [51]={50,26}, [53]={52,28}, [55]={54,33},
+    [57]={56,28}, [59]={58,5}, [61]={60,25}, [62]={61,25}, [64]={63,16},
+    [65]={64,16}, [67]={66,28}, [68]={67,28}, [70]={69,21}, [71]={70,21},
+    [73]={72,30}, [75]={74,25}, [76]={75,25}, [78]={77,40}, [80]={79,37},
+    [82]={81,30}, [85]={84,31}, [87]={86,34}, [89]={88,38}, [91]={90,5},
+    [93]={92,25}, [94]={93,25}, [97]={96,26}, [99]={98,28}, [101]={100,30},
+    [103]={102,5}, [105]={104,28}, [110]={109,35}, [112]={111,42},
+    [117]={116,32}, [119]={118,33}, [121]={120,5}, [130]={129,20},
+    [134]={133,5}, [135]={133,5}, [136]={133,5}, [139]={138,40}, [141]={140,40},
+    [148]={147,30}, [149]={148,55},
+};

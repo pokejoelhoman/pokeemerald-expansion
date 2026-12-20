@@ -1,4 +1,6 @@
 #include "global.h"
+#include "run.h"
+#include "data.h"
 #include "battle.h"
 #include "battle_main.h"
 #include "battle_setup.h"
@@ -362,21 +364,48 @@ void CallTrainerTowerFunc(void)
 
 u8 GetTrainerTowerOpponentClass(void)
 {
-    return gFacilityClassToTrainerClass[sTrainerTowerOpponent->facilityClass];
+    if (gRunOpponent == SLEEPER || gRunOpponent == GHOST_BOSS || gRunOpponent == BIRDS || gRunOpponent == FINAL_BOSS)
+        return TRAINER_CLASS_BOSS_FRLG;
+    return gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerClass;
 }
 
 void GetTrainerTowerOpponentName(u8 *dest)
 {
-    StringCopyN(dest, sTrainerTowerOpponent->name, 11);
+    if (gRunOpponent < BROCK)
+        StringCopy(dest, gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerName);
+    else if (gRunOpponent == ANNE || gRunOpponent == BLUE_SILPH || gRunOpponent == CHAMPION)
+        StringCopy(dest, COMPOUND_STRING("Blue"));
+    else if (gRunOpponent >= VIRIDIAN && gRunOpponent <= SILPH)
+        StringCopy(dest, COMPOUND_STRING("Giovanni"));
+    else if (gRunOpponent == BIRDS)
+        StringCopy(dest, COMPOUND_STRING("Bird trio"));
+    else if (gRunOpponent == GHOST_BOSS)
+        StringCopy(dest, COMPOUND_STRING("Ghost"));
+    else
+        StringCopy(dest, gRunOpponents[gRunOpponent].name);
 }
 
 u8 GetTrainerTowerTrainerFrontSpriteId(void)
 {
-    return gFacilityClassToPicIndex[sTrainerTowerOpponent->facilityClass];
+    return RunPortrait(gRunOpponent, gRunTrainer);
+}
+
+u8 RunPortrait(u32 opponent, u32 trainer)
+{
+    switch (opponent)
+    {
+    case SLEEPER: return TRAINER_PIC_RUN_SNORLAX;
+    case GHOST_BOSS: return TRAINER_PIC_RUN_GHOST;
+    case BIRDS: return TRAINER_PIC_RUN_BIRDS;
+    case FINAL_BOSS: return TRAINER_PIC_RUN_MEWTWO;
+    default: return gTrainers[DIFFICULTY_NORMAL][trainer].trainerPic;
+    }
 }
 
 void InitTrainerTowerBattleStruct(void)
 {
+    if (RUN.version == RUN_VERSION)
+        return;
     u16 trainerId;
     int i;
 
@@ -408,11 +437,18 @@ void InitTrainerTowerBattleStruct(void)
 
 void FreeTrainerTowerBattleStruct(void)
 {
+    if (RUN.version == RUN_VERSION)
+        return;
     FREE_AND_SET_NULL(sTrainerTowerOpponent);
 }
 
 void GetTrainerTowerOpponentWinText(u8 *dest, u8 opponentIdx)
 {
+    if (RUN.version == RUN_VERSION)
+    {
+        StringCopy(dest, COMPOUND_STRING("Better luck next time!"));
+        return;
+    }
     VarSet(VAR_TEMP_3, opponentIdx);
     TrainerTowerGetOpponentTextColor(sTrainerTowerOpponent->battleType, sTrainerTowerOpponent->facilityClass);
     if (opponentIdx == 0)
@@ -423,6 +459,11 @@ void GetTrainerTowerOpponentWinText(u8 *dest, u8 opponentIdx)
 
 void GetTrainerTowerOpponentLoseText(u8 *dest, u8 opponentIdx)
 {
+    if (RUN.version == RUN_VERSION)
+    {
+        StringCopy(dest, COMPOUND_STRING("Well played!"));
+        return;
+    }
     VarSet(VAR_TEMP_3, opponentIdx);
     TrainerTowerGetOpponentTextColor(sTrainerTowerOpponent->battleType, sTrainerTowerOpponent->facilityClass);
     if (opponentIdx == 0)
@@ -640,7 +681,7 @@ static void TrainerTowerGetOpponentTextColor(u8 challengeType, u8 facilityClass)
 
 static void CB2_EndTrainerTowerBattle(void)
 {
-    SetMainCallback2(CB2_ReturnToFieldContinueScriptPlayMapMusic);
+    RunBattleReturn();
 }
 
 static void Task_DoTrainerTowerBattle(u8 taskId)
@@ -652,6 +693,17 @@ static void Task_DoTrainerTowerBattle(u8 taskId)
         SetMainCallback2(CB2_InitBattle);
         DestroyTask(taskId);
     }
+}
+
+void RunLaunch(void)
+{
+    RunGenerateEnemy();
+    memset(&gTrainerBattleParameter, 0, sizeof(gTrainerBattleParameter));
+    TRAINER_BATTLE_PARAM.opponentA = TRAINER_NONE;
+    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
+    CreateTask(Task_DoTrainerTowerBattle, 1);
+    PlayMapChosenOrBattleBGM(0);
+    BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL));
 }
 
 static void DoTrainerTowerBattle(void)

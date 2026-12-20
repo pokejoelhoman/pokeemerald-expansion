@@ -1,0 +1,718 @@
+#include "global.h"
+#include "battle.h"
+#include "data.h"
+#include "event_data.h"
+#include "evolution_scene.h"
+#include "field_screen_effect.h"
+#include "item.h"
+#include "item_menu.h"
+#include "main_menu.h"
+#include "menu.h"
+#include "money.h"
+#include "move.h"
+#include "new_game.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
+#include "run.h"
+#include "save.h"
+#include "script.h"
+#include "script_pokemon_util.h"
+#include "shop.h"
+#include "sound.h"
+#include "string_util.h"
+#include "trainer_pokemon_sprites.h"
+#include "constants/items.h"
+#include "constants/maps.h"
+#include "constants/songs.h"
+
+enum Screen {
+    INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, STAGE, SAVE_FIGHT,
+    LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
+    MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID
+};
+struct RunUi {
+    u8 screen, cursor, count, window, pick, replace, slot, retry;
+    u16 pic, newMove, prize, second;
+    u32 money, xp, target[PARTY_SIZE];
+    bool8 bonus, stats, dirty;
+    u8 learnIndex;
+    MainCallback next;
+};
+static EWRAM_DATA struct RunUi sUi = {};
+#define UI sUi
+#define T(x) COMPOUND_STRING(x)
+
+static const u16 sStock[] = {
+    ITEM_FULL_HEAL, ITEM_HYPER_POTION, ITEM_MAX_POTION, ITEM_FULL_RESTORE,
+    ITEM_REVIVE, ITEM_MAX_REVIVE, ITEM_RARE_CANDY, ITEM_LINKING_CORD,
+    ITEM_FIRE_STONE, ITEM_WATER_STONE, ITEM_THUNDER_STONE, ITEM_LEAF_STONE,
+    ITEM_MOON_STONE, ITEM_SUN_STONE, ITEM_NONE
+};
+static const u16 sMachines[] = {
+    ITEM_TM01, ITEM_TM02, ITEM_TM03, ITEM_TM04, ITEM_TM05, ITEM_TM06, ITEM_TM07, ITEM_TM08, ITEM_TM09, ITEM_TM10,
+    ITEM_TM11, ITEM_TM12, ITEM_TM13, ITEM_TM14, ITEM_TM15, ITEM_TM16, ITEM_TM17, ITEM_TM18, ITEM_TM19, ITEM_TM20,
+    ITEM_TM21, ITEM_TM22, ITEM_TM23, ITEM_TM24, ITEM_TM25, ITEM_TM26, ITEM_TM27, ITEM_TM28, ITEM_TM29, ITEM_TM30,
+    ITEM_TM31, ITEM_TM32, ITEM_TM33, ITEM_TM34, ITEM_TM35, ITEM_TM36, ITEM_TM37, ITEM_TM38, ITEM_TM39, ITEM_TM40,
+    ITEM_TM41, ITEM_TM42, ITEM_TM43, ITEM_TM44, ITEM_TM45, ITEM_TM46, ITEM_TM47, ITEM_TM48, ITEM_TM49, ITEM_TM50, ITEM_NONE
+};
+
+u32 RunPrice(u32 item)
+{
+    switch (item)
+    {
+    case ITEM_FULL_HEAL: return 400;
+    case ITEM_HYPER_POTION: return 800;
+    case ITEM_MAX_POTION: return 1200;
+    case ITEM_FULL_RESTORE: return 1800;
+    case ITEM_REVIVE: return 1500;
+    case ITEM_MAX_REVIVE: return 3000;
+    case ITEM_RARE_CANDY: return 4000;
+    case ITEM_LINKING_CORD: case ITEM_FIRE_STONE: case ITEM_WATER_STONE:
+    case ITEM_THUNDER_STONE: case ITEM_LEAF_STONE: case ITEM_MOON_STONE:
+    case ITEM_SUN_STONE: return 2500;
+    case ITEM_TM13: case ITEM_TM24: case ITEM_TM26: case ITEM_TM29:
+    case ITEM_TM30: case ITEM_TM35: case ITEM_TM36: return 6000;
+    case ITEM_TM05: case ITEM_TM07: case ITEM_TM11: case ITEM_TM12:
+    case ITEM_TM18: case ITEM_TM20: case ITEM_TM37: case ITEM_TM41:
+    case ITEM_TM45: case ITEM_TM48: case ITEM_TM49: return 2000;
+    default: return (item >= ITEM_TM01 && item <= ITEM_TM50) ? 3500 : 0;
+    }
+}
+
+static void Go(enum Screen screen)
+{
+    UI.screen = screen;
+    UI.cursor = UI.count = UI.stats = 0;
+    UI.dirty = TRUE;
+}
+
+static void InitUi(void)
+{
+    memset(&UI, 0, sizeof(UI));
+    UI.window = WINDOW_NONE;
+    UI.pic = MAX_SPRITES;
+    gSaveBlock2Ptr->optionsTextSpeed = OPTIONS_TEXT_SPEED_FAST;
+    gSaveBlock2Ptr->optionsBattleStyle = OPTIONS_BATTLE_STYLE_SET;
+}
+
+void RunStart(void)
+{
+    InitUi();
+    memset(&RUN, 0, sizeof(RUN));
+    RUN.version = RUN_VERSION;
+    RUN.phase = RUN_DRAFT;
+    RUN.floor = 1;
+    RunShuffle();
+    ZeroPlayerPartyMons();
+    ClearBag();
+    SetMoney(&gSaveBlock1Ptr->money, 0);
+    for (u32 i = 0; i < NUM_BADGES; i++)
+        FlagClear(FLAG_BADGE01_GET + i);
+    FlagSet(FLAG_SYS_POKEMON_GET);
+
+    Go(gDifferentSaveFile && gSaveFileStatus == SAVE_STATUS_OK ? OVERWRITE : INTRO);
+}
+
+void RunContinue(void)
+{
+    InitUi();
+    if (RUN.version != RUN_VERSION || RUN.floor < 1 || RUN.floor > 100 || RUN.phase < RUN_DRAFT || RUN.phase > RUN_LOST)
+    {
+        RUN.version = RUN_VERSION;
+        Go(INVALID);
+    }
+    else if (RUN.phase == RUN_DRAFT)
+    {
+        RunGenerateOffers();
+        Go(PICK);
+    }
+    else
+        Go(RUN.phase == RUN_READY ? LAUNCH : REGION);
+}
+
+static void RemovePic(void)
+{
+    if (UI.pic < MAX_SPRITES)
+        FreeAndDestroyMonPicSprite(UI.pic);
+    UI.pic = MAX_SPRITES;
+}
+
+static void Close(void)
+{
+    RemovePic();
+    if (UI.window != WINDOW_NONE)
+    {
+        ClearStdWindowAndFrameToTransparent(UI.window, TRUE);
+        RemoveWindow(UI.window);
+        UI.window = WINDOW_NONE;
+    }
+}
+
+static void Warp(u16 map, u8 x, u8 y, enum Screen screen)
+{
+    Close();
+    Go(screen);
+    SetWarpDestination(MAP_GROUP(map), MAP_NUM(map), -1, x, y);
+    DoWarp();
+}
+
+static void Tower(enum Screen screen)
+{
+    Warp(MAP_TRAINER_TOWER_1F, 8, 10, screen);
+}
+
+static void Lab(enum Screen screen)
+{
+    Warp(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB, 6, 6, screen);
+}
+
+static void Open(MainCallback next)
+{
+    Close();
+    UI.next = next;
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
+}
+
+static bool32 Save(void)
+{
+    if (TrySavingData(gDifferentSaveFile ? SAVE_OVERWRITE_DIFFERENT_FILE : SAVE_NORMAL) != SAVE_STATUS_OK)
+    {
+        UI.retry = UI.screen;
+        Go(SAVE_ERROR);
+        return FALSE;
+    }
+    gDifferentSaveFile = FALSE;
+    return TRUE;
+}
+
+void RunBattleReturn(void)
+{
+    Go(gBattleOutcome == B_OUTCOME_WON ? SETTLE : FINISH);
+    if (UI.screen == FINISH)
+        RUN.phase = RUN_LOST;
+    SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
+}
+
+void RunShopClosed(void)
+{
+    Go(MART);
+}
+
+static const u32 *Growth(struct Pokemon *mon)
+{
+    return gExperienceTables[gSpeciesInfo[GetMonData(mon, MON_DATA_SPECIES)].growthRate];
+}
+
+static void StartLevels(bool32 bonus, u32 slot)
+{
+    UI.bonus = bonus;
+    UI.slot = UI.learnIndex = 0;
+    if (!bonus)
+    {
+        HealPlayerParty();
+        u32 total = 0;
+        for (u32 i = 0; i < NUM_STATS; i++)
+            total += RUN.evs[i];
+        u8 *ev = &RUN.evs[gRunOpponents[gRunOpponent].stat];
+        u32 gain = gRunOpponent >= BROCK ? 8 : 4;
+        *ev += min(gain, min(510 - total, 255u - *ev));
+        UI.xp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
+    }
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+    {
+        struct Pokemon *mon = &TEAM[i];
+        RunApplyBank(mon);
+        const u32 *curve = Growth(mon);
+        u32 exp = GetMonData(mon, MON_DATA_EXP);
+        if (!bonus)
+            exp = min(exp + UI.xp, curve[MAX_LEVEL]);
+        else if (slot == i)
+            exp = curve[min(MAX_LEVEL, GetMonData(mon, MON_DATA_LEVEL) + 2)];
+        UI.target[i] = exp;
+    }
+    Go(LEVELS);
+}
+
+// Pause at each choice. The evolution scene owns any moves taught on evolution.
+static void Progress(void)
+{
+    if (UI.slot >= TEAM_SIZE)
+    {
+        HealPlayerParty();
+        Go(UI.bonus ? PREP : PAY);
+        return;
+    }
+    struct Pokemon *mon = &TEAM[UI.slot];
+    u32 level = GetMonData(mon, MON_DATA_LEVEL);
+    if (UI.learnIndex)
+    {
+        const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(GetMonData(mon, MON_DATA_SPECIES));
+        while (list[UI.learnIndex - 1].move != LEVEL_UP_MOVE_END)
+        {
+            struct LevelUpMove entry = list[UI.learnIndex++ - 1];
+            if (entry.level == level && GiveMoveToMon(mon, entry.move) == MON_HAS_MAX_MOVES)
+            {
+                UI.newMove = entry.move;
+                Go(LEARN);
+                return;
+            }
+        }
+        UI.learnIndex = 0;
+        bool32 cancel = TRUE;
+        enum Species to = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO);
+        if (to)
+        {
+            GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, DO_EVO);
+            Close();
+            gCB2_AfterEvolution = CB2_ReturnToFieldFadeFromBlack;
+            BeginEvolutionScene(mon, to, cancel, UI.slot);
+            return;
+        }
+    }
+    const u32 *curve = Growth(mon);
+    u32 target = UI.target[UI.slot];
+    if (level < MAX_LEVEL && curve[level + 1] <= target)
+    {
+        SetMonData(mon, MON_DATA_EXP, &curve[level + 1]);
+        UI.learnIndex = 1;
+    }
+    else
+    {
+        SetMonData(mon, MON_DATA_EXP, &target);
+        UI.slot++;
+    }
+    CalculateMonStats(mon);
+}
+
+static void Pay(void)
+{
+    u32 id = gRunOpponent;
+    UI.money = (200 + RUN.floor * 10) * (id >= BROCK ? 2 : 1);
+    AddMoney(&gSaveBlock1Ptr->money, UI.money);
+    if (id >= BROCK && id <= VIRIDIAN)
+        FlagSet(FLAG_BADGE01_GET + id - BROCK);
+    UI.prize = gRunOpponents[id].item;
+    UI.second = id == SLEEPER ? ITEM_POKE_FLUTE : ITEM_NONE;
+    if (id >= HIDEOUT && id <= BLUE_SILPH)
+    {
+        u32 level = RunLevel(RUN.floor);
+        UI.prize = level < 30 ? ITEM_HYPER_POTION : level < 50 ? ITEM_MAX_POTION : ITEM_FULL_RESTORE;
+    }
+    if (UI.prize)
+        AddBagItem(UI.prize, 1);
+    if (UI.second)
+        AddBagItem(UI.second, 1);
+    if (RUN.floor == 100)
+    {
+        RUN.phase = RUN_WON;
+        Go(FINISH);
+    }
+    else
+        Go(REPORT);
+}
+
+static void Print(u32 x, u32 y, const u8 *text)
+{
+    AddTextPrinterParameterized(UI.window, FONT_NORMAL, text, x, y, TEXT_SKIP_DRAW, NULL);
+}
+
+static void Number(u32 x, u32 y, u32 value)
+{
+    u8 buf[12];
+    ConvertIntToDecimalStringN(buf, value, STR_CONV_MODE_LEFT_ALIGN, 7);
+    Print(x, y, buf);
+}
+
+static void Row(u32 y, const u8 *text)
+{
+    if (UI.cursor == UI.count++)
+        Print(3, y, T("{COLOR RED}{RIGHT_ARROW}"));
+    Print(16, y, text);
+}
+
+static void PartyRow(u32 i)
+{
+    u32 y = 24 + i * 18;
+    Row(y, GetSpeciesName(GetMonData(&TEAM[i], MON_DATA_SPECIES)));
+    Print(120, y, T("Lv."));
+    Number(143, y, GetMonData(&TEAM[i], MON_DATA_LEVEL));
+}
+
+static void ShowPic(u32 species, bool32 shiny, u32 pid)
+{
+    UI.pic = CreateMonPicSprite(species, shiny, pid, TRUE, 185, 60, 15, TAG_NONE);
+    if (UI.pic < MAX_SPRITES)
+        gSprites[UI.pic].oam.priority = 0;
+}
+
+static void DrawDraft(void)
+{
+    Print(4, 0, T("{COLOR BLUE}OAK'S LAB"));
+    Print(88, 0, T("Pick"));
+    Number(116, 0, RUN.phase == RUN_DRAFT ? RUN.draft + 1 : 1);
+    Print(146, 0, UI.stats ? T("R  Moves") : T("R  Stats"));
+    for (u32 i = 0; i < 3; i++)
+    {
+        Row(20 + 17 * i, GetSpeciesName(GetMonData(&gRunOffers[i], MON_DATA_SPECIES)));
+        if (GetMonData(&gRunOffers[i], MON_DATA_IS_SHINY))
+            Print(97, 20 + 17 * i, T("{COLOR RED}Shiny"));
+    }
+    if (TEAM_SIZE == PARTY_SIZE)
+        Row(71, T("Keep current team"));
+    if (UI.cursor >= 3)
+        return;
+    struct Pokemon *mon = &gRunOffers[UI.cursor];
+    ShowPic(GetMonData(mon, MON_DATA_SPECIES), GetMonData(mon, MON_DATA_IS_SHINY), GetMonData(mon, MON_DATA_PERSONALITY));
+    Print(4, 88, gNaturesInfo[GetNature(mon)].name);
+    Print(74, 88, T("Lv."));
+    Number(94, 88, GetMonData(mon, MON_DATA_LEVEL));
+    Print(128, 88, T("HP"));
+    Number(154, 88, GetMonData(mon, MON_DATA_HP));
+    if (UI.stats)
+    {
+        static const u8 labels[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
+        for (u32 i = 0; i < NUM_STATS; i++)
+        {
+            u32 x = 4 + 72 * (i % 3), y = 105 + 17 * (i / 3);
+            Print(x, y, labels[i]);
+            Number(x + 30, y, GetMonData(mon, MON_DATA_MAX_HP + i));
+        }
+        return;
+    }
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        Print(4 + 105 * (i % 2), 105 + 17 * (i / 2), GetMoveName(GetMonData(mon, MON_DATA_MOVE1 + i)));
+}
+
+static void Draw(void)
+{
+    RemovePic();
+    if (UI.window == WINDOW_NONE)
+    {
+        struct WindowTemplate wt = CreateWindowTemplate(0, 1, 1, 28, 18, 15, 1);
+        UI.window = AddWindow(&wt);
+        SetStandardWindowBorderStyle(UI.window, FALSE);
+    }
+    FillWindowPixelBuffer(UI.window, PIXEL_FILL(1));
+    UI.dirty = FALSE;
+    UI.count = 0;
+    switch (UI.screen)
+    {
+    case INTRO:
+        Print(4, 4, T("{COLOR BLUE}KANTO   /   100 battles"));
+        Print(4, 32, T("Pick three partners at Oak's lab."));
+        Print(4, 52, T("Win to heal and earn EXP for all."));
+        Print(4, 72, T("A whiteout ends your run."));
+        Print(4, 92, T("Saves before every battle."));
+        Row(120, T("Choose your team"));
+        break;
+    case OVERWRITE:
+        Print(4, 8, T("Replace the existing save?"));
+        Row(48, T("No, return to title"));
+        Row(72, T("Yes, start a new game"));
+        break;
+    case PICK: DrawDraft(); break;
+    case ACCEPT: case DISCARD:
+        Print(4, 8, UI.screen == ACCEPT ? T("Add to your team?") : T("Permanently release?"));
+        Print(4, 36, GetSpeciesName(GetMonData(UI.screen == ACCEPT ? &gRunOffers[UI.pick] : &TEAM[UI.replace], MON_DATA_SPECIES)));
+        Row(76, UI.screen == ACCEPT ? T("Choose") : T("Go back"));
+        Row(98, UI.screen == ACCEPT ? T("Go back") : T("Release and replace"));
+        break;
+    case BOOST: case REPLACE:
+        Print(4, 0, UI.screen == BOOST ? T("Gain two levels") : T("Choose a partner to release"));
+        for (u32 i = 0; i < TEAM_SIZE; i++)
+            PartyRow(i);
+        break;
+    case LEARN:
+        Print(4, 0, GetSpeciesName(GetMonData(&TEAM[UI.slot], MON_DATA_SPECIES)));
+        Print(96, 0, T("wants to learn"));
+        Print(4, 18, GetMoveName(UI.newMove));
+        Print(104, 18, T("Replace a move?"));
+        for (u32 i = 0; i < 4; i++)
+            Row(40 + i * 19, GetMoveName(GetMonData(&TEAM[UI.slot], MON_DATA_MOVE1 + i)));
+        Row(119, T("Skip new move"));
+        break;
+    case REPORT:
+        Print(4, 4, T("{COLOR BLUE}Victory!  Team restored."));
+        Number(4, 29, UI.xp);
+        Print(62, 29, T("EXP each"));
+        Number(4, 49, UI.money);
+        Print(62, 49, T("prize money"));
+        if (UI.prize)
+        {
+            Print(4, 72, GetItemName(UI.prize));
+            if (GetItemPocket(UI.prize) == POCKET_TM_HM)
+                Print(64, 72, GetMoveName(GetItemTMHMMoveId(UI.prize)));
+        }
+        if (UI.second) Print(4, 90, GetItemName(UI.second));
+        Row(118, T("Continue"));
+        break;
+    case REWARD:
+        Print(4, 4, T("{COLOR BLUE}Choose a reward"));
+        Row(34, T("Recruit a Pokémon"));
+        Row(56, T("Choose an item"));
+        Row(78, T("Gain two levels"));
+        Row(100, T("Visit Poké Mart"));
+        break;
+    case ITEM_PICK:
+        Print(4, 4, T("Choose one item"));
+        for (u32 i = 0; i < 3; i++)
+            Row(40 + 22 * i, GetItemName(gRunItems[i]));
+        break;
+    case MART:
+        Print(4, 4, T("{COLOR BLUE}Poké Mart"));
+        Row(36, T("Supplies and evolution"));
+        Row(60, T("Technical Machines"));
+        Row(84, T("Leave the Mart"));
+        break;
+    case PREP: case CONFIRM:
+    {
+        u32 boss = RunBoss(RUN.floor);
+        Print(4, 0, T("{COLOR BLUE}KANTO"));
+        Print(74, 0, T("Battle"));
+        Number(116, 0, RUN.floor);
+        Print(142, 0, T("/ 100"));
+        Print(4, 20, T("Boss"));
+        Number(37, 20, RUN.floor >= 96 ? RUN.floor : ((RUN.floor + 4) / 5) * 5);
+        Print(68, 20, gRunOpponents[boss].name);
+        UI.pic = CreateTrainerPicSprite(RunPortrait(boss, gRunOpponents[boss].trainer), TRUE, 187, 95, 15, TAG_NONE);
+        if (UI.pic < MAX_SPRITES)
+            gSprites[UI.pic].oam.priority = 0;
+        Print(4, 42, T("Money"));
+        Number(52, 42, GetMoney(&gSaveBlock1Ptr->money));
+        if (UI.screen == PREP)
+        {
+            Row(68, T("Next battle"));
+            Row(90, T("Party"));
+            Row(112, T("Bag"));
+        }
+        else
+        {
+            Row(78, T("Save and battle"));
+            Row(100, T("Go back"));
+        }
+        break;
+    }
+    case RESULT:
+        Print(4, 6, RUN.phase == RUN_WON ? T("{COLOR BLUE}Kanto complete!") : T("Your team has fainted."));
+        Print(4, 32, T("Battles won"));
+        Number(105, 32, RUN.floor - (RUN.phase == RUN_LOST));
+        if (RUN.phase == RUN_WON)
+            Print(4, 60, T("Received the Master Ball!"));
+        Row(110, T("Continue"));
+        break;
+    case REGION:
+        Print(4, 10, T("Choose a region"));
+        Row(52, T("Kanto"));
+        break;
+    case SAVE_ERROR:
+        Print(4, 12, T("Could not save your run."));
+        Row(68, T("Retry"));
+        break;
+    case FULL_BAG:
+        Print(4, 12, T("No room for this item."));
+        Row(68, T("Go back"));
+        break;
+    case INVALID:
+        Print(4, 12, T("Incompatible save. Start anew."));
+        Row(68, T("Return to title"));
+        break;
+    }
+    PutWindowTilemap(UI.window);
+    CopyWindowToVram(UI.window, COPYWIN_FULL);
+}
+
+static void TakeOffer(void)
+{
+    struct Pokemon *mon = &gRunOffers[UI.pick];
+    if (TEAM_SIZE == PARTY_SIZE)
+    {
+        u32 item = GetMonData(&TEAM[UI.replace], MON_DATA_HELD_ITEM);
+        if (item && !AddBagItem(item, 1))
+        {
+            Go(FULL_BAG);
+            return;
+        }
+        TEAM[UI.replace] = *mon;
+    }
+    else
+    {
+        TEAM[TEAM_SIZE] = *mon;
+        CalculatePlayerPartyCount();
+    }
+    if (RUN.phase == RUN_DRAFT)
+    {
+        if (++RUN.draft < 3)
+            Lab(DRAFT_SAVE);
+        else
+            Tower(SAVE_FIGHT);
+    }
+    else
+        Tower(PREP);
+}
+
+static void SelectRow(u32 row)
+{
+    switch (UI.screen)
+    {
+    case OVERWRITE:
+        if (!row) Open(CB2_InitMainMenu);
+        else Go(INTRO);
+        break;
+    case INTRO: Go(DRAFT_SAVE); break;
+    case PICK:
+        if (row == 3) Tower(PREP);
+        else
+        {
+            UI.pick = row;
+            Go(ACCEPT);
+        }
+        break;
+    case ACCEPT:
+        if (row) Go(PICK);
+        else if (TEAM_SIZE == PARTY_SIZE) Go(REPLACE);
+        else TakeOffer();
+        break;
+    case REPLACE:
+        UI.replace = row;
+        Go(DISCARD);
+        break;
+    case DISCARD:
+        if (!row) Go(PICK);
+        else TakeOffer();
+        break;
+    case LEARN:
+        if (row < 4)
+        {
+            RemoveMonPPBonus(&TEAM[UI.slot], row);
+            SetMonMoveSlot(&TEAM[UI.slot], UI.newMove, row);
+        }
+        Close();
+        Go(LEVELS);
+        break;
+    case REPORT:
+        RUN.floor++;
+        if (RUN.floor % 5 == 3)
+        {
+            RunGenerateOffers();
+            Go(REWARD);
+        }
+        else Go(PREP);
+        break;
+    case REWARD:
+        if (row == 0) Lab(PICK);
+        if (row == 1) Go(ITEM_PICK);
+        if (row == 2) Go(BOOST);
+        if (row == 3) Warp(MAP_CERULEAN_CITY_MART, 3, 5, MART);
+        break;
+    case ITEM_PICK:
+        Go(AddBagItem(gRunItems[row], 1) ? PREP : FULL_BAG);
+        break;
+    case BOOST:
+        if (GetMonData(&TEAM[row], MON_DATA_LEVEL) < MAX_LEVEL)
+        {
+            Close();
+            StartLevels(TRUE, row);
+        }
+        break;
+    case MART:
+        if (row == 2) Tower(PREP);
+        else
+        {
+            Close();
+            Go(SHOP);
+            CreatePokemartMenu(row ? sMachines : sStock);
+        }
+        break;
+    case PREP:
+        if (row == 0) Go(CONFIRM);
+        else Open(row == 1 ? CB2_PartyMenuFromStartMenu : CB2_BagMenuFromStartMenu);
+        break;
+    case CONFIRM:
+        if (row) Go(PREP);
+        else Go(SAVE_FIGHT);
+        break;
+    case RESULT: Go(REGION); break;
+    case REGION:
+        Close();
+        RunStart();
+        Lab(INTRO);
+        break;
+    case SAVE_ERROR: Go(UI.retry); break;
+    case FULL_BAG: Go(gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_TRAINER_TOWER_1F) ? ITEM_PICK : PICK); break;
+    case INVALID: Open(CB2_InitMainMenu); break;
+    }
+}
+
+void RunField(void)
+{
+    if (gPaletteFade.active || ArePlayerFieldControlsLocked() || ScriptContext_IsEnabled())
+        return;
+    if (UI.next)
+    {
+        CleanupOverworldWindowsAndTilemaps();
+        SetMainCallback2(UI.next);
+        UI.next = NULL;
+        UI.dirty = TRUE;
+        return;
+    }
+    switch (UI.screen)
+    {
+    case DRAFT_SAVE:
+        if (Save())
+        {
+            RunGenerateOffers();
+            Go(PICK);
+        }
+        return;
+    case SAVE_FIGHT:
+        RUN.phase = RUN_READY;
+        if (Save()) Go(LAUNCH);
+        return;
+    case LAUNCH:
+        Close();
+        Go(BUSY);
+        gSaveBlock2Ptr->optionsBattleStyle = OPTIONS_BATTLE_STYLE_SET;
+        RunLaunch();
+        return;
+    case BUSY: case SHOP: return;
+    case SETTLE: StartLevels(FALSE, 0); return;
+    case LEVELS: Progress(); return;
+    case PAY: Pay(); return;
+    case FINISH:
+        if (Save()) Go(RESULT);
+        return;
+    }
+    if (UI.dirty)
+    {
+        Draw();
+        return;
+    }
+    if (UI.screen == PICK && JOY_NEW(R_BUTTON))
+    {
+        UI.stats ^= 1;
+        Draw();
+    }
+    else if (JOY_NEW(DPAD_UP | DPAD_DOWN))
+    {
+        UI.cursor = (UI.cursor + (JOY_NEW(DPAD_UP) ? UI.count - 1 : 1)) % UI.count;
+        PlaySE(SE_SELECT);
+        Draw();
+    }
+    else if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        SelectRow(UI.cursor);
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        switch (UI.screen)
+        {
+        case ACCEPT: case REPLACE: case DISCARD: Go(PICK); break;
+        case CONFIRM: Go(PREP); break;
+        case BOOST: Go(REWARD); break;
+        case LEARN: SelectRow(4); break;
+        case MART: Tower(PREP); break;
+        }
+    }
+}

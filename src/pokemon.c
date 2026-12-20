@@ -3277,8 +3277,12 @@ u32 GetSpeciesBaseStatTotal(enum Species species)
     return total;
 }
 
+#include "data/run/learnsets.inc"
+
 const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 {
+    if (species <= SPECIES_MEW && sKantoLevelMoves[species])
+        return sKantoLevelMoves[species];
     const struct LevelUpMove *learnset = gSpeciesInfo[SanitizeSpeciesId(species)].levelUpLearnset;
     if (learnset == NULL)
         return gSpeciesInfo[SPECIES_NONE].levelUpLearnset;
@@ -3287,6 +3291,8 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 
 const u16 *GetSpeciesTeachableLearnset(enum Species species)
 {
+    if (species <= SPECIES_MEW && sKantoTMMoves[species])
+        return sKantoTMMoves[species];
     const u16 *learnset = gSpeciesInfo[SanitizeSpeciesId(species)].teachableLearnset;
     if (learnset == NULL)
         return gSpeciesInfo[SPECIES_NONE].teachableLearnset;
@@ -4606,7 +4612,7 @@ enum Species GetEvolutionTargetSpecies(struct Pokemon *mon, enum EvolutionMode m
         return SPECIES_NONE;
     }
 
-    return targetSpecies;
+    return targetSpecies <= SPECIES_MEW ? targetSpecies : SPECIES_NONE;
 }
 
 bool8 IsMonPastEvolutionLevel(struct Pokemon *mon)

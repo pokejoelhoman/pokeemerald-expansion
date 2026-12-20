@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run.h"
 #include "item.h"
 #include "berry.h"
 #include "pokeball.h"
@@ -812,7 +813,8 @@ const u8 *GetItemName(enum Item itemId)
 
 u32 GetItemPrice(enum Item itemId)
 {
-    return gItemsInfo[SanitizeItemId(itemId)].price;
+    u32 price = RunPrice(itemId);
+    return price ? price : gItemsInfo[SanitizeItemId(itemId)].price;
 }
 
 static bool32 DoesItemHavePluralName(enum Item itemId)

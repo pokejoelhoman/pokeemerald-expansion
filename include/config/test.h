@@ -4,18 +4,6 @@
 #undef POKEMON_NAME_LENGTH
 #define POKEMON_NAME_LENGTH 12
 
-#undef P_MEGA_EVOLUTIONS
-#define P_MEGA_EVOLUTIONS                TRUE
-#undef P_PRIMAL_REVERSIONS
-#define P_PRIMAL_REVERSIONS              TRUE
-#undef P_ULTRA_BURST_FORMS
-#define P_ULTRA_BURST_FORMS              TRUE
-#undef P_GIGANTAMAX_FORMS
-#define P_GIGANTAMAX_FORMS               TRUE
-#undef P_TERA_FORMS
-#define P_TERA_FORMS                     TRUE
-#undef P_FUSION_FORMS
-#define P_FUSION_FORMS                   TRUE
 #undef P_ALOLAN_FORMS
 #define P_ALOLAN_FORMS                   TRUE
 #undef P_GALARIAN_FORMS

@@ -1117,8 +1117,17 @@ struct Bag
     struct ItemSlot berries[BAG_BERRIES_COUNT];
 };
 
+struct RunSave
+{
+    u32 version, seed;
+    u8 phase, floor, draft, region;
+    u8 bosses[19], evs[6];
+};
+_Static_assert(sizeof(struct RunSave) <= 212, "Run exceeds freed chat space");
+
 struct SaveBlock1
 {
+
     /*0x00*/ struct Coords16 pos;
     /*0x04*/ struct WarpData location;
     /*0x0C*/ struct WarpData continueGameWarp;
@@ -1220,6 +1229,7 @@ struct SaveBlock1
     /*0x3???*/ struct RecordMixingGift recordMixingGift;
     /*0x3???*/ LilycoveLady lilycoveLady;
     /*0x3???*/ struct TrainerNameRecord trainerNameRecords[20];
+    struct RunSave run;
 #if FREE_UNION_ROOM_CHAT == FALSE
     /*0x3???*/ u8 registeredTexts[UNION_ROOM_KB_ROW_COUNT][21];
 #endif //FREE_UNION_ROOM_CHAT

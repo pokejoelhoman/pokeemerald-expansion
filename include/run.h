@@ -1,0 +1,43 @@
+#ifndef GUARD_RUN_H
+#define GUARD_RUN_H
+
+#define RUN (gSaveBlock1Ptr->run)
+#define RUN_VERSION 0x4B410002
+#define TEAM gParties[B_TRAINER_PLAYER]
+#define TEAM_SIZE gPartiesCount[B_TRAINER_PLAYER]
+_Static_assert(!P_MEGA_EVOLUTIONS && !P_GIGANTAMAX_FORMS && !P_TERA_FORMS && !P_ULTRA_BURST_FORMS, "Later forms enabled");
+enum RunPhase { RUN_DRAFT = 1, RUN_READY, RUN_WON, RUN_LOST };
+enum Opponent {
+    BUG_CATCHER, HIKER, LASS, SCIENTIST, TEAM_ROCKET, COOLTRAINER, BIKER,
+    SWIMMER, PSYCHIC, BIRD_KEEPER, BLACK_BELT, FISHERMAN,
+    BROCK, MISTY, SURGE, ERIKA, KOGA, SABRINA, BLAINE, VIRIDIAN,
+    HIDEOUT, SILPH, ANNE, BLUE_SILPH, LORELEI, BRUNO, AGATHA, LANCE,
+    KOICHI, SLEEPER, GHOST_BOSS, ACE_M, ACE_F, BIRDS, CHAMPION, FINAL_BOSS
+};
+struct Encounter
+{
+    const u8 *name;
+    u16 trainer, item;
+    u8 stat, pool[10];
+};
+extern const struct Encounter gRunOpponents[];
+extern u16 gRunTrainer;
+extern u8 gRunOpponent;
+extern struct Pokemon gRunOffers[3];
+extern u16 gRunItems[3];
+void RunStart(void);
+void RunContinue(void);
+void RunField(void);
+void RunBattleReturn(void);
+void RunLaunch(void);
+u8 RunPortrait(u32 opponent, u32 trainer);
+void RunGenerateEnemy(void);
+void RunGenerateOffers(void);
+void RunShuffle(void);
+void RunApplyBank(struct Pokemon *mon);
+u32 RunXP(u32 floor);
+u32 RunLevel(u32 floor);
+u32 RunBoss(u32 floor);
+u32 RunPrice(u32 item);
+void RunShopClosed(void);
+#endif

@@ -1,0 +1,157 @@
+#include "global.h"
+#include "battle.h"
+#include "battle_gimmick.h"
+#include "battle_util.h"
+#include "data.h"
+#include "item.h"
+#include "move.h"
+#include "run.h"
+#include "test/test.h"
+#include "constants/items.h"
+
+TEST("Kanto run: reference curve and shuffled boss schedule")
+{
+    RunShuffle();
+    u32 seen = 0, xp = 0;
+    for (u32 f = 1; f <= 99; f++)
+    {
+        EXPECT(RunXP(f + 1) > RunXP(f));
+        xp += RunXP(f + 1) - RunXP(f);
+        if (f % 5 == 0)
+        {
+            EXPECT_EQ(RunBoss(f - 4), RunBoss(f));
+            seen |= 1u << (RunBoss(f) - BROCK);
+        }
+    }
+    EXPECT_EQ(seen, (1u << 19) - 1);
+    EXPECT_EQ(RunBoss(96), ACE_M);
+    EXPECT_EQ(RunBoss(97), ACE_F);
+    EXPECT_EQ(RunBoss(98), BIRDS);
+    EXPECT_EQ(RunBoss(99), CHAMPION);
+    EXPECT_EQ(RunBoss(100), FINAL_BOSS);
+    EXPECT_EQ(xp, 342875);
+    EXPECT_EQ(RunLevel(1), 5);
+    EXPECT_EQ(RunLevel(95), 65);
+    EXPECT_EQ(RunLevel(100), 70);
+}
+
+TEST("Kanto run: Gen 3 rules and unavailable player gimmicks")
+{
+    RunStart();
+    EXPECT_EQ(GetSpeciesType(SPECIES_CLEFABLE, 0), TYPE_NORMAL);
+    EXPECT_EQ(GetBattleMoveCategory(MOVE_SHADOW_BALL), DAMAGE_CATEGORY_PHYSICAL);
+    EXPECT_EQ(GetBattleMoveCategory(MOVE_BITE), DAMAGE_CATEGORY_SPECIAL);
+    EXPECT_EQ(B_METRONOME_MOVES, GEN_3);
+    EXPECT_EQ(B_BADGE_BOOST, GEN_3);
+    EXPECT_EQ((u32)gSaveBlock2Ptr->optionsBattleStyle, OPTIONS_BATTLE_STYLE_SET);
+    EXPECT(!P_MEGA_EVOLUTIONS && !P_GIGANTAMAX_FORMS && !P_TERA_FORMS);
+    EXPECT(!HasPlayerUnlockedGimmick(GIMMICK_MEGA));
+    EXPECT(!HasPlayerUnlockedGimmick(GIMMICK_Z_MOVE));
+    EXPECT(!HasPlayerUnlockedGimmick(GIMMICK_DYNAMAX));
+    EXPECT(!HasPlayerUnlockedGimmick(GIMMICK_TERA));
+}
+
+TEST("Kanto run: generated teams and opponent gimmick locks")
+{
+    u32 floor = 0;
+    for (u32 i = 1; i <= 100; i++) PARAMETRIZE { floor = i; }
+    RunShuffle();
+    RUN.floor = floor;
+    RunGenerateEnemy();
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    EXPECT(count >= 1 && count <= 6);
+    if (floor >= 96)
+    {
+        const u8 counts[] = {5, 5, 3, 6, 1};
+        EXPECT_EQ(count, counts[floor - 96]);
+    }
+    for (u32 i = 0; i < count; i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+        u32 species = GetMonData(mon, MON_DATA_SPECIES);
+        u32 held = GetMonData(mon, MON_DATA_HELD_ITEM);
+        EXPECT(species >= 1 && species < SPECIES_MEW);
+        EXPECT_EQ(species == SPECIES_MEWTWO, floor == 100);
+        EXPECT_EQ(species >= SPECIES_ARTICUNO && species <= SPECIES_MOLTRES, floor == 98);
+        EXPECT_EQ(GetMonData(mon, MON_DATA_DYNAMAX_LEVEL), BLOCK_AI_DYNAMAX);
+        EXPECT_EQ(GetMonData(mon, MON_DATA_TERA_TYPE), TYPE_MYSTERY);
+        EXPECT(held == ITEM_NONE || (gRunOpponent >= BROCK && (held == ITEM_ORAN_BERRY || held == ITEM_SITRUS_BERRY)));
+        EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
+        if (species == SPECIES_CHARIZARD)
+            EXPECT(GetMonData(mon, MON_DATA_LEVEL) >= 36);
+    }
+}
+
+TEST("Kanto run: recruitment keeps the bank, species limits and deterministic offers")
+{
+    u32 seed = 0;
+    for (u32 i = 0; i < 64; i++) PARAMETRIZE { seed = i; }
+    RUN.seed = seed;
+    RUN.floor = 1 + seed;
+    RUN.evs[STAT_DEF] = 42;
+    RunGenerateOffers();
+    struct Pokemon first = gRunOffers[0];
+    for (u32 i = 0; i < 3; i++)
+    {
+        struct Pokemon *mon = &gRunOffers[i];
+        u32 species = GetMonData(mon, MON_DATA_SPECIES);
+        EXPECT(species >= 1 && species <= SPECIES_MEW);
+        EXPECT(species != SPECIES_MEWTWO && (species < SPECIES_ARTICUNO || species > SPECIES_MOLTRES));
+        EXPECT_EQ(GetMonData(mon, MON_DATA_DEF_EV), 42);
+        EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), RunLevel(RUN.floor));
+        EXPECT(species != GetMonData(&gRunOffers[(i + 1) % 3], MON_DATA_SPECIES));
+        EXPECT(gRunItems[i] != gRunItems[(i + 1) % 3]);
+        EXPECT(GetItemHoldEffect(gRunItems[i]) != HOLD_EFFECT_Z_CRYSTAL);
+    }
+    RunGenerateOffers();
+    EXPECT_EQ(GetMonData(&first, MON_DATA_PERSONALITY), GetMonData(&gRunOffers[0], MON_DATA_PERSONALITY));
+    EXPECT_EQ(GetMonData(&first, MON_DATA_IVS), GetMonData(&gRunOffers[0], MON_DATA_IVS));
+}
+
+TEST("Kanto run: FireRed machines and evolutions")
+{
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM03), MOVE_WATER_PULSE);
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM39), MOVE_ROCK_TOMB);
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_HM03), MOVE_SURF);
+    const u16 species[] = {SPECIES_KADABRA, SPECIES_MACHOKE, SPECIES_GRAVELER, SPECIES_HAUNTER};
+    const u16 targets[] = {SPECIES_ALAKAZAM, SPECIES_MACHAMP, SPECIES_GOLEM, SPECIES_GENGAR};
+    struct Pokemon mon;
+    bool32 cancel = FALSE;
+    for (u32 i = 0; i < ARRAY_COUNT(species); i++)
+    {
+        CreateMon(&mon, species[i], 40, 1, OTID_STRUCT_PLAYER_ID);
+        EXPECT_EQ(GetEvolutionTargetSpecies(&mon, EVO_MODE_ITEM_USE, ITEM_LINKING_CORD, NULL, &cancel, CHECK_EVO), targets[i]);
+    }
+    CreateMon(&mon, SPECIES_GOLBAT, 40, 1, OTID_STRUCT_PLAYER_ID);
+    u32 friendship = 255;
+    SetMonData(&mon, MON_DATA_FRIENDSHIP, &friendship);
+    EXPECT_EQ(GetEvolutionTargetSpecies(&mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO), SPECIES_NONE);
+}
+
+TEST("Kanto run: every shuffled boss can open or close the circuit")
+{
+    u32 id = 0, floor = 0;
+    for (u32 i = BROCK; i <= GHOST_BOSS; i++)
+    {
+        PARAMETRIZE { id = i; floor = 5; }
+        PARAMETRIZE { id = i; floor = 95; }
+    }
+    RUN.seed = 300 + id;
+    RUN.floor = floor;
+    RUN.bosses[floor / 5 - 1] = id;
+    RunGenerateEnemy();
+    EXPECT_EQ(gRunOpponent, id);
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    for (u32 i = 0; i < count; i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+        u32 level = GetMonData(mon, MON_DATA_LEVEL);
+        EXPECT(level >= RunLevel(floor) && level <= RunLevel(floor) + 2);
+        u32 species = GetMonData(mon, MON_DATA_SPECIES);
+        EXPECT(species > 0 && species < SPECIES_MEWTWO);
+        if (id == SLEEPER)
+            EXPECT_EQ(species, SPECIES_SNORLAX);
+        if (id == GHOST_BOSS && floor == 5)
+            EXPECT(species == SPECIES_CUBONE || species == SPECIES_GASTLY);
+    }
+}

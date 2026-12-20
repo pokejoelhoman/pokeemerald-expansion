@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run.h"
 #include "overworld.h"
 #include "battle_pyramid.h"
 #include "battle_setup.h"
@@ -1683,7 +1684,12 @@ static void DoCB1_Overworld(u16 newKeys, u16 heldKeys)
 void CB1_Overworld(void)
 {
     if (gMain.callback2 == CB2_Overworld)
-        DoCB1_Overworld(gMain.newKeys, gMain.heldKeys);
+    {
+        if (RUN.version == RUN_VERSION)
+            RunField();
+        else
+            DoCB1_Overworld(gMain.newKeys, gMain.heldKeys);
+    }
 }
 
 #define TINT_NIGHT Q_8_8(0.456) | Q_8_8(0.456) << 8 | Q_8_8(0.615) << 16
@@ -1937,6 +1943,7 @@ void CB2_NewGame(void)
     StopMapMusic();
     ResetSafariZoneFlag();
     NewGameInitData();
+    RunStart();
     ResetInitialPlayerAvatarState();
     PlayTimeCounter_Start();
     ScriptContext_Init();
@@ -2086,6 +2093,11 @@ void CB2_ReturnToFieldFromMultiplayer(void)
 
 void CB2_ReturnToFieldWithOpenMenu(void)
 {
+    if (RUN.version == RUN_VERSION)
+    {
+        CB2_ReturnToFieldFadeFromBlack();
+        return;
+    }
     FieldClearVBlankHBlankCallbacks();
     gFieldCallback2 = FieldCB_ReturnToFieldOpenStartMenu;
     CB2_ReturnToField();
@@ -2125,6 +2137,7 @@ void CB2_ContinueSavedGame(void)
 
     FieldClearVBlankHBlankCallbacks();
     StopMapMusic();
+    RunContinue();
     if (gSaveFileStatus == SAVE_STATUS_ERROR)
         ResetWinStreaks();
 

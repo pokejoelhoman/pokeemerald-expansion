@@ -1,0 +1,64 @@
+# Kanto Run
+
+Open the GBA file in an emulator with battery saves enabled. Use a fresh save for this game. Choose **New Game**, enter your name, press Start and confirm. The run starts at Oak’s lab.
+
+## Playing a run
+
+Use Up and Down to move the cursor, A to select and B to back out where offered. Press R in the lab to switch between moves and stats. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
+
+- Win by clearing 100 battles. A whiteout or confirmed forfeit ends the run.
+- Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. Choose **Next battle → Save and battle** to lock in your decisions.
+- Continue restarts the last saved fight with the same opponents. Opening picks are saved too. Resetting during preparation loses changes since the previous checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, badges, bag, money and EV bank.
+- Battle style is locked to Set. Switch during your turn or after a faint. Damage category follows the move’s type under Gen 3 rules. For example, Shadow Ball is physical and Bite is special. Mega Evolution, Z-Moves, Dynamax and Terastallization are unavailable.
+
+## Recruiting and training
+
+Only original Kanto forms appear. Recruits know up to four level-up moves, favoring recent moves. They can learn compatible FireRed machines. Lower stages remain available later, but evolved forms have minimum levels. A level 30 Charmander is possible. Charizard requires at least level 36.
+
+Mew can appear in player offers and must pass an extra coin flip. The birds and Mewtwo appear only in their fixed fights. Shiny odds are 1 in 1,024 per Pokémon on both teams. Shinies have six perfect IVs and an offensive nature suited to their stats and types.
+
+Your team is restored before every victory award. All members receive the same raw EXP, including fainted and unused partners. When a full moveset prompts for a replacement, choose the move to forget or press B to skip. Each opponent also adds 4 EVs for an ordinary win or 8 for a major win to one shared stat, capped at 255 per stat and 510 total. New recruits inherit the bank.
+
+The reference level starts at 5. Each ordinary win advances it by 42/76 of a level, and each major win adds a full reference level. EXP awards are the differences between successive points on the interpolated Medium Fast curve. A Medium Fast starter without bonuses earns 342,875 EXP before battle 100 and enters at level 70. Other growth rates finish at different levels. Recruits use the whole level for the upcoming battle.
+
+## Choosing rewards
+
+After battles 2, 7, 12 and every fifth battle through 97, choose one reward.
+
+| Choice | Effect |
+| --- | --- |
+| Recruit | Pick from three Pokémon. At six partners, keep your team or permanently replace one member. There is no PC. |
+| Item | Choose one of three held items or berries. |
+| Level up | Give one partner two levels, up to 100. |
+| Poké Mart | Buy supplies or any of the 50 FireRed TMs. Leaving ends the visit. |
+
+Ordinary wins pay 200 plus 10 times the battle number. Major fights pay double. For example, the first two wins pay 430 total. TMs cost 2,000, 3,500 or 6,000 and are single-use. HMs can be reused and forgotten. Evolution stones and the Linking Cord cost 2,500 each. Use the cord on Kadabra, Machoke, Graveler or Haunter. Rare Candy costs 4,000. The six medicines are Full Heal, Hyper Potion, Max Potion, Full Restore, Revive and Max Revive.
+
+## The boss schedule
+
+Every fifth fight through 95 draws from a permutation fixed at the start. Each of these 19 encounters appears once. The preview switches to the immediate opponent for floors 96–100.
+
+| Opponent | Guaranteed reward |
+| --- | --- |
+| Brock, Misty, Lt. Surge, Erika | Rock Tomb, Water Pulse, Shock Wave, Giga Drain respectively |
+| Koga, Sabrina, Blaine, Giovanni at Viridian Gym | Toxic, Calm Mind, Fire Blast, Earthquake respectively |
+| Lorelei, Bruno, Agatha, Lance | Surf, Strength, Flash, Fly respectively |
+| Giovanni at the Hideout and Silph Co., Blue on the S.S. Anne and at Silph Co. | Hyper Potion below reference level 30, Max Potion at 30–49, Full Restore at 50+ |
+| Koichi | Brick Break |
+| Snorlax | Leftovers and Poké Flute |
+| Marowak Ghost | Max Revive |
+| 96 and 97 · Samuel and Mary | Revive each, then the final reward choice |
+| 98 · Articuno, Zapdos and Moltres | Full Restore |
+| 99 · Champion Blue | Full Restore |
+| 100 · Mewtwo | Master Ball and victory |
+
+The eight gym badges are awarded by identity. Brock boosts Attack, Surge boosts Speed, Koga boosts Defense and Blaine boosts both special stats. Partners obey regardless of level.
+
+## Region blueprint
+
+Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs and EV bank. The native save stores the actual party, money, bag and badge flags.
+
+- `src/data/run/kanto.h` pairs each opponent with a presentation, EV stat, prize and pool of Kanto numbers. The stage table walks each family back to a legal level.
+- `tools/kanto_data.py` reads local FireRed move compatibility and named trainer records. `src/run_encounter.c` uses separate seeded rolls for offers and fights, scales team strength and implements the reference curve.
+- `src/run.c` controls the lab, preparation, rewards, shop, settlement and checkpoints. `src/trainer_tower.c` supplies opponent presentation and the return path to the existing battle system.
+- For another region, supply its own legal forms, stages, move tables, identities, boss order, rewards, map destinations and economy. The current floor formulas, Kanto numbers and Gen 3 configuration are specific to this campaign. Version the save when changing how a seed reconstructs an encounter.

@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run.h"
 #include "bg.h"
 #include "data.h"
 #include "decompress.h"
@@ -350,7 +351,7 @@ static u8 CreateShopMenu(u8 martType)
     LockPlayerFieldControls();
     sMartInfo.martType = martType;
 
-    if (martType == MART_TYPE_NORMAL)
+    if (martType == MART_TYPE_NORMAL && RUN.version != RUN_VERSION)
     {
         struct WindowTemplate winTemplate = sShopMenuWindowTemplates[WIN_BUY_SELL_QUIT];
         winTemplate.width = GetMaxWidthInMenuTable(sShopMenuActions_BuySellQuit, ARRAY_COUNT(sShopMenuActions_BuySellQuit));
@@ -596,7 +597,9 @@ static void BuyMenuBuildListMenuTemplate(void)
 
 static void BuyMenuSetListEntry(struct ListMenuItem *menuItem, enum Item item, u8 *name)
 {
-    if (sMartInfo.martType == MART_TYPE_NORMAL)
+    if (sMartInfo.martType == MART_TYPE_NORMAL && item >= ITEM_TM01 && item <= ITEM_TM50)
+        StringCopy(name, GetMoveName(GetItemTMHMMoveId(item)));
+    else if (sMartInfo.martType == MART_TYPE_NORMAL)
         CopyItemName(item, name);
     else
         StringCopy(name, gDecorations[item].name);
@@ -1316,7 +1319,7 @@ void CreatePokemartMenu(const u16 *itemsForSale)
     CreateShopMenu(MART_TYPE_NORMAL);
     SetShopItemsForSale(itemsForSale);
     ClearItemPurchases();
-    SetShopMenuCallback(ScriptContext_Enable);
+    SetShopMenuCallback(RunShopClosed);
 }
 
 void CreateDecorationShop1Menu(const u16 *itemsForSale)

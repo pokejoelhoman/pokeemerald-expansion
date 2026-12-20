@@ -1085,7 +1085,9 @@ static void Task_HandleMainMenuAPressed(u8 taskId)
                     sCurrItemAndOptionMenuCheck = 0;
                 else
                     sCurrItemAndOptionMenuCheck |= OPTION_MENU_FLAG;  // entering the options menu
-                StartNewGameSceneFrlg();
+                StringCopy(gSaveBlock1Ptr->rivalName, COMPOUND_STRING("Blue"));
+                StringCopy(gSaveBlock2Ptr->playerName, COMPOUND_STRING("Red"));
+                DoNamingScreen(NAMING_SCREEN_PLAYER, gSaveBlock2Ptr->playerName, gSaveBlock2Ptr->playerGender, 0, 0, CB2_NewGame);
                 return;
             }
 

@@ -8,7 +8,6 @@
 #include "battle_main.h"
 #include "battle_pyramid.h"
 #include "battle_util.h"
-#include "run.h"
 #include "battle_controllers.h"
 #include "battle_interface.h"
 #include "battle_setup.h"
@@ -9487,7 +9486,7 @@ bool32 CanStealItem(enum BattlerId battlerStealing, enum BattlerId battlerItem, 
 {
     enum BattleSide stealerSide = GetBattlerSide(battlerStealing);
 
-    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL) && !RunAllowsItemMove(battlerStealing, gCurrentMove))
+    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL))
         return FALSE;
 
     // Check if the battler trying to steal should be able to

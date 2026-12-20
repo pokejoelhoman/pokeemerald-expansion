@@ -248,14 +248,6 @@ u32 RunHeldBonuses(void)
     return bonuses;
 }
 
-// Only the player's item moves may bypass the Trainer Tower restriction.
-bool32 RunAllowsItemMove(u32 battler, u32 move)
-{
-    return RUN.version == RUN_VERSION && RUN.phase == RUN_READY
-        && IsOnPlayerSide(battler)
-        && (move == MOVE_THIEF || move == MOVE_COVET || move == MOVE_TRICK);
-}
-
 #define LUCKY_EGG_PERCENT 15
 
 u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot)

@@ -62,7 +62,7 @@ Equip reward items before battle. Party-wide bonuses count once even if several 
 
 Percentages apply to the base award, including the higher boss payout. The game rounds down once. The victory screen shows the calculation and the actual EV deposit. Press **R** to see each partner’s EXP gain after the level 100 cap.
 
-Thief and Covet let an empty-handed Pokémon take a foe’s held item. Trick swaps the two held items permanently, even if one side holds nothing. A stolen berry may be consumed during the fight. Ordinary trainers have no held items. Boss Pokémon can carry Oran or Sitrus Berries.
+Thief and Covet still deal damage. Neither side can steal or swap held items with these moves, and Trick fails.
 
 ## The boss schedule
 

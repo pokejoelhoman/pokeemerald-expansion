@@ -438,17 +438,13 @@ TEST("Kanto run: Pickup requires an empty slot and gives reproducible consumable
     EXPECT(finds > 0 && finds < 25);
 }
 
-TEST("Kanto run: item moves are enabled only for the player during a run fight")
+TEST("Kanto run: Trainer Tower blocks held item theft on both sides")
 {
-    RunStart();
+    u32 flags = gBattleTypeFlags;
+    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
     gBattlerPositions[0] = B_POSITION_PLAYER_LEFT;
     gBattlerPositions[1] = B_POSITION_OPPONENT_LEFT;
-    EXPECT(!RunAllowsItemMove(0, MOVE_THIEF));
-    RUN.phase = RUN_READY;
-    EXPECT(RunAllowsItemMove(0, MOVE_THIEF));
-    EXPECT(RunAllowsItemMove(0, MOVE_COVET));
-    EXPECT(RunAllowsItemMove(0, MOVE_TRICK));
-    EXPECT(!RunAllowsItemMove(1, MOVE_THIEF));
-    EXPECT(!RunAllowsItemMove(1, MOVE_TRICK));
-    EXPECT(!RunAllowsItemMove(0, MOVE_TACKLE));
+    EXPECT(!CanStealItem(0, 1, ITEM_ORAN_BERRY));
+    EXPECT(!CanStealItem(1, 0, ITEM_LUCKY_EGG));
+    gBattleTypeFlags = flags;
 }

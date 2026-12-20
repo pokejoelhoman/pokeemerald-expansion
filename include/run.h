@@ -47,7 +47,6 @@ struct RunRewards {
 };
 u32 RunHeldBonuses(void);
 u32 RunPickupItem(void);
-bool32 RunAllowsItemMove(u32 battler, u32 move);
 u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot);
 void RunRecordPayDay(void);
 struct RunRewards RunCalculateRewards(u32 bonuses);

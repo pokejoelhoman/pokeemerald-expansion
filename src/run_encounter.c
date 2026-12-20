@@ -162,6 +162,13 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player,
     SetMonData(mon, MON_DATA_HP, &hp);
 }
 
+u32 RunStageAtLevel(u32 species, u32 level)
+{
+    while (sStage[species].level > level)
+        species = sStage[species].previous;
+    return species;
+}
+
 void RunGenerateOffers(void)
 {
     static const u16 prizes[] =
@@ -178,7 +185,7 @@ void RunGenerateOffers(void)
     sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x9E3779B9) ^ (RUN.draft * 0x51ED270B));
     memcpy(items, prizes, sizeof(items));
     for (u32 s = 1; s <= SPECIES_MEW; s++)
-        if (level >= sStage[s].level && (s < SPECIES_ARTICUNO || (s >= SPECIES_DRATINI && s <= SPECIES_DRAGONITE)))
+        if (RunStageAtLevel(s, level) == s && (s < SPECIES_ARTICUNO || (s >= SPECIES_DRATINI && s <= SPECIES_DRAGONITE)))
             choices[count++] = s;
     for (u32 i = 0; i < 3; i++)
     {
@@ -271,8 +278,7 @@ void RunGenerateEnemy(void)
             lvl += i == 0 ? 2 : Roll(2);
         else if (!strong)
             lvl = max(5, level - Roll(1 + count - minCount[tier]));
-        while (sStage[species].level > lvl)
-            species = sStage[species].previous;
+        species = RunStageAtLevel(species, lvl);
         if (!strong && sStage[species].previous && Roll(5) == 0)
             species = sStage[species].previous;
         struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];

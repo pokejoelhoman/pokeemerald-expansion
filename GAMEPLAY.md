@@ -15,6 +15,17 @@ Use Up and Down to move the cursor, A to select and B to back out where offered.
 
 Only original Kanto forms appear. Recruits know up to four level-up moves, favoring recent moves. They can learn compatible FireRed machines. Lower stages remain available later, but evolved forms have minimum levels. A level 30 Charmander is possible. Charizard requires at least level 36.
 
+Stone evolutions appear in recruitment offers and opposing parties at the following minimum Pokémon levels. Trainers use each Pokémon’s actual level, including boss bonuses. You can still use a purchased stone on your own Pokémon earlier.
+
+| Level | Newly eligible forms |
+| --- | --- |
+| 25 | Wigglytuff |
+| 30 | Raichu, Clefable |
+| 32 | Nidoqueen, Nidoking, Vileplume, Poliwrath, Victreebel |
+| 35 | Ninetales, Flareon |
+| 38 | Cloyster, Exeggutor, Vaporeon, Jolteon |
+| 40 | Arcanine, Starmie |
+
 Mew can appear in player offers and must pass an extra coin flip. The birds and Mewtwo appear only in their fixed fights. Shiny odds are 1 in 1,024 per Pokémon on both teams. Shinies have six perfect IVs and an offensive nature suited to their stats and types.
 
 Your team is restored before every victory award. All members receive the same raw EXP, including fainted and unused partners. When a full moveset prompts for a replacement, choose the move to forget or press B to skip. Each opponent also adds 4 EVs for an ordinary win or 8 for a major win to one shared stat, capped at 255 per stat and 510 total. New recruits inherit the bank.

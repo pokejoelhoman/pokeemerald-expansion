@@ -70,6 +70,7 @@ TEST("Kanto run: generated teams and opponent gimmick locks")
         struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
         u32 species = GetMonData(mon, MON_DATA_SPECIES);
         u32 held = GetMonData(mon, MON_DATA_HELD_ITEM);
+        EXPECT_EQ(RunStageAtLevel(species, GetMonData(mon, MON_DATA_LEVEL)), species);
         EXPECT(species >= 1 && species < SPECIES_MEW);
         EXPECT_EQ(species == SPECIES_MEWTWO, floor == 100);
         EXPECT_EQ(species >= SPECIES_ARTICUNO && species <= SPECIES_MOLTRES, floor == 98);
@@ -95,6 +96,7 @@ TEST("Kanto run: recruitment keeps the bank, species limits and deterministic of
     {
         struct Pokemon *mon = &gRunOffers[i];
         u32 species = GetMonData(mon, MON_DATA_SPECIES);
+        EXPECT_EQ(RunStageAtLevel(species, RunLevel(RUN.floor)), species);
         EXPECT(species >= 1 && species <= SPECIES_MEW);
         EXPECT(species != SPECIES_MEWTWO && (species < SPECIES_ARTICUNO || species > SPECIES_MOLTRES));
         EXPECT_EQ(GetMonData(mon, MON_DATA_DEF_EV), 42);
@@ -154,4 +156,42 @@ TEST("Kanto run: every shuffled boss can open or close the circuit")
         if (id == GHOST_BOSS && floor == 5)
             EXPECT(species == SPECIES_CUBONE || species == SPECIES_GASTLY);
     }
+}
+
+TEST("Kanto run: stone evolutions unlock at their intended power tier")
+{
+    static const u8 levels[SPECIES_MEW + 1] =
+    {
+        [SPECIES_WIGGLYTUFF] = 25,
+        [SPECIES_RAICHU] = 30, [SPECIES_CLEFABLE] = 30,
+        [SPECIES_NIDOQUEEN] = 32, [SPECIES_NIDOKING] = 32, [SPECIES_VILEPLUME] = 32,
+        [SPECIES_POLIWRATH] = 32, [SPECIES_VICTREEBEL] = 32,
+        [SPECIES_NINETALES] = 35, [SPECIES_FLAREON] = 35,
+        [SPECIES_CLOYSTER] = 38, [SPECIES_EXEGGUTOR] = 38,
+        [SPECIES_VAPOREON] = 38, [SPECIES_JOLTEON] = 38,
+        [SPECIES_ARCANINE] = 40, [SPECIES_STARMIE] = 40,
+    };
+    for (u32 species = 1; species <= SPECIES_MEW; species++)
+    {
+        if (!levels[species])
+            continue;
+        EXPECT(RunStageAtLevel(species, 5) != species);
+        EXPECT(RunStageAtLevel(species, levels[species] - 1) != species);
+        EXPECT_EQ(RunStageAtLevel(species, levels[species]), species);
+    }
+    EXPECT_EQ(RunStageAtLevel(SPECIES_VILEPLUME, 5), SPECIES_ODDISH);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_VILEPLUME, 31), SPECIES_GLOOM);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_NIDOKING, 16), SPECIES_NIDORINO);
+}
+
+TEST("Kanto run: early bosses use precursors and player stones still work")
+{
+    RUN.floor = 5;
+    RUN.bosses[0] = BLAINE;
+    RunGenerateEnemy();
+    EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_SPECIES), SPECIES_GROWLITHE);
+    struct Pokemon mon;
+    bool32 cancel = FALSE;
+    CreateMon(&mon, SPECIES_GROWLITHE, 5, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT_EQ(GetEvolutionTargetSpecies(&mon, EVO_MODE_ITEM_USE, ITEM_FIRE_STONE, NULL, &cancel, CHECK_EVO), SPECIES_ARCANINE);
 }

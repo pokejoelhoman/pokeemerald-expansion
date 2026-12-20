@@ -8,7 +8,7 @@ Use Up and Down to move the cursor, A to select and B to back out where offered.
 
 - Win by clearing 100 battles. A whiteout or confirmed forfeit ends the run.
 - Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. The preview shows the battle number of the upcoming boss. Choose **Face trainer → Save and battle** for a regular fight. When **BOSS BATTLE NEXT!** appears in red, choose **Face boss → Save and fight boss**.
-- Continue restarts the last saved fight with the same opponents. Opening picks are saved too. Resetting during preparation loses changes since the previous checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, badges, bag, money and EV bank.
+- The game saves your opening picks, the start of each battle, and each victory after move learning, evolutions and payouts finish. Continue during a battle restarts that fight. After a saved win, Continue opens preparation or the pending reward. Wait for the saving message to disappear before quitting. Changes made during preparation are saved at the next checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, badges, bag, money and EV bank.
 - Battle style is locked to Set. Switch during your turn or after a faint. Damage category follows the move’s type under Gen 3 rules. For example, Shadow Ball is physical and Bite is special. Mega Evolution, Z-Moves, Dynamax and Terastallization are unavailable.
 
 ## Recruiting and training
@@ -34,7 +34,9 @@ The reference level starts at 5. Each ordinary win advances it by 42/76 of a lev
 
 ## Choosing rewards
 
-After battles 2, 7, 12 and every fifth battle through 97, choose one reward.
+After battles 2, 7, 12 and every fifth battle through 97, choose one reward. Before choosing, press **B** or select **Back to party and bag** to review your team, items and money. Press **B** again or select **Choose reward** to return.
+
+Selecting a category saves it immediately. Continue reopens that category with the same offers. The game saves again when you finish the reward, including when you leave the Poké Mart.
 
 | Choice | Effect |
 | --- | --- |

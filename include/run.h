@@ -6,7 +6,11 @@
 #define TEAM gParties[B_TRAINER_PLAYER]
 #define TEAM_SIZE gPartiesCount[B_TRAINER_PLAYER]
 _Static_assert(!P_MEGA_EVOLUTIONS && !P_GIGANTAMAX_FORMS && !P_TERA_FORMS && !P_ULTRA_BURST_FORMS, "Later forms enabled");
-enum RunPhase { RUN_DRAFT = 1, RUN_READY, RUN_WON, RUN_LOST };
+// Saved values. Keep existing IDs stable for ongoing runs.
+enum RunPhase {
+    RUN_DRAFT = 1, RUN_READY, RUN_WON, RUN_LOST, RUN_PREP, RUN_REWARD,
+    RUN_RECRUIT, RUN_ITEM, RUN_BOOST, RUN_MART, RUN_PHASE_COUNT
+};
 enum Opponent {
     BUG_CATCHER, HIKER, LASS, SCIENTIST, TEAM_ROCKET, COOLTRAINER, BIKER,
     SWIMMER, PSYCHIC, BIRD_KEEPER, BLACK_BELT, FISHERMAN,

@@ -28,9 +28,10 @@
 #include "constants/songs.h"
 
 enum Screen {
-    INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, STAGE, SAVE_FIGHT,
+    INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
-    MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID
+    MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
+    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE
 };
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
@@ -118,18 +119,26 @@ void RunStart(void)
 void RunContinue(void)
 {
     InitUi();
-    if (RUN.version != RUN_VERSION || RUN.floor < 1 || RUN.floor > 100 || RUN.phase < RUN_DRAFT || RUN.phase > RUN_LOST)
+    if (RUN.version != RUN_VERSION || RUN.floor < 1 || RUN.floor > 100 || RUN.phase < RUN_DRAFT || RUN.phase >= RUN_PHASE_COUNT)
     {
         RUN.version = RUN_VERSION;
         Go(INVALID);
+        return;
     }
-    else if (RUN.phase == RUN_DRAFT)
+    switch (RUN.phase)
     {
+    case RUN_DRAFT:
         RunGenerateOffers();
         Go(PICK);
+        break;
+    case RUN_READY: Go(LAUNCH); break;
+    case RUN_WON: case RUN_LOST: Go(REGION); break;
+    case RUN_PREP: Go(PREP); break;
+    case RUN_REWARD: Go(REWARD); break;
+    case RUN_RECRUIT: case RUN_ITEM: case RUN_BOOST: case RUN_MART:
+        Go(OPEN_CHOICE);
+        break;
     }
-    else
-        Go(RUN.phase == RUN_READY ? LAUNCH : REGION);
 }
 
 static void RemovePic(void)
@@ -175,8 +184,16 @@ static void Open(MainCallback next)
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
 }
 
+static void Draw(void);
+
 static bool32 Save(void)
 {
+    // Let the saving notice reach the display before the blocking flash write.
+    if (UI.dirty)
+    {
+        Draw();
+        return FALSE;
+    }
     if (TrySavingData(gDifferentSaveFile ? SAVE_OVERWRITE_DIFFERENT_FILE : SAVE_NORMAL) != SAVE_STATUS_OK)
     {
         UI.retry = UI.screen;
@@ -241,7 +258,7 @@ static void Progress(void)
     if (UI.slot >= TEAM_SIZE)
     {
         HealPlayerParty();
-        Go(UI.bonus ? PREP : PAY);
+        Go(UI.bonus ? SAVE_PREP : PAY);
         return;
     }
     struct Pokemon *mon = &TEAM[UI.slot];
@@ -310,7 +327,12 @@ static void Pay(void)
         Go(FINISH);
     }
     else
-        Go(REPORT);
+    {
+        // Advance once before saving. Retrying a save must never repeat Pay.
+        RUN.floor++;
+        RUN.phase = RUN.floor % 5 == 3 ? RUN_REWARD : RUN_PREP;
+        Go(SAVE_WIN);
+    }
 }
 
 static void Print(u32 x, u32 y, const u8 *text)
@@ -448,6 +470,11 @@ static void Draw(void)
     UI.count = 0;
     switch (UI.screen)
     {
+    case DRAFT_SAVE: case SAVE_FIGHT: case SAVE_WIN: case SAVE_CHOICE:
+    case SAVE_PREP: case FINISH:
+        Print(4, 42, T("{COLOR BLUE}Saving your run..."));
+        Print(4, 66, T("Please don't turn off the power."));
+        break;
     case INTRO:
         Print(4, 8, T("{COLOR BLUE}And so, your adventure begins!"));
         Print(4, 40, T("In this roguelike, you must win"));
@@ -497,11 +524,14 @@ static void Draw(void)
         Row(118, T("Continue"));
         break;
     case REWARD:
-        Print(4, 4, T("{COLOR BLUE}Choose a reward"));
-        Row(34, T("Recruit a Pokémon"));
-        Row(56, T("Choose an item"));
-        Row(78, T("Gain two levels"));
+        Print(4, 0, T("{COLOR BLUE}Choose a reward"));
+        Money(148, 0, GetMoney(&gSaveBlock1Ptr->money));
+        Print(4, 18, T("Your choice will be saved."));
+        Row(40, T("Recruit a Pokémon"));
+        Row(60, T("Choose an item"));
+        Row(80, T("Gain two levels"));
         Row(100, T("Visit Poké Mart"));
+        Row(120, T("Back to party and bag (B)"));
         break;
     case ITEM_PICK:
         Print(4, 4, T("Choose one item"));
@@ -541,7 +571,10 @@ static void Draw(void)
         Money(52, 58, GetMoney(&gSaveBlock1Ptr->money));
         if (UI.screen == PREP)
         {
-            Row(80, bossNext ? T("Face boss") : T("Face trainer"));
+            if (RUN.phase == RUN_REWARD)
+                Row(80, T("Choose reward"));
+            else
+                Row(80, bossNext ? T("Face boss") : T("Face trainer"));
             Row(100, T("Party"));
             Row(120, T("Bag"));
         }
@@ -570,6 +603,10 @@ static void Draw(void)
         break;
     case FULL_BAG:
         Print(4, 12, T("No room for this item."));
+        Row(68, T("Go back"));
+        break;
+    case UNAVAILABLE:
+        Print(4, 12, T("No eligible party member."));
         Row(68, T("Go back"));
         break;
     case INVALID:
@@ -607,7 +644,61 @@ static void TakeOffer(void)
             Tower(SAVE_FIGHT);
     }
     else
-        Tower(PREP);
+        Tower(SAVE_PREP);
+}
+
+static void ChooseReward(u32 row)
+{
+    static const u8 choices[] = {RUN_RECRUIT, RUN_ITEM, RUN_BOOST, RUN_MART};
+    if (row >= ARRAY_COUNT(choices))
+    {
+        Go(PREP);
+        return;
+    }
+    // Do not lock the player into an impossible reward.
+    if (choices[row] == RUN_BOOST)
+    {
+        u32 i = 0;
+        while (i < TEAM_SIZE && GetMonData(&TEAM[i], MON_DATA_LEVEL) >= MAX_LEVEL)
+            i++;
+        if (i == TEAM_SIZE)
+        {
+            Go(UNAVAILABLE);
+            return;
+        }
+    }
+    if (choices[row] == RUN_ITEM)
+    {
+        RunGenerateOffers();
+        u32 i = 0;
+        while (i < ARRAY_COUNT(gRunItems) && !CheckBagHasSpace(gRunItems[i], 1))
+            i++;
+        if (i == ARRAY_COUNT(gRunItems))
+        {
+            Go(FULL_BAG);
+            return;
+        }
+    }
+    RUN.phase = choices[row];
+    Go(SAVE_CHOICE);
+}
+
+static void OpenChoice(void)
+{
+    // The checkpoint is in the tower, before any warp or offer is shown.
+    switch (RUN.phase)
+    {
+    case RUN_RECRUIT:
+        RunGenerateOffers();
+        Lab(PICK);
+        break;
+    case RUN_ITEM:
+        RunGenerateOffers();
+        Go(ITEM_PICK);
+        break;
+    case RUN_BOOST: Go(BOOST); break;
+    case RUN_MART: Warp(MAP_CERULEAN_CITY_MART, 3, 5, MART); break;
+    }
 }
 
 static void SelectRow(u32 row)
@@ -620,7 +711,7 @@ static void SelectRow(u32 row)
         break;
     case INTRO: Go(DRAFT_SAVE); break;
     case PICK:
-        if (row == 3) Tower(PREP);
+        if (row == 3) Tower(SAVE_PREP);
         else
         {
             UI.pick = row;
@@ -649,23 +740,10 @@ static void SelectRow(u32 row)
         Close();
         Go(LEVELS);
         break;
-    case REPORT:
-        RUN.floor++;
-        if (RUN.floor % 5 == 3)
-        {
-            RunGenerateOffers();
-            Go(REWARD);
-        }
-        else Go(PREP);
-        break;
-    case REWARD:
-        if (row == 0) Lab(PICK);
-        if (row == 1) Go(ITEM_PICK);
-        if (row == 2) Go(BOOST);
-        if (row == 3) Warp(MAP_CERULEAN_CITY_MART, 3, 5, MART);
-        break;
+    case REPORT: Go(RUN.phase == RUN_REWARD ? REWARD : PREP); break;
+    case REWARD: ChooseReward(row); break;
     case ITEM_PICK:
-        Go(AddBagItem(gRunItems[row], 1) ? PREP : FULL_BAG);
+        Go(AddBagItem(gRunItems[row], 1) ? SAVE_PREP : FULL_BAG);
         break;
     case BOOST:
         if (GetMonData(&TEAM[row], MON_DATA_LEVEL) < MAX_LEVEL)
@@ -675,7 +753,7 @@ static void SelectRow(u32 row)
         }
         break;
     case MART:
-        if (row == 2) Tower(PREP);
+        if (row == 2) Tower(SAVE_PREP);
         else
         {
             Close();
@@ -684,7 +762,7 @@ static void SelectRow(u32 row)
         }
         break;
     case PREP:
-        if (row == 0) Go(CONFIRM);
+        if (row == 0) Go(RUN.phase == RUN_REWARD ? REWARD : CONFIRM);
         else Open(row == 1 ? CB2_PartyMenuFromStartMenu : CB2_BagMenuFromStartMenu);
         break;
     case CONFIRM:
@@ -698,7 +776,10 @@ static void SelectRow(u32 row)
         Lab(INTRO);
         break;
     case SAVE_ERROR: Go(UI.retry); break;
-    case FULL_BAG: Go(gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_TRAINER_TOWER_1F) ? ITEM_PICK : PICK); break;
+    case UNAVAILABLE: Go(REWARD); break;
+    case FULL_BAG:
+        Go(RUN.phase == RUN_REWARD ? REWARD : RUN.phase == RUN_ITEM ? ITEM_PICK : PICK);
+        break;
     case INVALID: Open(CB2_InitMainMenu); break;
     }
 }
@@ -723,6 +804,17 @@ void RunField(void)
             RunGenerateOffers();
             Go(PICK);
         }
+        return;
+    case SAVE_WIN:
+        if (Save()) Go(REPORT);
+        return;
+    case SAVE_CHOICE:
+        if (Save()) Go(OPEN_CHOICE);
+        return;
+    case OPEN_CHOICE: OpenChoice(); return;
+    case SAVE_PREP:
+        RUN.phase = RUN_PREP;
+        if (Save()) Go(PREP);
         return;
     case SAVE_FIGHT:
         RUN.phase = RUN_READY;
@@ -775,9 +867,12 @@ void RunField(void)
         {
         case ACCEPT: case REPLACE: case DISCARD: Go(PICK); break;
         case CONFIRM: Go(PREP); break;
-        case BOOST: Go(REWARD); break;
+        case REWARD: Go(PREP); break;
+        case PREP:
+            if (RUN.phase == RUN_REWARD) Go(REWARD);
+            break;
         case LEARN: SelectRow(4); break;
-        case MART: Tower(PREP); break;
+        case MART: Tower(SAVE_PREP); break;
         }
     }
 }

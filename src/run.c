@@ -8,6 +8,7 @@
 #include "item.h"
 #include "item_menu.h"
 #include "main_menu.h"
+#include "m4a.h"
 #include "menu.h"
 #include "money.h"
 #include "move.h"
@@ -33,8 +34,9 @@ enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
-    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE
+    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, BOOST_SAVED
 };
+enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
     u16 pic, newMove, prize, second;
@@ -45,6 +47,8 @@ struct RunUi {
     u8 learnIndex;
     u16 pickup;
     MainCallback next;
+    bool8 gainedLevel, gainedExp;
+    u8 reportSound, expFrames;
 };
 static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
@@ -206,6 +210,7 @@ static bool32 Save(void)
         return FALSE;
     }
     gDifferentSaveFile = FALSE;
+    PlaySE(SE_SAVE);
     return TRUE;
 }
 
@@ -293,6 +298,7 @@ struct RunRewards RunCalculateRewards(u32 bonuses)
 static void StartLevels(bool32 bonus, u32 slot)
 {
     UI.bonus = bonus;
+    UI.gainedLevel = UI.gainedExp = FALSE;
     UI.slot = UI.learnIndex = 0;
     if (!bonus)
     {
@@ -311,6 +317,7 @@ static void StartLevels(bool32 bonus, u32 slot)
             u32 award = RunSlotXp(&UI.rewards, UI.bonuses, i);
             UI.earned[i] = min(award, curve[MAX_LEVEL] - exp);
             exp += UI.earned[i];
+            UI.gainedExp |= UI.earned[i] != 0;
         }
         else if (slot == i)
             exp = curve[min(MAX_LEVEL, GetMonData(mon, MON_DATA_LEVEL) + 2)];
@@ -359,6 +366,7 @@ static void Progress(void)
     u32 target = UI.target[UI.slot];
     if (level < MAX_LEVEL && curve[level + 1] <= target)
     {
+        UI.gainedLevel = TRUE;
         SetMonData(mon, MON_DATA_EXP, &curve[level + 1]);
         UI.learnIndex = 1;
     }
@@ -402,7 +410,56 @@ static void Pay(void)
         RUN.floor++;
         RUN.phase = RUN.floor % 5 == 3 ? RUN_REWARD : RUN_PREP;
     }
+    UI.reportSound = REPORT_SAVED;
     Go(SAVE_WIN);
+}
+
+// Advance once per report frame, independent of page changes and redraws.
+static void UpdateReportSound(void)
+{
+    switch (UI.reportSound)
+    {
+    case REPORT_SAVED:
+        if (!IsSEPlaying() && IsFanfareTaskInactive())
+        {
+            PlayFanfare(MUS_HEAL);
+            UI.reportSound = REPORT_HEALING;
+        }
+        break;
+    case REPORT_HEALING:
+        if (IsFanfareTaskInactive() && !IsSEPlaying())
+        {
+            if (UI.gainedExp)
+            {
+                PlaySE(SE_EXP);
+                UI.expFrames = 36;
+                UI.reportSound = REPORT_EXP;
+            }
+            else
+                UI.reportSound = REPORT_DONE;
+        }
+        break;
+    case REPORT_EXP:
+        if (--UI.expFrames == 0)
+        {
+            m4aSongNumStop(SE_EXP);
+            if (UI.gainedLevel)
+                PlayFanfare(MUS_LEVEL_UP);
+            UI.reportSound = REPORT_DONE;
+        }
+        break;
+    }
+}
+
+// The bag and page sounds share SE1 with saving and EXP. SE2 carries fanfares.
+static void MenuSound(u16 sound)
+{
+    if (!IsFanfareTaskInactive())
+        PlaySE(sound == SE_SELECT ? SE_RG_BAG_CURSOR : sound);
+    else if (IsSEPlaying())
+        PlaySE(SE_SELECT);
+    else
+        PlaySE(sound);
 }
 
 static void Print(u32 x, u32 y, const u8 *text)
@@ -1038,6 +1095,9 @@ static void SelectRow(u32 row)
         }
         break;
     case REPORT:
+        // The EXP bar sound loops until explicitly stopped, even after leaving.
+        if (UI.reportSound == REPORT_EXP)
+            m4aSongNumStop(SE_EXP);
         if (RUN.phase == RUN_WON) Go(RESULT);
         else Go(RUN.phase == RUN_REWARD ? REWARD : PREP);
         break;
@@ -1125,16 +1185,36 @@ void RunField(void)
     case SAVE_CHOICE:
         if (Save()) Go(OPEN_CHOICE);
         return;
-    case OPEN_CHOICE: OpenChoice(); return;
+    case OPEN_CHOICE:
+        // A map change or battle launch resets the sound players.
+        if ((RUN.phase == RUN_RECRUIT || RUN.phase == RUN_MART) && IsSEPlaying())
+            return;
+        OpenChoice();
+        return;
     case SAVE_ITEM: case SAVE_PREP:
         RUN.phase = RUN_PREP;
-        if (Save()) Go(UI.screen == SAVE_ITEM ? ITEM_RECEIPT : PREP);
+        if (Save())
+        {
+            if (UI.bonus && UI.gainedLevel)
+                Go(BOOST_SAVED);
+            else
+                Go(UI.screen == SAVE_ITEM ? ITEM_RECEIPT : PREP);
+            UI.bonus = FALSE;
+        }
+        return;
+    case BOOST_SAVED:
+        if (!IsSEPlaying())
+        {
+            PlayFanfare(MUS_LEVEL_UP);
+            Go(PREP);
+        }
         return;
     case SAVE_FIGHT:
         RUN.phase = RUN_READY;
         if (Save()) Go(LAUNCH);
         return;
     case LAUNCH:
+        if (IsSEPlaying()) return;
         Close();
         Go(BUSY);
         gSaveBlock2Ptr->optionsBattleStyle = OPTIONS_BATTLE_STYLE_SET;
@@ -1154,31 +1234,36 @@ void RunField(void)
         Draw();
         return;
     }
+    if (UI.screen == REPORT)
+        UpdateReportSound();
     if (UI.screen == REPORT && (JOY_NEW(R_BUTTON) || (UI.stats && JOY_NEW(B_BUTTON))))
     {
         UI.stats ^= 1;
+        MenuSound(SE_DEX_PAGE);
         Draw();
     }
     else if (UI.screen == PICK && UI.cursor < 3 && TEAM_SIZE && (JOY_NEW(L_BUTTON) || (UI.team && JOY_NEW(B_BUTTON))))
     {
         UI.team ^= 1;
+        MenuSound(SE_DEX_PAGE);
         Draw();
     }
     else if (UI.screen == PICK && UI.cursor < 3 && JOY_NEW(R_BUTTON))
     {
         UI.stats = UI.team || !UI.stats;
         UI.team = FALSE;
+        MenuSound(SE_DEX_PAGE);
         Draw();
     }
-    else if (JOY_NEW(DPAD_UP | DPAD_DOWN))
+    else if (UI.count > 1 && JOY_NEW(DPAD_UP | DPAD_DOWN))
     {
         UI.cursor = (UI.cursor + (JOY_NEW(DPAD_UP) ? UI.count - 1 : 1)) % UI.count;
-        PlaySE(SE_SELECT);
+        MenuSound(SE_RG_BAG_CURSOR);
         Draw();
     }
     else if (JOY_NEW(A_BUTTON))
     {
-        PlaySE(SE_SELECT);
+        MenuSound(SE_SELECT);
         SelectRow(UI.cursor);
     }
     else if (JOY_NEW(B_BUTTON))
@@ -1189,11 +1274,14 @@ void RunField(void)
         case CONFIRM: Go(PREP); break;
         case REWARD: Go(PREP); break;
         case PREP:
-            if (RUN.phase == RUN_REWARD) Go(REWARD);
+            if (RUN.phase != RUN_REWARD) return;
+            Go(REWARD);
             break;
         case LEARN: FinishLearning(); break;
         case CONFIRM_MOVE: BackToMoves(); break;
         case MART: Tower(SAVE_PREP); break;
+        default: return;
         }
+        MenuSound(SE_SELECT);
     }
 }

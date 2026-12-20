@@ -1232,11 +1232,16 @@ static u16 GetNightMusicFromTrack(u16 track)
 
 u16 GetLocationMusic(struct WarpData *warp)
 {
-    // Team setup spans the tower, recruitment lab and shop. The initial draft,
-    // battle return and end screens retain their own map music.
+    // Check the destination, since the reward phase persists until the return
+    // warp finishes. Oak's lab uses its own map theme during recruitment.
     if (RUN.version == RUN_VERSION && RUN.phase >= RUN_PREP && RUN.phase < RUN_PHASE_COUNT
         && RUN.floor >= 1 && RUN.floor <= 100)
-        return RunSetupMusic();
+    {
+        if (warp->mapGroup == MAP_GROUP(MAP_CERULEAN_CITY_MART) && warp->mapNum == MAP_NUM(MAP_CERULEAN_CITY_MART))
+            return MUS_POKE_MART;
+        if (warp->mapGroup == MAP_GROUP(MAP_TRAINER_TOWER_1F) && warp->mapNum == MAP_NUM(MAP_TRAINER_TOWER_1F))
+            return RunSetupMusic();
+    }
 
     if (NoMusicInSootopolisWithLegendaries(warp) == TRUE)
         return MUS_NONE;

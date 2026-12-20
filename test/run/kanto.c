@@ -5,6 +5,8 @@
 #include "data.h"
 #include "item.h"
 #include "move.h"
+#include "overworld.h"
+#include "constants/maps.h"
 #include "run.h"
 #include "test/test.h"
 #include "constants/items.h"
@@ -518,4 +520,20 @@ TEST("Kanto run: setup follows the shuffled preview and battle music follows the
         RunGenerateEnemy();
         EXPECT_EQ(RunBattleMusic(gRunOpponent), floor > 95 || floor % 5 == 0 ? battle[boss] : MUS_RG_VS_TRAINER);
     }
+}
+
+TEST("Kanto run: lab and Mart themes give way to the boss theme on the return warp")
+{
+    struct WarpData lab = {.mapGroup = MAP_GROUP(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB), .mapNum = MAP_NUM(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB)};
+    struct WarpData mart = {.mapGroup = MAP_GROUP(MAP_CERULEAN_CITY_MART), .mapNum = MAP_NUM(MAP_CERULEAN_CITY_MART)};
+    struct WarpData tower = {.mapGroup = MAP_GROUP(MAP_TRAINER_TOWER_1F), .mapNum = MAP_NUM(MAP_TRAINER_TOWER_1F)};
+    RunStart();
+    RUN.floor = 3;
+    RUN.bosses[0] = ANNE;
+    RUN.phase = RUN_RECRUIT;
+    EXPECT_EQ(GetLocationMusic(&lab), MUS_RG_OAK_LAB);
+    EXPECT_EQ(GetLocationMusic(&tower), MUS_RG_SS_ANNE);
+    RUN.phase = RUN_MART;
+    EXPECT_EQ(GetLocationMusic(&mart), MUS_POKE_MART);
+    EXPECT_EQ(GetLocationMusic(&tower), MUS_RG_SS_ANNE);
 }

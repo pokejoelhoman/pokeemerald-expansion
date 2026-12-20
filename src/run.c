@@ -34,7 +34,7 @@ enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
-    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, BOOST_SAVED
+    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -462,6 +462,23 @@ static void Pay(void)
     Go(SAVE_WIN);
 }
 
+static void StartExpSound(void)
+{
+    PlaySE(SE_EXP);
+    UI.expFrames = 36;
+}
+
+// The native EXP bar sound loops until stopped.
+static bool32 ExpSoundFinished(void)
+{
+    if (--UI.expFrames != 0)
+        return FALSE;
+    m4aSongNumStop(SE_EXP);
+    if (UI.gainedLevel)
+        PlayFanfare(MUS_LEVEL_UP);
+    return TRUE;
+}
+
 // Advance once per report frame, independent of page changes and redraws.
 static void UpdateReportSound(void)
 {
@@ -479,8 +496,7 @@ static void UpdateReportSound(void)
         {
             if (UI.gainedExp)
             {
-                PlaySE(SE_EXP);
-                UI.expFrames = 36;
+                StartExpSound();
                 UI.reportSound = REPORT_EXP;
             }
             else
@@ -488,13 +504,8 @@ static void UpdateReportSound(void)
         }
         break;
     case REPORT_EXP:
-        if (--UI.expFrames == 0)
-        {
-            m4aSongNumStop(SE_EXP);
-            if (UI.gainedLevel)
-                PlayFanfare(MUS_LEVEL_UP);
+        if (ExpSoundFinished())
             UI.reportSound = REPORT_DONE;
-        }
         break;
     }
 }
@@ -1253,16 +1264,27 @@ void RunField(void)
             if (UI.bonus && UI.gainedLevel)
                 Go(BOOST_SAVED);
             else
-                Go(UI.screen == SAVE_ITEM ? ITEM_RECEIPT : PREP);
+                Go(UI.screen == SAVE_ITEM ? ITEM_SAVED : PREP);
             UI.bonus = FALSE;
         }
         return;
-    case BOOST_SAVED:
-        if (!IsSEPlaying())
+    case ITEM_SAVED:
+        if (!IsSEPlaying() && IsFanfareTaskInactive())
         {
-            PlayFanfare(MUS_LEVEL_UP);
-            Go(PREP);
+            PlayFanfare(MUS_OBTAIN_ITEM);
+            Go(ITEM_RECEIPT);
         }
+        return;
+    case BOOST_SAVED:
+        if (!IsSEPlaying() && IsFanfareTaskInactive())
+        {
+            StartExpSound();
+            Go(BOOST_EXP);
+        }
+        return;
+    case BOOST_EXP:
+        if (ExpSoundFinished())
+            Go(PREP);
         return;
     case SAVE_FIGHT:
         RUN.phase = RUN_READY;

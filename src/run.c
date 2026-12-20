@@ -518,28 +518,38 @@ static void Draw(void)
     case PREP: case CONFIRM:
     {
         u32 boss = RunBoss(RUN.floor);
+        u32 bossBattle = RUN.floor >= 96 ? RUN.floor : ((RUN.floor + 4) / 5) * 5;
+        bool32 bossNext = RUN.floor == bossBattle;
+        u8 line[48];
         Print(4, 0, T("{COLOR BLUE}KANTO"));
-        Print(74, 0, T("Battle"));
-        Number(116, 0, RUN.floor);
-        Print(142, 0, T("/ 100"));
-        Print(4, 20, T("Boss"));
-        Number(37, 20, RUN.floor >= 96 ? RUN.floor : ((RUN.floor + 4) / 5) * 5);
-        Print(68, 20, gRunOpponents[boss].name);
+        Print(74, 0, T("Next battle"));
+        ConvertIntToDecimalStringN(line, RUN.floor, STR_CONV_MODE_LEFT_ALIGN, 3);
+        StringAppend(line, T(" / 100"));
+        Print(145, 0, line);
+        if (bossNext)
+            Print(4, 20, T("{COLOR RED}BOSS BATTLE NEXT!"));
+        else
+        {
+            u8 *end = StringCopy(line, T("{COLOR BLUE}Upcoming boss at battle "));
+            ConvertIntToDecimalStringN(end, bossBattle, STR_CONV_MODE_LEFT_ALIGN, 3);
+            Print(4, 20, line);
+        }
+        Print(4, 38, gRunOpponents[boss].name);
         UI.pic = CreateTrainerPicSprite(RunPortrait(boss, gRunOpponents[boss].trainer), TRUE, 187, 95, 15, TAG_NONE);
         if (UI.pic < MAX_SPRITES)
             gSprites[UI.pic].oam.priority = 0;
-        Print(4, 42, T("Money"));
-        Money(52, 42, GetMoney(&gSaveBlock1Ptr->money));
+        Print(4, 58, T("Money"));
+        Money(52, 58, GetMoney(&gSaveBlock1Ptr->money));
         if (UI.screen == PREP)
         {
-            Row(68, T("Next battle"));
-            Row(90, T("Party"));
-            Row(112, T("Bag"));
+            Row(80, bossNext ? T("Face boss") : T("Face trainer"));
+            Row(100, T("Party"));
+            Row(120, T("Bag"));
         }
         else
         {
-            Row(78, T("Save and battle"));
-            Row(100, T("Go back"));
+            Row(88, bossNext ? T("Save and fight boss") : T("Save and battle"));
+            Row(110, T("Go back"));
         }
         break;
     }

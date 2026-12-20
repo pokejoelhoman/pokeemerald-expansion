@@ -170,6 +170,19 @@ u32 RunStageAtLevel(u32 species, u32 level)
     return species;
 }
 
+u32 RunPickupItem(void)
+{
+    static const u16 items[] = {
+        ITEM_SUPER_POTION, ITEM_HYPER_POTION, ITEM_FULL_HEAL, ITEM_REVIVE,
+        ITEM_LUM_BERRY, ITEM_SITRUS_BERRY, ITEM_LEPPA_BERRY,
+    };
+    // One reproducible roll per victory, independent of enemy and reward rolls.
+    sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x27D4EB2D));
+    if (Roll(10) != 0)
+        return ITEM_NONE;
+    return items[Roll(ARRAY_COUNT(items))];
+}
+
 void RunGenerateOffers(void)
 {
     static const u16 prizes[] =
@@ -179,7 +192,7 @@ void RunGenerateOffers(void)
         ITEM_BLACK_BELT, ITEM_NEVER_MELT_ICE, ITEM_TWISTED_SPOON, ITEM_SHARP_BEAK, ITEM_SILK_SCARF,
         ITEM_HARD_STONE, ITEM_SOFT_SAND, ITEM_POISON_BARB, ITEM_SPELL_TAG, ITEM_METAL_COAT,
         ITEM_DRAGON_FANG, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND, ITEM_SCOPE_LENS, ITEM_PERSIM_BERRY,
-        ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE,
+        ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE, ITEM_LUCKY_EGG,
     };
     u16 items[ARRAY_COUNT(prizes)];
     u8 choices[151];

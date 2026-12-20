@@ -389,3 +389,66 @@ TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both
     RUN.evs[STAT_ATK] = 5;
     EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 0);
 }
+
+TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
+{
+    RunStart();
+    RUN.floor = 50;
+    gRunOpponent = ERIKA;
+    TEAM_SIZE = 3;
+    u16 item = ITEM_LUCKY_EGG;
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+        CreateMon(&TEAM[i], SPECIES_PIKACHU, 20, i, OTID_STRUCT_PLAYER_ID);
+    SetMonData(&TEAM[1], MON_DATA_HELD_ITEM, &item);
+    u32 bonuses = RunHeldBonuses();
+    struct RunRewards rewards = RunCalculateRewards(bonuses);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 0), rewards.baseXp);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 1), rewards.baseXp * 115 / 100);
+    item = ITEM_EXP_SHARE;
+    SetMonData(&TEAM[2], MON_DATA_HELD_ITEM, &item);
+    bonuses = RunHeldBonuses();
+    rewards = RunCalculateRewards(bonuses);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 0), rewards.baseXp * 105 / 100);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 1), rewards.baseXp * 120 / 100);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 2), rewards.baseXp * 105 / 100);
+}
+
+TEST("Kanto run: Pickup requires an empty slot and gives reproducible consumables")
+{
+    RunStart();
+    TEAM_SIZE = 1;
+    CreateMon(&TEAM[0], SPECIES_MEOWTH, 10, 0, OTID_STRUCT_PLAYER_ID);
+    EXPECT(RunHeldBonuses() & RUN_PICKUP);
+    u16 item = ITEM_ORAN_BERRY;
+    SetMonData(&TEAM[0], MON_DATA_HELD_ITEM, &item);
+    EXPECT_EQ(RunHeldBonuses() & RUN_PICKUP, 0);
+    RUN.seed = 123;
+    u32 finds = 0;
+    for (u32 i = 1; i <= 100; i++)
+    {
+        RUN.floor = i;
+        u32 found = RunPickupItem();
+        EXPECT_EQ(RunPickupItem(), found);
+        if (found == ITEM_NONE)
+            continue;
+        finds++;
+        EXPECT(found == ITEM_SUPER_POTION || found == ITEM_HYPER_POTION || found == ITEM_FULL_HEAL
+            || found == ITEM_REVIVE || found == ITEM_LUM_BERRY || found == ITEM_SITRUS_BERRY || found == ITEM_LEPPA_BERRY);
+    }
+    EXPECT(finds > 0 && finds < 25);
+}
+
+TEST("Kanto run: item moves are enabled only for the player during a run fight")
+{
+    RunStart();
+    gBattlerPositions[0] = B_POSITION_PLAYER_LEFT;
+    gBattlerPositions[1] = B_POSITION_OPPONENT_LEFT;
+    EXPECT(!RunAllowsItemMove(0, MOVE_THIEF));
+    RUN.phase = RUN_READY;
+    EXPECT(RunAllowsItemMove(0, MOVE_THIEF));
+    EXPECT(RunAllowsItemMove(0, MOVE_COVET));
+    EXPECT(RunAllowsItemMove(0, MOVE_TRICK));
+    EXPECT(!RunAllowsItemMove(1, MOVE_THIEF));
+    EXPECT(!RunAllowsItemMove(1, MOVE_TRICK));
+    EXPECT(!RunAllowsItemMove(0, MOVE_TACKLE));
+}

@@ -28,7 +28,7 @@ Stone evolutions appear in recruitment offers and opposing parties at the follow
 
 Mew can appear in player offers and must pass an extra coin flip. The birds and Mewtwo appear only in their fixed fights. Shiny odds are 1 in 512 per Pokémon on both teams. Shinies have six perfect IVs and an offensive nature suited to their stats and types.
 
-Your team is restored before every victory award. All members receive the same raw EXP, including fainted and unused partners. When a full moveset prompts for a replacement, choose the move to forget or press B to skip. Each opponent also adds 4 EVs for an ordinary win or 8 for a major win to one shared stat, capped at 255 per stat and 510 total. New recruits inherit the bank.
+Your team is restored before every victory award. All members receive the same base EXP, including fainted and unused partners. When a full moveset prompts for a replacement, choose the move to forget or press B to skip. Each opponent also adds 4 EVs for an ordinary win or 8 for a major win to one shared stat, capped at 255 per stat and 510 total. New recruits inherit the bank.
 
 The reference level starts at 5. Each ordinary win advances it by 42/76 of a level, and each major win adds a full reference level. EXP awards are the differences between successive points on the interpolated Medium Fast curve. A Medium Fast starter without bonuses earns 342,875 EXP before battle 100 and enters at level 70. Other growth rates finish at different levels. Recruits use the whole level for the upcoming battle.
 
@@ -49,16 +49,20 @@ Ordinary wins pay 200 plus 10 times the battle number. Major fights pay double. 
 
 ## Victory bonuses
 
-Three items from the item reward pool benefit the whole party. Equip them before battle. Each effect counts once, even if multiple partners hold the same item. The holder can stay on the bench or faint.
+Equip reward items before battle. Party-wide bonuses count once even if several partners hold the same item. The holder can stay on the bench or faint.
 
 | Bonus | Effect on a win |
 | --- | --- |
 | Amulet Coin | Adds 10% to prize money. |
 | Pay Day | Adds 15% to prize money if either side uses it, once per fight. With Amulet Coin the total bonus is 25%. |
 | Exp. Share | Adds 5% to each party member’s battle EXP. It does not change the two-level reward or Rare Candies. |
+| Lucky Egg | Adds 15% battle EXP for the holder only. With Exp. Share on another partner the holder gets +20% and everyone else gets +5%. |
+| Pickup | If at least one partner with Pickup starts empty-handed, the team has a 10% chance per win to find a healing item or berry for the bag. |
 | Macho Brace | Doubles the shared EV deposit to 8 for a normal fight or 16 for a boss, subject to the usual caps. The holder’s Speed is halved in battle. |
 
 Percentages apply to the base award, including the higher boss payout. The game rounds down once. The victory screen shows the calculation and the actual EV deposit. Press **R** to see each partner’s EXP gain after the level 100 cap.
+
+Thief and Covet let an empty-handed Pokémon take a foe’s held item. Trick swaps the two held items permanently, even if one side holds nothing. A stolen berry may be consumed during the fight. Ordinary trainers have no held items. Boss Pokémon can carry Oran or Sitrus Berries.
 
 ## The boss schedule
 
@@ -84,7 +88,7 @@ Every fifth fight through 95 draws from a permutation fixed at the start. Each o
 | 99 · Champion Blue | Full Restore |
 | 100 · Mewtwo | Master Ball and victory |
 
-The eight gym badges are awarded by identity. Brock boosts Attack, Surge boosts Speed, Koga boosts Defense and Blaine boosts both special stats. Partners obey regardless of level.
+The eight gym badges are awarded by identity. Four grant a 10% in-battle stat boost for the entire party, including future recruits. Brock boosts Attack, Lt. Surge boosts Speed, Koga boosts Defense and Blaine boosts both special stats. The victory screen identifies these boosts separately from EV gains. Partners obey regardless of level.
 
 ## Region blueprint
 

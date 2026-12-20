@@ -38,12 +38,17 @@ enum RunBonus {
     RUN_EXP_SHARE = 1 << 1,
     RUN_MACHO_BRACE = 1 << 2,
     RUN_PAY_DAY = 1 << 3,
+    RUN_PICKUP = 1 << 4,
+    RUN_LUCKY_EGG_0 = 1 << 5, // One bit per party slot from here up.
 };
 struct RunRewards {
     u32 baseXp, xp, baseMoney, money;
     u8 xpPercent, moneyPercent, evGain, stat;
 };
 u32 RunHeldBonuses(void);
+u32 RunPickupItem(void);
+bool32 RunAllowsItemMove(u32 battler, u32 move);
+u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot);
 void RunRecordPayDay(void);
 struct RunRewards RunCalculateRewards(u32 bonuses);
 void RunLaunch(void);

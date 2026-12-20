@@ -22,6 +22,7 @@
 #include "sound.h"
 #include "string_util.h"
 #include "trainer_pokemon_sprites.h"
+#include "constants/abilities.h"
 #include "constants/characters.h"
 #include "constants/items.h"
 #include "constants/maps.h"
@@ -41,6 +42,7 @@ struct RunUi {
     u32 earned[PARTY_SIZE];
     bool8 bonus, stats, team, dirty;
     u8 learnIndex;
+    u16 pickup;
     MainCallback next;
 };
 static EWRAM_DATA struct RunUi sUi = {};
@@ -233,12 +235,34 @@ u32 RunHeldBonuses(void)
     {
         switch (GetMonData(&TEAM[i], MON_DATA_HELD_ITEM))
         {
+        case ITEM_NONE:
+            if (GetMonAbility(&TEAM[i]) == ABILITY_PICKUP)
+                bonuses |= RUN_PICKUP;
+            break;
+        case ITEM_LUCKY_EGG: bonuses |= RUN_LUCKY_EGG_0 << i; break;
         case ITEM_AMULET_COIN: bonuses |= RUN_AMULET_COIN; break;
         case ITEM_EXP_SHARE: bonuses |= RUN_EXP_SHARE; break;
         case ITEM_MACHO_BRACE: bonuses |= RUN_MACHO_BRACE; break;
         }
     }
     return bonuses;
+}
+
+// Only the player's item moves may bypass the Trainer Tower restriction.
+bool32 RunAllowsItemMove(u32 battler, u32 move)
+{
+    return RUN.version == RUN_VERSION && RUN.phase == RUN_READY
+        && IsOnPlayerSide(battler)
+        && (move == MOVE_THIEF || move == MOVE_COVET || move == MOVE_TRICK);
+}
+
+#define LUCKY_EGG_PERCENT 15
+
+u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot)
+{
+    if (bonuses & (RUN_LUCKY_EGG_0 << slot))
+        return rewards->baseXp * (100 + rewards->xpPercent + LUCKY_EGG_PERCENT) / 100;
+    return rewards->xp;
 }
 
 void RunRecordPayDay(void)
@@ -291,7 +315,8 @@ static void StartLevels(bool32 bonus, u32 slot)
         u32 exp = GetMonData(mon, MON_DATA_EXP);
         if (!bonus)
         {
-            UI.earned[i] = min(UI.rewards.xp, curve[MAX_LEVEL] - exp);
+            u32 award = RunSlotXp(&UI.rewards, UI.bonuses, i);
+            UI.earned[i] = min(award, curve[MAX_LEVEL] - exp);
             exp += UI.earned[i];
         }
         else if (slot == i)
@@ -371,6 +396,9 @@ static void Pay(void)
         AddBagItem(UI.prize, 1);
     if (UI.second)
         AddBagItem(UI.second, 1);
+    UI.pickup = (UI.bonuses & RUN_PICKUP) ? RunPickupItem() : ITEM_NONE;
+    if (UI.pickup != ITEM_NONE && !AddBagItem(UI.pickup, 1))
+        UI.pickup = ITEM_NONE;
     if (RUN.floor == 100)
     {
         RUN.phase = RUN_WON;
@@ -505,6 +533,22 @@ static void DrawDraft(void)
         Print(4 + 105 * (i % 2), 105 + 17 * (i / 2), GetMoveName(GetMonData(mon, MON_DATA_MOVE1 + i)));
 }
 
+static const u8 *GymReward(u32 id)
+{
+    switch (id)
+    {
+    case BROCK:    return T("{COLOR BLUE}Badge: Party Attack +10%");
+    case MISTY:    return T("{COLOR BLUE}Cascade Badge earned!");
+    case SURGE:    return T("{COLOR BLUE}Badge: Party Speed +10%");
+    case ERIKA:    return T("{COLOR BLUE}Rainbow Badge earned!");
+    case KOGA:     return T("{COLOR BLUE}Badge: Party Defense +10%");
+    case SABRINA:  return T("{COLOR BLUE}Marsh Badge earned!");
+    case BLAINE:   return T("{COLOR BLUE}Badge: Party SpA & SpD +10%");
+    case VIRIDIAN: return T("{COLOR BLUE}Earth Badge earned!");
+    default:       return NULL;
+    }
+}
+
 static void DrawRewardLine(u32 y, const u8 *label, u32 base, u32 percent, u32 total, bool32 money)
 {
     u8 bonus[16];
@@ -592,27 +636,52 @@ static void Draw(void)
                 u32 y = 18 + 16 * i;
                 Print(4, y, GetSpeciesName(GetMonData(&TEAM[i], MON_DATA_SPECIES)));
                 Number(100, y, UI.earned[i]);
-                if (UI.earned[i] < r->xp)
+                if (UI.earned[i] < RunSlotXp(r, UI.bonuses, i))
                     Print(155, y, T("Lv. 100"));
+                else if (UI.bonuses & (RUN_LUCKY_EGG_0 << i))
+                    Print(155, y, T("{COLOR BLUE}Lucky Egg"));
             }
             break;
         }
-        Print(4, 0, T("{COLOR BLUE}Victory!  Team restored."));
-        DrawRewardLine(22, T("EXP each"), r->baseXp, r->xpPercent, r->xp, FALSE);
-        DrawRewardLine(40, T("Money"), r->baseMoney, r->moneyPercent, r->money, TRUE);
-        Print(4, 58, T("EV bank"));
-        Print(66, 58, stats[r->stat]);
-        Print(111, 58, T("+"));
-        Number(119, 58, r->evGain);
+        const u8 *badge = GymReward(gRunOpponent);
+        if (badge != NULL)
+            Print(4, 0, badge);
+        else
+            Print(4, 0, T("{COLOR BLUE}Victory!  Team restored."));
+        u32 y = 17;
+        DrawRewardLine(y, T("Party EXP"), r->baseXp, r->xpPercent, r->xp, FALSE);
+        for (u32 i = 0; i < TEAM_SIZE; i++)
+        {
+            if (UI.bonuses & (RUN_LUCKY_EGG_0 << i))
+            {
+                y += 17;
+                DrawRewardLine(y, T("Egg EXP"), r->baseXp, r->xpPercent + LUCKY_EGG_PERCENT, RunSlotXp(r, UI.bonuses, i), FALSE);
+                break;
+            }
+        }
+        y += 17;
+        DrawRewardLine(y, T("Money"), r->baseMoney, r->moneyPercent, r->money, TRUE);
+        y += 17;
+        Print(4, y, T("EV bank"));
+        Print(66, y, stats[r->stat]);
+        Print(111, y, T("+"));
+        Number(119, y, r->evGain);
         if (UI.bonuses & RUN_MACHO_BRACE)
-            Print(144, 58, T("Macho Brace"));
+            Print(144, y, T("Macho Brace"));
         if (UI.prize)
         {
-            Print(4, 78, GetItemName(UI.prize));
+            y += 17;
+            Print(4, y, GetItemName(UI.prize));
             if (GetItemPocket(UI.prize) == POCKET_TM_HM)
-                Print(64, 78, GetMoveName(GetItemTMHMMoveId(UI.prize)));
+                Print(64, y, GetMoveName(GetItemTMHMMoveId(UI.prize)));
+            if (UI.second)
+                Print(104, y, GetItemName(UI.second));
         }
-        if (UI.second) Print(4, 96, GetItemName(UI.second));
+        if (UI.pickup)
+        {
+            Print(4, y + 17, T("{COLOR BLUE}Pickup"));
+            Print(66, y + 17, GetItemName(UI.pickup));
+        }
         break;
     }
     case REWARD:
@@ -632,6 +701,7 @@ static void Draw(void)
         switch (gRunItems[UI.cursor])
         {
         case ITEM_AMULET_COIN: Print(4, 116, T("Held: +10% prize money")); break;
+        case ITEM_LUCKY_EGG: Print(4, 116, T("Held: +15% EXP for holder")); break;
         case ITEM_EXP_SHARE: Print(4, 116, T("Held: +5% EXP for the party")); break;
         case ITEM_MACHO_BRACE: Print(4, 116, T("Double EVs, half holder's Speed")); break;
         }

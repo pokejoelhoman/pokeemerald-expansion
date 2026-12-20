@@ -3,6 +3,7 @@
 #include "battle.h"
 #include "battle_set_effect.h"
 #include "battle_util.h"
+#include "run.h"
 #include "battle_script_commands.h"
 #include "battle_hold_effects.h"
 #include "battle_message.h"
@@ -3245,7 +3246,8 @@ static void HandleSetEffectTrick(struct BattleCalcValues *cv, struct SetEffect *
     bool32 notRegularBattleType = (BATTLE_TYPE_LINK | BATTLE_TYPE_EREADER_TRAINER | BATTLE_TYPE_FRONTIER | BATTLE_TYPE_SECRET_BASE | BATTLE_TYPE_RECORDED_LINK);
     bool32 battleTypeTrainer = (B_TRAINERS_KNOCK_OFF_ITEMS == TRUE ? BATTLE_TYPE_TRAINER : 0);
 
-    bool32 opponentCantSwapItems = (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL))
+    bool32 runTrade = HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL) && RunAllowsItemMove(cv->battlerAtk, cv->move);
+    bool32 opponentCantSwapItems = (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL) && !runTrade)
                                 || (!IsOnPlayerSide(cv->battlerAtk) && !HasAnyBattleFlags(notRegularBattleType | battleTypeTrainer));
 
     bool32 isKnockedOff = (GetBattlerPartyState(cv->battlerAtk)->isKnockedOff || GetBattlerPartyState(se->effectBattler)->isKnockedOff);
@@ -3303,7 +3305,15 @@ static void HandleSetEffectTrick(struct BattleCalcValues *cv, struct SetEffect *
         if (!(IsBattlerAlly(cv->battlerAtk, se->effectBattler) && IsPartnerMonFromSameTrainer(cv->battlerAtk)))
         {
             // if targeting your own side and you aren't in a multi battle, don't save items as stolen
-            if (IsOnPlayerSide(cv->battlerAtk))
+            if (runTrade)
+            {
+                // A voluntary Gen 3 trade is permanent. Restoring the original
+                // item here would overwrite the acquired item or duplicate it.
+                struct LostItem *lost = GetLostItemState(B_TRAINER_PLAYER, gBattlerPartyIndexes[cv->battlerAtk]);
+                lost->restoreAfterBattle = FALSE;
+                lost->stolen = FALSE;
+            }
+            else if (IsOnPlayerSide(cv->battlerAtk))
                 TrySaveExchangedItem(cv->battlerAtk, oldItemAtk);
             if (IsOnPlayerSide(se->effectBattler))
                 TrySaveExchangedItem(se->effectBattler, oldItemDef);

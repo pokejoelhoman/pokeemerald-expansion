@@ -115,6 +115,8 @@ TEST("Kanto run: FireRed machines and evolutions")
     EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM03), MOVE_WATER_PULSE);
     EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM39), MOVE_ROCK_TOMB);
     EXPECT_EQ(GetItemTMHMMoveId(ITEM_HM03), MOVE_SURF);
+    EXPECT_EQ(gRunOpponents[AGATHA].item, ITEM_TM30);
+    EXPECT_EQ(GetItemTMHMMoveId(gRunOpponents[AGATHA].item), MOVE_SHADOW_BALL);
     const u16 species[] = {SPECIES_KADABRA, SPECIES_MACHOKE, SPECIES_GRAVELER, SPECIES_HAUNTER};
     const u16 targets[] = {SPECIES_ALAKAZAM, SPECIES_MACHAMP, SPECIES_GOLEM, SPECIES_GENGAR};
     struct Pokemon mon;

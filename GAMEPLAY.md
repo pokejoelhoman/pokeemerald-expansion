@@ -61,7 +61,7 @@ Every fifth fight through 95 draws from a permutation fixed at the start. Each o
 | --- | --- |
 | Brock, Misty, Lt. Surge, Erika | Rock Tomb, Water Pulse, Shock Wave, Giga Drain respectively |
 | Koga, Sabrina, Blaine, Giovanni at Viridian Gym | Toxic, Calm Mind, Fire Blast, Earthquake respectively |
-| Lorelei, Bruno, Agatha, Lance | Surf, Strength, Flash, Fly respectively |
+| Lorelei, Bruno, Agatha, Lance | Surf, Strength, TM30 Shadow Ball, Fly respectively |
 | Giovanni at the Hideout and Silph Co., Blue on the S.S. Anne and at Silph Co. | Hyper Potion below reference level 30, Max Potion at 30–49, Full Restore at 50+ |
 | Koichi | Brick Break |
 | Snorlax | Leftovers and Poké Flute |

@@ -449,11 +449,10 @@ static void Draw(void)
     switch (UI.screen)
     {
     case INTRO:
-        Print(4, 4, T("{COLOR BLUE}KANTO   /   100 battles"));
-        Print(4, 32, T("Pick three partners at Oak's lab."));
-        Print(4, 52, T("Win to heal and earn EXP for all."));
-        Print(4, 72, T("A whiteout ends your run."));
-        Print(4, 92, T("Saves before every battle."));
+        Print(4, 8, T("{COLOR BLUE}And so, your adventure begins!"));
+        Print(4, 40, T("In this roguelike, you must win"));
+        Print(4, 60, T("all 100 battles across the"));
+        Print(4, 80, T("Kanto region!"));
         Row(120, T("Choose your team"));
         break;
     case OVERWRITE:

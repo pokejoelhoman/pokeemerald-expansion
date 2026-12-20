@@ -266,3 +266,48 @@ TEST("Kanto run: common families can repeat while Hitmon pairs belong to Koichi"
         EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][1], MON_DATA_SPECIES), SPECIES_HITMONCHAN);
     }
 }
+
+TEST("Kanto run: rare additions are reachable on the intended trainers")
+{
+    static const struct {
+        u8 seed, floor, trainer, species;
+    } cases[] = {
+        {0, 87, LASS, SPECIES_LICKITUNG},
+        {2, 38, LASS, SPECIES_CHANSEY},
+        {4, 71, SCIENTIST, SPECIES_ELECTABUZZ},
+        {1, 70, SURGE, SPECIES_ELECTABUZZ},
+        {0, 9, SCIENTIST, SPECIES_DITTO},
+        {0, 9, SCIENTIST, SPECIES_PORYGON},
+        {0, 73, COOLTRAINER, SPECIES_FLAREON},
+        {1, 75, BLAINE, SPECIES_FLAREON},
+        {1, 63, HIKER, SPECIES_OMANYTE},
+        {5, 94, HIKER, SPECIES_OMASTAR},
+        {1, 2, SWIMMER, SPECIES_OMANYTE},
+        {0, 83, SWIMMER, SPECIES_OMASTAR},
+        {2, 24, HIKER, SPECIES_KABUTO},
+        {4, 77, HIKER, SPECIES_KABUTOPS},
+        {0, 77, FISHERMAN, SPECIES_KABUTO},
+        {1, 88, FISHERMAN, SPECIES_KABUTOPS},
+    };
+    u32 index = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(cases); i++)
+        PARAMETRIZE { index = i; }
+    RUN.seed = cases[index].seed;
+    RUN.floor = cases[index].floor;
+    if (cases[index].trainer >= BROCK)
+        RUN.bosses[RUN.floor / 5 - 1] = cases[index].trainer;
+    RunGenerateEnemy();
+    EXPECT_EQ(gRunOpponent, cases[index].trainer);
+    u32 matches = 0, eevees = 0;
+    for (u32 i = 0; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+    {
+        struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+        u32 species = GetMonData(mon, MON_DATA_SPECIES);
+        EXPECT_EQ(RunStageAtLevel(species, GetMonData(mon, MON_DATA_LEVEL)), species);
+        EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
+        matches += species == cases[index].species;
+        eevees += RunStageAtLevel(species, 5) == SPECIES_EEVEE;
+    }
+    EXPECT_EQ(matches, 1);
+    EXPECT(eevees <= 1);
+}

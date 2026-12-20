@@ -237,7 +237,7 @@ static bool32 SharesFamilySlot(u32 id, u32 species)
     if (id == BLACK_BELT)
         return species == SPECIES_HITMONLEE || species == SPECIES_HITMONCHAN;
     if (id == COOLTRAINER)
-        return species == SPECIES_VAPOREON || species == SPECIES_JOLTEON;
+        return species == SPECIES_VAPOREON || species == SPECIES_JOLTEON || species == SPECIES_FLAREON;
     return FALSE;
 }
 
@@ -275,7 +275,7 @@ static u32 OrderFamilies(u8 *pool, u32 size, u32 id)
         u32 maxUses = weight >= 30 ? 3 : weight >= 12 ? 2 : 1;
         weights[pick] = uses[pick] >= maxUses ? 0 : weight / (1 + uses[pick]);
 
-        // Black Belts share one Hitmon slot. The Cooltrainer's two Eevee
+        // Black Belts share one Hitmon slot. The Cooltrainer's Eevee
         // branches likewise represent a single family.
         if (SharesFamilySlot(id, families[pick]))
         {

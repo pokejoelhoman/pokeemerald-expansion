@@ -232,6 +232,61 @@ u32 RunSpeciesPower(u32 species, u32 level)
     return power[ARRAY_COUNT(levels) - 1];
 }
 
+static bool32 SharesFamilySlot(u32 id, u32 species)
+{
+    if (id == BLACK_BELT)
+        return species == SPECIES_HITMONLEE || species == SPECIES_HITMONCHAN;
+    if (id == COOLTRAINER)
+        return species == SPECIES_VAPOREON || species == SPECIES_JOLTEON;
+    return FALSE;
+}
+
+// Build a weighted candidate order before resolving levels or evolutions.
+// Common lines may recur at reduced odds. A rare addition gets one chance.
+static u32 OrderFamilies(u8 *pool, u32 size, u32 id)
+{
+    if (id > KOICHI)
+        return size; // Snorlax, the ghost and the finale have scripted pools.
+
+    u8 families[ARRAY_COUNT(gRunOpponents[0].pool)];
+    u8 weights[ARRAY_COUNT(families)];
+    u8 uses[ARRAY_COUNT(families)] = {};
+    memcpy(families, pool, sizeof(families));
+    memcpy(weights, sFamilyWeights[id], sizeof(weights));
+    u32 count = id == KOICHI ? 2 : (id >= BROCK);
+    for (u32 i = 0; i < count; i++)
+        uses[i]++;
+
+    while (count < ARRAY_COUNT(families))
+    {
+        u32 total = 0;
+        for (u32 i = 0; i < size; i++)
+            total += weights[i];
+        if (total == 0)
+            break;
+
+        u32 roll = Roll(total);
+        u32 pick = 0;
+        while (roll >= weights[pick])
+            roll -= weights[pick++];
+        pool[count++] = families[pick];
+        uses[pick]++;
+        u32 weight = sFamilyWeights[id][pick];
+        u32 maxUses = weight >= 30 ? 3 : weight >= 12 ? 2 : 1;
+        weights[pick] = uses[pick] >= maxUses ? 0 : weight / (1 + uses[pick]);
+
+        // Black Belts share one Hitmon slot. The Cooltrainer's two Eevee
+        // branches likewise represent a single family.
+        if (SharesFamilySlot(id, families[pick]))
+        {
+            for (u32 i = 0; i < size; i++)
+                if (SharesFamilySlot(id, families[i]))
+                    weights[i] = 0;
+        }
+    }
+    return count;
+}
+
 struct EnemyPick
 {
     u8 species, level;
@@ -294,7 +349,7 @@ void RunGenerateEnemy(void)
         gRunTrainer = ids[Roll(n)];
     }
 
-    u8 pool[10];
+    u8 pool[ARRAY_COUNT(enc->pool)];
     memcpy(pool, enc->pool, sizeof(pool));
     u32 size = 0;
     while (size < ARRAY_COUNT(pool) && pool[size])
@@ -316,14 +371,7 @@ void RunGenerateEnemy(void)
             }
         }
     }
-    if (id < ACE_M && id != GHOST_BOSS)
-        for (u32 i = size - 1; i > (u32)boss; i--)
-        {
-            u32 j = boss + Roll(i + 1 - boss);
-            u8 tmp = pool[i];
-            pool[i] = pool[j];
-            pool[j] = tmp;
-        }
+    size = OrderFamilies(pool, size, id);
     struct EnemyPick team[PARTY_SIZE];
     if (floor >= 96)
     {

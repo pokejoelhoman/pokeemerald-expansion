@@ -42,6 +42,43 @@ const struct Encounter gRunOpponents[] =
 };
 #undef ENTRY
 
+// Relative weights in pool order, based on FireRed party counts grouped by
+// evolution line. Ordinary rows total 100. The Eevee branches split one share.
+static const u8 sFamilyWeights[KOICHI + 1][10] =
+{
+    [BUG_CATCHER] = {41, 40, 4, 9, 3, 3},
+    [HIKER] = {45, 23, 4, 16, 4, 4, 4},
+    [LASS] = {13, 5, 26, 21, 26, 9},
+    [SCIENTIST] = {33, 31, 8, 28},
+    [TEAM_ROCKET] = {29, 11, 33, 13, 10, 4},
+    [COOLTRAINER] = {17, 17, 32, 10, 5, 5, 10, 2, 2},
+    [BIKER] = {31, 59, 5, 5},
+    [SWIMMER] = {10, 14, 13, 16, 14, 24, 5, 4},
+    [PSYCHIC] = {27, 14, 40, 5, 14},
+    [BIRD_KEEPER] = {36, 41, 13, 6, 4},
+    [BLACK_BELT] = {40, 40, 10, 10},
+    [FISHERMAN] = {22, 48, 9, 4, 5, 12},
+
+    // Boss weights apply after the guaranteed ace (both Hitmons for Koichi).
+    [BROCK] = {0, 80, 10, 10},
+    [MISTY] = {60, 10, 10, 10},
+    [SURGE] = {40, 50, 10},
+    [ERIKA] = {0, 45, 45, 10},
+    [KOGA] = {50, 35, 8, 7},
+    [SABRINA] = {40, 10, 40, 10},
+    [BLAINE] = {35, 50, 8, 7},
+    [VIRIDIAN] = {25, 25, 25, 25},
+    [HIDEOUT] = {0, 11, 11, 11},
+    [SILPH] = {0, 40, 40, 10, 10},
+    [ANNE] = {0, 11, 11, 11},
+    [BLUE_SILPH] = {0, 11, 11, 11, 11},
+    [LORELEI] = {0, 11, 11, 11, 11},
+    [BRUNO] = {0, 22, 11, 11},
+    [AGATHA] = {44, 24, 24, 8},
+    [LANCE] = {44, 24, 24, 8},
+    [KOICHI] = {0, 0, 50, 50},
+};
+
 static const u16 *const sTrainers[] =
 {
 #include "trainers.inc"

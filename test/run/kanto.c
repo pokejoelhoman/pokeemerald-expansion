@@ -217,14 +217,52 @@ TEST("Kanto run: every species has a power curve and evolutions change the ratin
 TEST("Kanto run: early Pinsir and Snorlax fight alone, weaker teams can add support")
 {
     u32 floor = 0, seed = 0, lead = 0, count = 0;
-    PARAMETRIZE { floor = 1; seed = 62; lead = SPECIES_PINSIR; count = 1; }
+    PARAMETRIZE { floor = 1; seed = 331; lead = SPECIES_PINSIR; count = 1; }
     PARAMETRIZE { floor = 5; seed = 1; lead = SPECIES_SNORLAX; count = 1; }
-    PARAMETRIZE { floor = 47; seed = 128; lead = SPECIES_GROWLITHE; count = 4; }
-    PARAMETRIZE { floor = 47; seed = 276; lead = SPECIES_GROWLITHE; count = 3; }
+    PARAMETRIZE { floor = 47; seed = 53; lead = SPECIES_GROWLITHE; count = 4; }
+    PARAMETRIZE { floor = 47; seed = 226; lead = SPECIES_GROWLITHE; count = 3; }
     RUN.floor = floor;
     RUN.seed = seed;
     RUN.bosses[0] = SLEEPER;
     RunGenerateEnemy();
     EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_SPECIES), lead);
     EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], count);
+}
+
+TEST("Kanto run: common families can repeat while Hitmon pairs belong to Koichi")
+{
+    u32 floor = 94, seed = 0, id = 0;
+    PARAMETRIZE { seed = 22; id = BUG_CATCHER; }
+    PARAMETRIZE { seed = 23; id = BLACK_BELT; }
+    PARAMETRIZE { seed = 108; id = BLACK_BELT; }
+    PARAMETRIZE { seed = 172; id = BLACK_BELT; }
+    PARAMETRIZE { floor = 95; id = KOICHI; }
+    RUN.seed = seed;
+    RUN.floor = floor;
+    RUN.bosses[18] = KOICHI;
+    RunGenerateEnemy();
+    EXPECT_EQ(gRunOpponent, id);
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    u32 hitmons = 0, beedrill = 0;
+    for (u32 i = 0; i < count; i++)
+    {
+        u32 species = GetMonData(&gParties[B_TRAINER_OPPONENT_A][i], MON_DATA_SPECIES);
+        if (species == SPECIES_HITMONLEE || species == SPECIES_HITMONCHAN)
+            hitmons++;
+        if (species == SPECIES_BEEDRILL)
+            beedrill++;
+    }
+    if (id == BUG_CATCHER)
+        EXPECT(beedrill >= 2);
+    else if (id == BLACK_BELT)
+    {
+        EXPECT(count >= 5);
+        EXPECT_EQ(hitmons, 1);
+    }
+    else
+    {
+        EXPECT_EQ(hitmons, 2);
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_SPECIES), SPECIES_HITMONLEE);
+        EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][1], MON_DATA_SPECIES), SPECIES_HITMONCHAN);
+    }
 }

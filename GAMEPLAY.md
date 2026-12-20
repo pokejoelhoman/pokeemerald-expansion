@@ -49,6 +49,8 @@ Ordinary wins pay 200 plus 10 times the battle number. Major fights pay double. 
 
 Each trainer has a team power budget that increases with level. A level 5 Pinsir takes the whole budget, while a midgame Growlithe leaves room for more teammates. The game rates the form that enters battle, so Arcanine costs more when it becomes eligible. These ratings only affect enemy team selection and levels.
 
+Trainers favor the evolution lines their class commonly used in FireRed. Bug Catchers lead with the Caterpie or Weedle line 81% of the time, so Butterfree and Beedrill stay common later on. Common families can appear more than once. Black Belts lead with the Machop or Mankey line 80% of the time and can carry at most one Hitmon. Koichi leads with Hitmonlee and adds Hitmonchan first when his budget allows.
+
 Bosses through battle 95 have a larger budget and keep their signature lead. The final five battles keep their fixed lineups, with a level bonus for weaker supporting Pokémon.
 
 Every fifth fight through 95 draws from a permutation fixed at the start. Each of these 19 encounters appears once. The preview switches to the immediate opponent for floors 96–100.

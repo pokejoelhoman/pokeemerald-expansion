@@ -33,7 +33,7 @@ enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
-    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT
+    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE
 };
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
@@ -588,6 +588,102 @@ static const u8 *ItemEffect(u32 item)
     }
 }
 
+static void PrintFitted(u32 x, u32 y, u32 width, const u8 *text)
+{
+    u32 font = GetFontIdToFit(text, FONT_NORMAL, 0, width);
+    AddTextPrinterParameterized(UI.window, font, text, x, y, TEXT_SKIP_DRAW, NULL);
+}
+
+static const u8 *MoveEffectText(enum Move move)
+{
+    switch (move)
+    {
+    case MOVE_THIEF: case MOVE_COVET:
+        return T("Deals damage without stealing\nthe foe's item.");
+    case MOVE_TRICK:
+        return T("Fails in Kanto Run. Held items\ncannot be swapped.");
+    default:
+        return GetMoveDescription(move);
+    }
+}
+
+static void DrawLearn(void)
+{
+    struct Pokemon *mon = &TEAM[UI.slot];
+    // Cursor zero previews the incoming move. Only rows 1-4 map to party moves.
+    enum Move move = UI.cursor ? GetMonData(mon, MON_DATA_MOVE1 + UI.cursor - 1) : UI.newMove;
+    enum Type type = GetMoveType(move);
+    u32 power = GetMovePower(move);
+    u32 accuracy = GetMoveAccuracy(move);
+    bool32 status = GetMoveCategory(move) == DAMAGE_CATEGORY_STATUS;
+
+    if (move == MOVE_HIDDEN_POWER)
+    {
+        type = GetDynamicMoveType(mon, move, 0, ABILITY_NONE, HOLD_EFFECT_NONE, MON_OUTSIDE_BATTLE);
+        // Gen 3 uses the second bit of each IV in HP, Atk, Def, Spe, SpA, SpD order.
+        u32 bits = 0;
+        for (u32 i = 0; i < NUM_STATS; i++)
+            bits |= ((GetMonData(mon, MON_DATA_HP_IV + i) >> 1) & 1) << i;
+        power = 30 + 40 * bits / 63;
+    }
+
+    PrintFitted(4, 0, 88, GetSpeciesName(GetMonData(mon, MON_DATA_SPECIES)));
+    Print(96, 0, UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
+    Print(172, 0, T("B Skip"));
+    for (u32 i = 0; i <= MAX_MON_MOVES; i++)
+    {
+        u32 y = 21 + 16 * i;
+        u32 id = i ? GetMonData(mon, MON_DATA_MOVE1 + i - 1) : UI.newMove;
+        if (UI.cursor == UI.count++)
+            Print(3, y, T("{COLOR RED}{RIGHT_ARROW}"));
+        PrintFitted(16, y, i ? 118 : 91, GetMoveName(id));
+    }
+    Print(110, 21, T("{COLOR BLUE}NEW"));
+
+    Print(148, 21, gTypesInfo[type].name);
+    if (status)
+        Print(148, 37, T("Status"));
+    else
+        Print(148, 37, gTypesInfo[type].damageCategory == DAMAGE_CATEGORY_PHYSICAL ? T("Physical") : T("Special"));
+    Print(148, 53, T("{COLOR BLUE}Power"));
+    if (power > 1)
+        Number(197, 53, power);
+    else
+        Print(197, 53, T("---"));
+    Print(148, 69, T("{COLOR BLUE}Acc."));
+    if (accuracy)
+        Number(197, 69, accuracy);
+    else
+        Print(197, 69, T("---"));
+    Print(148, 85, T("{COLOR BLUE}PP"));
+    Number(197, 85, GetMovePP(move));
+    // A single percentage would be misleading for moves with independent rolls.
+    u32 chance = GetMoveAdditionalEffectCount(move) == 1 ? GetMoveAdditionalEffectById(move, 0)->chance : 0;
+    if (chance > 0 && chance < 100)
+    {
+        u8 percent[5];
+        ConvertIntToDecimalStringN(percent, chance, STR_CONV_MODE_LEFT_ALIGN, 2);
+        StringAppend(percent, T("%"));
+        Print(179, 105, T("{COLOR BLUE}Effect"));
+        Print(179, 121, percent);
+        PrintFitted(4, 105, 171, MoveEffectText(move));
+    }
+    else
+        PrintFitted(4, 105, 216, MoveEffectText(move));
+}
+
+static void FinishLearning(void)
+{
+    Close();
+    Go(LEVELS);
+}
+
+static void BackToMoves(void)
+{
+    Go(LEARN);
+    UI.cursor = UI.pick + 1;
+}
+
 static void Draw(void)
 {
     RemovePic();
@@ -631,14 +727,14 @@ static void Draw(void)
         for (u32 i = 0; i < TEAM_SIZE; i++)
             PartyRow(i);
         break;
-    case LEARN:
-        Print(4, 0, GetSpeciesName(GetMonData(&TEAM[UI.slot], MON_DATA_SPECIES)));
-        Print(96, 0, T("wants to learn"));
-        Print(4, 18, GetMoveName(UI.newMove));
-        Print(104, 18, T("Replace a move?"));
-        for (u32 i = 0; i < 4; i++)
-            Row(40 + i * 19, GetMoveName(GetMonData(&TEAM[UI.slot], MON_DATA_MOVE1 + i)));
-        Row(119, T("Skip new move"));
+    case LEARN: DrawLearn(); break;
+    case CONFIRM_MOVE:
+        Print(4, 0, T("{COLOR BLUE}Forget this move?"));
+        Print(16, 19, GetMoveName(GetMonData(&TEAM[UI.slot], MON_DATA_MOVE1 + UI.pick)));
+        Print(4, 42, T("{COLOR BLUE}Learn instead"));
+        Print(16, 61, GetMoveName(UI.newMove));
+        Row(98, T("Replace move"));
+        Row(118, T("Go back"));
         break;
     case REPORT:
     {
@@ -920,13 +1016,26 @@ static void SelectRow(u32 row)
         else TakeOffer();
         break;
     case LEARN:
-        if (row < 4)
+        if (row == 0)
         {
-            RemoveMonPPBonus(&TEAM[UI.slot], row);
-            SetMonMoveSlot(&TEAM[UI.slot], UI.newMove, row);
+            UI.cursor = 1;
+            UI.dirty = TRUE;
         }
-        Close();
-        Go(LEVELS);
+        else
+        {
+            UI.pick = row - 1;
+            Go(CONFIRM_MOVE);
+        }
+        break;
+    case CONFIRM_MOVE:
+        if (row)
+            BackToMoves();
+        else
+        {
+            RemoveMonPPBonus(&TEAM[UI.slot], UI.pick);
+            SetMonMoveSlot(&TEAM[UI.slot], UI.newMove, UI.pick);
+            FinishLearning();
+        }
         break;
     case REPORT:
         if (RUN.phase == RUN_WON) Go(RESULT);
@@ -1082,7 +1191,8 @@ void RunField(void)
         case PREP:
             if (RUN.phase == RUN_REWARD) Go(REWARD);
             break;
-        case LEARN: SelectRow(4); break;
+        case LEARN: FinishLearning(); break;
+        case CONFIRM_MOVE: BackToMoves(); break;
         case MART: Tower(SAVE_PREP); break;
         }
     }

@@ -120,7 +120,7 @@ static void SetMoves(struct Pokemon *mon, u32 species, u32 level, bool32 strong)
 
 static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player, bool32 strong)
 {
-    u32 shiny = Roll(1024) == 0;
+    u32 shiny = Roll(512) == 0;
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
     if (shiny)

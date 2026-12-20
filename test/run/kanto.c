@@ -311,3 +311,30 @@ TEST("Kanto run: rare additions are reachable on the intended trainers")
     EXPECT_EQ(matches, 1);
     EXPECT(eevees <= 1);
 }
+
+TEST("Kanto run: offers, trainers and bosses use the same 1 in 512 shiny cutoff")
+{
+    // The first shiny roll uses 16 bits. These seeds yield 127 or 128,
+    // immediately on either side of the 65536 / 512 cutoff.
+    u32 seed = 0, floor = 1;
+    bool32 player = FALSE, shiny = FALSE;
+    PARAMETRIZE { player = TRUE; seed = 54140; shiny = TRUE; }
+    PARAMETRIZE { player = TRUE; seed = 20651; }
+    PARAMETRIZE { seed = 5705; shiny = TRUE; }
+    PARAMETRIZE { seed = 8301; }
+    PARAMETRIZE { floor = 100; seed = 10025; shiny = TRUE; }
+    PARAMETRIZE { floor = 100; seed = 68599; }
+
+    RUN.floor = floor;
+    RUN.seed = seed;
+    RUN.draft = player ? 0 : 3;
+    if (player)
+        RunGenerateOffers();
+    else
+        RunGenerateEnemy();
+    struct Pokemon *mon = player ? &gRunOffers[0] : &gParties[B_TRAINER_OPPONENT_A][0];
+    EXPECT_EQ(GetMonData(mon, MON_DATA_IS_SHINY), shiny);
+    if (shiny)
+        for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
+            EXPECT_EQ(GetMonData(mon, field), 31);
+}

@@ -53,10 +53,10 @@ Equip reward items before battle. Party-wide bonuses count once even if several 
 
 | Bonus | Effect on a win |
 | --- | --- |
-| Amulet Coin | Adds 10% to prize money. |
-| Pay Day | Adds 15% to prize money if either side uses it, once per fight. With Amulet Coin the total bonus is 25%. |
-| Exp. Share | Adds 5% to each party member’s battle EXP. It does not change the two-level reward or Rare Candies. |
-| Lucky Egg | Adds 15% battle EXP for the holder only. With Exp. Share on another partner the holder gets +20% and everyone else gets +5%. |
+| Amulet Coin | Adds 15% to prize money. |
+| Pay Day | Adds 15% to prize money if either side uses it, once per fight. With Amulet Coin the total bonus is 30%. |
+| Exp. Share | Adds 10% to each party member’s battle EXP. It does not change the two-level reward or Rare Candies. |
+| Lucky Egg | Adds 20% battle EXP for the holder only. With Exp. Share on another partner the holder gets +30% and everyone else gets +10%. |
 | Pickup | If at least one partner with Pickup starts empty-handed, the team has a 10% chance per win to find a healing item or berry for the bag. |
 | Macho Brace | Doubles the shared EV deposit to 8 for a normal fight or 16 for a boss, subject to the usual caps. The holder’s Speed is halved in battle. |
 

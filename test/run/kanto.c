@@ -356,11 +356,11 @@ TEST("Kanto run: held reward bonuses include reserves and count each item once")
     RUN.floor = 12;
     struct RunRewards rewards = RunCalculateRewards(RunHeldBonuses() | RUN_PAY_DAY);
     EXPECT_EQ(rewards.baseMoney, 320);
-    EXPECT_EQ(rewards.moneyPercent, 25);
-    EXPECT_EQ(rewards.money, 400);
-    EXPECT_EQ(rewards.xpPercent, 5);
+    EXPECT_EQ(rewards.moneyPercent, 30);
+    EXPECT_EQ(rewards.money, 416);
+    EXPECT_EQ(rewards.xpPercent, 10);
     EXPECT_EQ(rewards.baseXp, RunXP(13) - RunXP(12));
-    EXPECT_EQ(rewards.xp, rewards.baseXp + rewards.baseXp / 20);
+    EXPECT_EQ(rewards.xp, rewards.baseXp + rewards.baseXp / 10);
     EXPECT_EQ(rewards.evGain, 8);
     EXPECT_EQ(rewards.stat, STAT_DEF);
     RUN.evs[rewards.stat] += rewards.evGain;
@@ -377,9 +377,9 @@ TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both
     EXPECT_EQ(normal.money, 600);
     EXPECT_EQ(normal.xp, normal.baseXp);
     EXPECT_EQ(normal.evGain, 8);
-    EXPECT_EQ(RunCalculateRewards(RUN_AMULET_COIN).money, 660);
+    EXPECT_EQ(RunCalculateRewards(RUN_AMULET_COIN).money, 690);
     EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY).money, 690);
-    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY | RUN_AMULET_COIN).money, 750);
+    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY | RUN_AMULET_COIN).money, 780);
     EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 16);
     RUN.evs[STAT_DEF] = 250;
     EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 5);
@@ -403,14 +403,14 @@ TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
     u32 bonuses = RunHeldBonuses();
     struct RunRewards rewards = RunCalculateRewards(bonuses);
     EXPECT_EQ(RunSlotXp(&rewards, bonuses, 0), rewards.baseXp);
-    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 1), rewards.baseXp * 115 / 100);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 1), rewards.baseXp * 120 / 100);
     item = ITEM_EXP_SHARE;
     SetMonData(&TEAM[2], MON_DATA_HELD_ITEM, &item);
     bonuses = RunHeldBonuses();
     rewards = RunCalculateRewards(bonuses);
-    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 0), rewards.baseXp * 105 / 100);
-    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 1), rewards.baseXp * 120 / 100);
-    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 2), rewards.baseXp * 105 / 100);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 0), rewards.baseXp * 110 / 100);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 1), rewards.baseXp * 130 / 100);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 2), rewards.baseXp * 110 / 100);
 }
 
 TEST("Kanto run: Pickup requires an empty slot and gives reproducible consumables")

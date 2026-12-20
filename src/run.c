@@ -249,7 +249,7 @@ u32 RunHeldBonuses(void)
     return bonuses;
 }
 
-#define LUCKY_EGG_PERCENT 15
+#define LUCKY_EGG_PERCENT 20
 
 u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot)
 {
@@ -270,9 +270,9 @@ struct RunRewards RunCalculateRewards(u32 bonuses)
     rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
     rewards.baseMoney = (200 + RUN.floor * 10) * (boss ? 2 : 1);
     if (bonuses & RUN_EXP_SHARE)
-        rewards.xpPercent = 5;
+        rewards.xpPercent = 10;
     if (bonuses & RUN_AMULET_COIN)
-        rewards.moneyPercent += 10;
+        rewards.moneyPercent += 15;
     if (bonuses & RUN_PAY_DAY)
         rewards.moneyPercent += 15;
     rewards.xp = rewards.baseXp * (100 + rewards.xpPercent) / 100;
@@ -577,9 +577,9 @@ static const u8 *ItemEffect(u32 item)
     case ITEM_BRIGHT_POWDER: return T("Reduces the accuracy of\nincoming moves by 10%.");
     case ITEM_WHITE_HERB: return T("Clears the holder's lowered\nstats once.");
     case ITEM_MENTAL_HERB: return T("Cures the holder's\ninfatuation once.");
-    case ITEM_AMULET_COIN: return T("+10% prize money, even if\nthe holder stays on the bench.");
-    case ITEM_LUCKY_EGG: return T("+15% battle EXP for the\nholder only.");
-    case ITEM_EXP_SHARE: return T("+5% battle EXP for the\nentire party.");
+    case ITEM_AMULET_COIN: return T("+15% prize money, even if\nthe holder stays on the bench.");
+    case ITEM_LUCKY_EGG: return T("+20% battle EXP for the\nholder only.");
+    case ITEM_EXP_SHARE: return T("+10% battle EXP for the\nentire party.");
     case ITEM_MACHO_BRACE: return T("Doubles shared EV gains.\nHalves the holder's Speed.");
     default:
         StringCopy(gStringVar1, gTypesInfo[GetItemSecondaryId(item)].name);

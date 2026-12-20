@@ -9806,7 +9806,7 @@ const struct ItemInfo gItemsInfo[] =
     #else
         .description = COMPOUND_STRING(
             "When held, adds\n"
-            "5% battle EXP for\n"
+            "10% battle EXP for\n"
             "the whole party."),
         .price = (I_PRICE == GEN_1) ? 1 : 3000,
         .pocket = POCKET_ITEMS,
@@ -9937,7 +9937,7 @@ const struct ItemInfo gItemsInfo[] =
         .holdEffect = HOLD_EFFECT_DOUBLE_PRIZE,
         .description = COMPOUND_STRING(
             "When held, adds\n"
-            "10% prize money,\n"
+            "15% prize money,\n"
             "even on standby."),
         .pocket = POCKET_ITEMS,
         .sortType = ITEM_TYPE_HELD_ITEM,
@@ -10021,7 +10021,7 @@ const struct ItemInfo gItemsInfo[] =
         .price = (I_PRICE >= GEN_7) ? 10000 : 200,
         .holdEffect = HOLD_EFFECT_LUCKY_EGG,
         .description = COMPOUND_STRING(
-            "Adds 15% battle\n"
+            "Adds 20% battle\n"
             "EXP for the\n"
             "holder only."),
         .pocket = POCKET_ITEMS,

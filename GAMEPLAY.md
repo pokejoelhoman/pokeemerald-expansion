@@ -41,7 +41,7 @@ Selecting a category saves it immediately. Continue reopens that category with t
 | Choice | Effect |
 | --- | --- |
 | Recruit | Pick from three Pokémon. At six partners, keep your team or permanently replace one member. There is no PC. |
-| Item | Choose one of three held items or berries. |
+| Item | Choose one of two different type boosters or one battle or progression item. Highlight an item to see its effect. Every pick also gives you a random Berry. |
 | Level up | Give one partner two levels, up to 100. |
 | Poké Mart | Buy supplies or any of the 50 FireRed TMs. Leaving ends the visit. |
 

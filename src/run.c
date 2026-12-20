@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle.h"
+#include "battle_main.h"
 #include "data.h"
 #include "event_data.h"
 #include "evolution_scene.h"
@@ -32,7 +33,7 @@ enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
-    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE
+    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT
 };
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
@@ -562,6 +563,31 @@ static void DrawRewardLine(u32 y, const u8 *label, u32 base, u32 percent, u32 to
     Print(149, y, T("="));
 }
 
+static const u8 *ItemEffect(u32 item)
+{
+    switch (item)
+    {
+    case ITEM_LEFTOVERS: return T("Restores 1/16 of max HP\nat the end of each turn.");
+    case ITEM_QUICK_CLAW: return T("20% chance to move first\nwithin the same priority.");
+    case ITEM_SHELL_BELL: return T("Heals the holder for 1/8\nof the damage it deals.");
+    case ITEM_FOCUS_BAND: return T("10% chance to survive a\nknockout hit with 1 HP.");
+    case ITEM_CHOICE_BAND: return T("+50% Attack. Locks one move\nuntil the holder switches out.");
+    case ITEM_SCOPE_LENS: return T("Raises the critical-hit rate\nby one stage.");
+    case ITEM_KINGS_ROCK: return T("Eligible attacks have a 10%\nchance to make the foe flinch.");
+    case ITEM_BRIGHT_POWDER: return T("Reduces the accuracy of\nincoming moves by 10%.");
+    case ITEM_WHITE_HERB: return T("Clears the holder's lowered\nstats once.");
+    case ITEM_MENTAL_HERB: return T("Cures the holder's\ninfatuation once.");
+    case ITEM_AMULET_COIN: return T("+10% prize money, even if\nthe holder stays on the bench.");
+    case ITEM_LUCKY_EGG: return T("+15% battle EXP for the\nholder only.");
+    case ITEM_EXP_SHARE: return T("+5% battle EXP for the\nentire party.");
+    case ITEM_MACHO_BRACE: return T("Doubles shared EV gains.\nHalves the holder's Speed.");
+    default:
+        StringCopy(gStringVar1, gTypesInfo[GetItemSecondaryId(item)].name);
+        StringAppend(gStringVar1, T("-type moves gain 10% power."));
+        return gStringVar1;
+    }
+}
+
 static void Draw(void)
 {
     RemovePic();
@@ -577,7 +603,7 @@ static void Draw(void)
     switch (UI.screen)
     {
     case DRAFT_SAVE: case SAVE_FIGHT: case SAVE_WIN: case SAVE_CHOICE:
-    case SAVE_PREP: case FINISH:
+    case SAVE_PREP: case SAVE_ITEM: case FINISH:
         Print(4, 42, T("{COLOR BLUE}Saving your run..."));
         Print(4, 66, T("Please don't turn off the power."));
         break;
@@ -687,16 +713,18 @@ static void Draw(void)
         Row(120, T("Back to party and bag (B)"));
         break;
     case ITEM_PICK:
-        Print(4, 4, T("Choose one item"));
+        Print(4, 0, T("{COLOR BLUE}Choose an item + a free Berry!"));
         for (u32 i = 0; i < 3; i++)
-            Row(40 + 22 * i, GetItemName(gRunItems[i]));
-        switch (gRunItems[UI.cursor])
-        {
-        case ITEM_AMULET_COIN: Print(4, 116, T("Held: +10% prize money")); break;
-        case ITEM_LUCKY_EGG: Print(4, 116, T("Held: +15% EXP for holder")); break;
-        case ITEM_EXP_SHARE: Print(4, 116, T("Held: +5% EXP for the party")); break;
-        case ITEM_MACHO_BRACE: Print(4, 116, T("Double EVs, half holder's Speed")); break;
-        }
+            Row(23 + 19 * i, GetItemName(gRunItems[i]));
+        Print(4, 85, T("{COLOR BLUE}Held effect"));
+        Print(4, 103, ItemEffect(gRunItems[UI.cursor]));
+        break;
+    case ITEM_RECEIPT:
+        Print(4, 6, T("{COLOR BLUE}You received"));
+        Print(16, 26, GetItemName(gRunItems[UI.pick]));
+        Print(4, 54, T("{COLOR BLUE}Bonus Berry!"));
+        Print(16, 74, GetItemName(gRunBerry));
+        Row(116, T("Continue"));
         break;
     case MART:
         Print(4, 4, T("{COLOR BLUE}Poké Mart"));
@@ -833,7 +861,7 @@ static void ChooseReward(u32 row)
         u32 i = 0;
         while (i < ARRAY_COUNT(gRunItems) && !CheckBagHasSpace(gRunItems[i], 1))
             i++;
-        if (i == ARRAY_COUNT(gRunItems))
+        if (i == ARRAY_COUNT(gRunItems) || !CheckBagHasSpace(gRunBerry, 1))
         {
             Go(FULL_BAG);
             return;
@@ -906,7 +934,21 @@ static void SelectRow(u32 row)
         break;
     case REWARD: ChooseReward(row); break;
     case ITEM_PICK:
-        Go(AddBagItem(gRunItems[row], 1) ? SAVE_PREP : FULL_BAG);
+        if (!AddBagItem(gRunItems[row], 1))
+            Go(FULL_BAG);
+        else if (!AddBagItem(gRunBerry, 1))
+        {
+            RemoveBagItem(gRunItems[row], 1);
+            Go(FULL_BAG);
+        }
+        else
+        {
+            UI.pick = row;
+            Go(SAVE_ITEM);
+        }
+        break;
+    case ITEM_RECEIPT:
+        Go(PREP);
         break;
     case BOOST:
         if (GetMonData(&TEAM[row], MON_DATA_LEVEL) < MAX_LEVEL)
@@ -975,9 +1017,9 @@ void RunField(void)
         if (Save()) Go(OPEN_CHOICE);
         return;
     case OPEN_CHOICE: OpenChoice(); return;
-    case SAVE_PREP:
+    case SAVE_ITEM: case SAVE_PREP:
         RUN.phase = RUN_PREP;
-        if (Save()) Go(PREP);
+        if (Save()) Go(UI.screen == SAVE_ITEM ? ITEM_RECEIPT : PREP);
         return;
     case SAVE_FIGHT:
         RUN.phase = RUN_READY;

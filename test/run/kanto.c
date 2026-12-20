@@ -448,3 +448,38 @@ TEST("Kanto run: Trainer Tower blocks held item theft on both sides")
     EXPECT(!CanStealItem(1, 0, ITEM_LUCKY_EGG));
     gBattleTypeFlags = flags;
 }
+
+TEST("Kanto run: item rewards always offer two type boosts, one utility item and a separate Berry")
+{
+    u8 seen[(ITEMS_COUNT + 7) / 8] = {};
+    u32 counts[3] = {};
+    for (u32 seed = 0; seed < 128; seed++)
+    {
+        RUN.seed = seed;
+        RUN.floor = 3 + 5 * (seed % 20);
+        RunGenerateOffers();
+        u16 offers[] = {gRunItems[0], gRunItems[1], gRunItems[2], gRunBerry};
+        EXPECT(offers[0] != offers[1]);
+        RunGenerateOffers();
+        EXPECT_EQ(offers[3], gRunBerry);
+        EXPECT_EQ(GetItemPocket(gRunBerry), POCKET_BERRIES);
+        for (u32 i = 0; i < ARRAY_COUNT(offers); i++)
+        {
+            u32 item = offers[i];
+            if (i < 3)
+            {
+                EXPECT_EQ(item, gRunItems[i]);
+                EXPECT(GetItemPocket(item) != POCKET_BERRIES);
+                EXPECT_EQ(GetItemHoldEffect(item) == HOLD_EFFECT_TYPE_POWER, i < 2);
+            }
+            if (!(seen[item / 8] & (1 << (item % 8))))
+            {
+                seen[item / 8] |= 1 << (item % 8);
+                counts[i < 2 ? 0 : i - 1]++;
+            }
+        }
+    }
+    EXPECT_EQ(counts[0], 17);
+    EXPECT_EQ(counts[1], 14);
+    EXPECT_EQ(counts[2], 11);
+}

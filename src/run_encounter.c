@@ -15,6 +15,7 @@ EWRAM_DATA u16 gRunTrainer = 0;
 EWRAM_DATA u8 gRunOpponent = 0;
 EWRAM_DATA struct Pokemon gRunOffers[3] = {};
 EWRAM_DATA u16 gRunItems[3] = {};
+EWRAM_DATA u16 gRunBerry = ITEM_NONE;
 static EWRAM_DATA rng_value_t sRandom = RNG_VALUE_EMPTY;
 
 static u32 Roll(u32 count)
@@ -185,29 +186,34 @@ u32 RunPickupItem(void)
 
 void RunGenerateOffers(void)
 {
-    static const u16 prizes[] =
-    {
-        ITEM_LEFTOVERS, ITEM_QUICK_CLAW, ITEM_LUM_BERRY, ITEM_SITRUS_BERRY, ITEM_CHESTO_BERRY,
-        ITEM_SHELL_BELL, ITEM_CHARCOAL, ITEM_MYSTIC_WATER, ITEM_MAGNET, ITEM_MIRACLE_SEED,
+    static const u16 boosts[] = {
+        ITEM_CHARCOAL, ITEM_MYSTIC_WATER, ITEM_MAGNET, ITEM_MIRACLE_SEED,
         ITEM_BLACK_BELT, ITEM_NEVER_MELT_ICE, ITEM_TWISTED_SPOON, ITEM_SHARP_BEAK, ITEM_SILK_SCARF,
         ITEM_HARD_STONE, ITEM_SOFT_SAND, ITEM_POISON_BARB, ITEM_SPELL_TAG, ITEM_METAL_COAT,
-        ITEM_DRAGON_FANG, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND, ITEM_SCOPE_LENS, ITEM_PERSIM_BERRY,
+        ITEM_DRAGON_FANG, ITEM_SILVER_POWDER, ITEM_BLACK_GLASSES,
+    };
+    static const u16 utility[] = {
+        ITEM_LEFTOVERS, ITEM_QUICK_CLAW, ITEM_SHELL_BELL, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND,
+        ITEM_SCOPE_LENS, ITEM_KINGS_ROCK, ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_MENTAL_HERB,
         ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE, ITEM_LUCKY_EGG,
     };
-    u16 items[ARRAY_COUNT(prizes)];
+    static const u16 berries[] = {
+        ITEM_LUM_BERRY, ITEM_SITRUS_BERRY, ITEM_CHESTO_BERRY, ITEM_PERSIM_BERRY,
+        ITEM_LIECHI_BERRY, ITEM_GANLON_BERRY, ITEM_SALAC_BERRY, ITEM_PETAYA_BERRY,
+        ITEM_APICOT_BERRY, ITEM_LANSAT_BERRY, ITEM_STARF_BERRY,
+    };
     u8 choices[151];
     u32 count = 0, level = RunLevel(RUN.floor);
     sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x9E3779B9) ^ (RUN.draft * 0x51ED270B));
-    memcpy(items, prizes, sizeof(items));
     for (u32 s = 1; s <= SPECIES_MEW; s++)
         if (RunStageAtLevel(s, level) == s && (s < SPECIES_ARTICUNO || (s >= SPECIES_DRATINI && s <= SPECIES_DRAGONITE)))
             choices[count++] = s;
-    for (u32 i = 0; i < 3; i++)
-    {
-        u32 j = Roll(ARRAY_COUNT(prizes) - i);
-        gRunItems[i] = items[j];
-        items[j] = items[ARRAY_COUNT(prizes) - 1 - i];
-    }
+    // Skip the first index on the second draw. Keep three rolls before recruitment.
+    u32 first = Roll(ARRAY_COUNT(boosts));
+    u32 second = Roll(ARRAY_COUNT(boosts) - 1);
+    gRunItems[0] = boosts[first];
+    gRunItems[1] = boosts[second + (second >= first)];
+    gRunItems[2] = utility[Roll(ARRAY_COUNT(utility))];
     bool32 allowMew = TRUE;
     for (u32 i = 0; i < 3; i++)
     {
@@ -224,6 +230,7 @@ void RunGenerateOffers(void)
         }
         Generate(&gRunOffers[i], species, level, TRUE, FALSE);
     }
+    gRunBerry = berries[Roll(ARRAY_COUNT(berries))];
 }
 
 u32 RunSpeciesPower(u32 species, u32 level)

@@ -29,6 +29,7 @@ extern u16 gRunTrainer;
 extern u8 gRunOpponent;
 extern struct Pokemon gRunOffers[3];
 extern u16 gRunItems[3];
+extern u16 gRunBerry;
 void RunStart(void);
 void RunContinue(void);
 void RunField(void);

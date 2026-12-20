@@ -32,6 +32,7 @@ void RunBattleReturn(void);
 void RunLaunch(void);
 u8 RunPortrait(u32 opponent, u32 trainer);
 void RunGenerateEnemy(void);
+u32 RunSpeciesPower(u32 species, u32 level);
 u32 RunStageAtLevel(u32 species, u32 level);
 void RunGenerateOffers(void);
 void RunShuffle(void);

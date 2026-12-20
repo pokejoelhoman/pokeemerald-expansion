@@ -9,6 +9,7 @@
 #include "constants/items.h"
 #include "constants/trainers.h"
 #include "data/run/kanto.h"
+#include "data/run/kanto_power.h"
 
 EWRAM_DATA u16 gRunTrainer = 0;
 EWRAM_DATA u8 gRunOpponent = 0;
@@ -211,13 +212,73 @@ void RunGenerateOffers(void)
     }
 }
 
+u32 RunSpeciesPower(u32 species, u32 level)
+{
+    static const u8 levels[] = {5, 20, 35, 70};
+    if (species > SPECIES_MEW)
+        return 0;
+    const u8 *power = sPower[species];
+    if (level <= levels[0])
+        return power[0];
+    for (u32 i = 1; i < ARRAY_COUNT(levels); i++)
+    {
+        if (level <= levels[i])
+        {
+            u32 span = levels[i] - levels[i - 1];
+            u32 offset = level - levels[i - 1];
+            return (power[i - 1] * (span - offset) + power[i] * offset + span / 2) / span;
+        }
+    }
+    return power[ARRAY_COUNT(levels) - 1];
+}
+
+struct EnemyPick
+{
+    u8 species, level;
+};
+
+static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 level, bool32 boss)
+{
+    // Grow from roughly two ordinary opponents to five. Bosses get an extra slot's worth.
+    u32 budget = 180 + 4 * (level - 5) + Roll(21) + (boss ? 90 : 0);
+    if (level > 20)
+        budget += 2 * (level - 20);
+    u32 limit = min(PARTY_SIZE, 3 + boss + (level >= 20) + (level >= 35) + (level >= 50));
+    u32 count = 0, spent = 0;
+
+    // Always keep the shuffled lead or signature ace. Try cheaper alternatives when
+    // a support would overspend. Only cycle narrow pools after using every entry.
+    for (u32 i = 0; count < limit && spent * 10 < budget * 9; i++)
+    {
+        if (i % size == 0 && count < i)
+            break;
+        u32 lvl = level;
+        if (boss)
+            lvl += count == 0 ? 2 : Roll(2);
+        else if (count != 0)
+        {
+            lvl -= Roll(3);
+            lvl = max(5, lvl);
+        }
+        u32 species = RunStageAtLevel(pool[i % size], lvl);
+        if (!boss && count != 0 && sStage[species].previous && Roll(5) == 0)
+            species = sStage[species].previous;
+
+        // Account for actual level differences separately from the form's rating.
+        u32 cost = RunSpeciesPower(species, lvl) * (100 + 5 * lvl - 5 * level) / 100;
+        if (count != 0 && spent + cost > budget + budget / 12)
+            continue;
+        team[count++] = (struct EnemyPick){species, lvl};
+        spent += cost;
+    }
+    return count;
+}
+
 void RunGenerateEnemy(void)
 {
-    static const u8 minCount[] = {2,2,3,3,4}, maxCount[] = {2,3,4,5,6};
-    static const u8 bossCount[] = {3,3,4,5,5}, finale[] = {5,5,3,6,1};
+    static const u8 finale[] = {5,5,3,6,1};
     static const u16 champions[] = {TRAINER_CHAMPION_FIRST_SQUIRTLE, TRAINER_CHAMPION_FIRST_BULBASAUR, TRAINER_CHAMPION_FIRST_CHARMANDER};
     u32 floor = RUN.floor, level = RunLevel(floor);
-    u32 tier = (level > 12) + (level > 25) + (level > 40) + (level > 54);
     bool32 boss = floor >= 96 || floor % 5 == 0;
     sRandom = LocalRandomSeed(RUN.seed + floor * 0x85EBCA6B);
     u32 id = gRunOpponent = boss ? RunBoss(floor) : Roll(BROCK);
@@ -231,12 +292,7 @@ void RunGenerateEnemy(void)
         while (ids[n])
             n++;
         gRunTrainer = ids[Roll(n)];
-        count = minCount[tier] + Roll(1 + maxCount[tier] - minCount[tier]);
     }
-    else if (floor >= 96)
-        count = finale[floor - 96];
-    else
-        count = bossCount[tier] + ((tier == 1 || tier == 2 || tier == 4) ? Roll(2) : 0);
 
     u8 pool[10];
     memcpy(pool, enc->pool, sizeof(pool));
@@ -268,19 +324,25 @@ void RunGenerateEnemy(void)
             pool[i] = pool[j];
             pool[j] = tmp;
         }
+    struct EnemyPick team[PARTY_SIZE];
+    if (floor >= 96)
+    {
+        // The finale has fixed rosters. Give the level bonus to weaker supports.
+        count = finale[floor - 96];
+        for (u32 i = 0; i < count; i++)
+        {
+            u32 bonus = i == 0 ? 2 : (RunSpeciesPower(pool[i], level) <= 110);
+            team[i] = (struct EnemyPick){pool[i], level + bonus};
+        }
+    }
+    else
+        count = PlanEnemyTeam(team, pool, size, level, boss);
+
     ZeroEnemyPartyMons();
+    bool32 strong = boss || count <= 2 + (level > 25) + (level > 54);
     for (u32 i = 0; i < count; i++)
     {
-        u32 species = pool[i % size];
-        u32 lvl = level;
-        bool32 strong = boss || count == minCount[tier];
-        if (boss)
-            lvl += i == 0 ? 2 : Roll(2);
-        else if (!strong)
-            lvl = max(5, level - Roll(1 + count - minCount[tier]));
-        species = RunStageAtLevel(species, lvl);
-        if (!strong && sStage[species].previous && Roll(5) == 0)
-            species = sStage[species].previous;
+        u32 species = team[i].species, lvl = team[i].level;
         struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
         Generate(mon, species, lvl, FALSE, strong);
         if (boss && Roll(100) < 15)

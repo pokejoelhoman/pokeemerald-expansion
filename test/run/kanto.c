@@ -195,3 +195,36 @@ TEST("Kanto run: early bosses use precursors and player stones still work")
     CreateMon(&mon, SPECIES_GROWLITHE, 5, 1, OTID_STRUCT_PLAYER_ID);
     EXPECT_EQ(GetEvolutionTargetSpecies(&mon, EVO_MODE_ITEM_USE, ITEM_FIRE_STONE, NULL, &cancel, CHECK_EVO), SPECIES_ARCANINE);
 }
+
+TEST("Kanto run: every species has a power curve and evolutions change the rating")
+{
+    for (u32 species = SPECIES_BULBASAUR; species <= SPECIES_MEW; species++)
+        for (u32 level = 5; level <= 70; level += 5)
+            EXPECT(RunSpeciesPower(species, level) > 0);
+    EXPECT(RunSpeciesPower(SPECIES_PINSIR, 5) > 200);
+    EXPECT(RunSpeciesPower(SPECIES_PINSIR, 10) < RunSpeciesPower(SPECIES_PINSIR, 5));
+    EXPECT(RunSpeciesPower(SPECIES_PINSIR, 70) < 100);
+    EXPECT(RunSpeciesPower(SPECIES_GROWLITHE, 5) > 100);
+    EXPECT(RunSpeciesPower(SPECIES_GROWLITHE, 35) < 70);
+    EXPECT(RunSpeciesPower(RunStageAtLevel(SPECIES_ARCANINE, 40), 40)
+         > RunSpeciesPower(RunStageAtLevel(SPECIES_ARCANINE, 39), 39) * 2);
+    EXPECT(RunSpeciesPower(RunStageAtLevel(SPECIES_DRAGONITE, 30), 30)
+         > RunSpeciesPower(RunStageAtLevel(SPECIES_DRAGONITE, 29), 29));
+    EXPECT(RunSpeciesPower(RunStageAtLevel(SPECIES_DRAGONITE, 55), 55)
+         > RunSpeciesPower(RunStageAtLevel(SPECIES_DRAGONITE, 54), 54));
+}
+
+TEST("Kanto run: early Pinsir and Snorlax fight alone, weaker teams can add support")
+{
+    u32 floor = 0, seed = 0, lead = 0, count = 0;
+    PARAMETRIZE { floor = 1; seed = 62; lead = SPECIES_PINSIR; count = 1; }
+    PARAMETRIZE { floor = 5; seed = 1; lead = SPECIES_SNORLAX; count = 1; }
+    PARAMETRIZE { floor = 47; seed = 128; lead = SPECIES_GROWLITHE; count = 4; }
+    PARAMETRIZE { floor = 47; seed = 276; lead = SPECIES_GROWLITHE; count = 3; }
+    RUN.floor = floor;
+    RUN.seed = seed;
+    RUN.bosses[0] = SLEEPER;
+    RunGenerateEnemy();
+    EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_SPECIES), lead);
+    EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], count);
+}

@@ -702,7 +702,7 @@ void RunLaunch(void)
     TRAINER_BATTLE_PARAM.opponentA = TRAINER_NONE;
     gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
     CreateTask(Task_DoTrainerTowerBattle, 1);
-    PlayMapChosenOrBattleBGM(0);
+    PlayMapChosenOrBattleBGM(RunBattleMusic(gRunOpponent));
     BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL));
 }
 

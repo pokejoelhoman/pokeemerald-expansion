@@ -1232,6 +1232,12 @@ static u16 GetNightMusicFromTrack(u16 track)
 
 u16 GetLocationMusic(struct WarpData *warp)
 {
+    // Team setup spans the tower, recruitment lab and shop. The initial draft,
+    // battle return and end screens retain their own map music.
+    if (RUN.version == RUN_VERSION && RUN.phase >= RUN_PREP && RUN.phase < RUN_PHASE_COUNT
+        && RUN.floor >= 1 && RUN.floor <= 100)
+        return RunSetupMusic();
+
     if (NoMusicInSootopolisWithLegendaries(warp) == TRUE)
         return MUS_NONE;
     else if (ShouldLegendaryMusicPlayAtLocation(warp) == TRUE)

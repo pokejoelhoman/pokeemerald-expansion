@@ -8,6 +8,7 @@
 #include "run.h"
 #include "test/test.h"
 #include "constants/items.h"
+#include "constants/songs.h"
 
 TEST("Kanto run: reference curve and shuffled boss schedule")
 {
@@ -482,4 +483,39 @@ TEST("Kanto run: item rewards always offer two type boosts, one utility item and
     EXPECT_EQ(counts[0], 17);
     EXPECT_EQ(counts[1], 14);
     EXPECT_EQ(counts[2], 11);
+}
+
+TEST("Kanto run: setup follows the shuffled preview and battle music follows the actual opponent")
+{
+    static const u16 area[] = {
+        [BROCK ... VIRIDIAN] = MUS_RG_GYM,
+        [HIDEOUT] = MUS_RG_ROCKET_HIDEOUT, [SILPH] = MUS_RG_SILPH,
+        [ANNE] = MUS_RG_SS_ANNE, [BLUE_SILPH] = MUS_RG_SILPH,
+        [LORELEI] = MUS_RG_GYM, [BRUNO] = MUS_RG_ROCKET_HIDEOUT,
+        [AGATHA] = MUS_RG_POKE_TOWER, [LANCE] = MUS_RG_VICTORY_ROAD,
+        [KOICHI] = MUS_RG_PEWTER, [SLEEPER] = MUS_RG_ROUTE11,
+        [GHOST_BOSS] = MUS_RG_POKE_TOWER,
+        [ACE_M] = MUS_RG_GYM, [ACE_F] = MUS_RG_GYM,
+        [BIRDS] = MUS_RG_VIRIDIAN_FOREST, [CHAMPION] = MUS_RG_VICTORY_ROAD,
+        [FINAL_BOSS] = MUS_RG_ROCKET_HIDEOUT,
+    };
+    static const u16 battle[] = {
+        [BROCK ... VIRIDIAN] = MUS_RG_VS_GYM_LEADER,
+        [HIDEOUT ... BLUE_SILPH] = MUS_RG_VS_TRAINER,
+        [LORELEI ... LANCE] = MUS_RG_VS_GYM_LEADER,
+        [KOICHI] = MUS_RG_VS_TRAINER,
+        [SLEEPER ... GHOST_BOSS] = MUS_RG_VS_WILD,
+        [ACE_M ... ACE_F] = MUS_RG_VS_TRAINER,
+        [BIRDS] = MUS_RG_VS_LEGEND, [CHAMPION] = MUS_RG_VS_CHAMPION,
+        [FINAL_BOSS] = MUS_RG_VS_MEWTWO,
+    };
+    RunStart();
+    for (u32 floor = 1; floor <= 100; floor++)
+    {
+        RUN.floor = floor;
+        u32 boss = floor > 95 ? ACE_M + floor - 96 : RUN.bosses[(floor - 1) / 5];
+        EXPECT_EQ(RunSetupMusic(), area[boss]);
+        RunGenerateEnemy();
+        EXPECT_EQ(RunBattleMusic(gRunOpponent), floor > 95 || floor % 5 == 0 ? battle[boss] : MUS_RG_VS_TRAINER);
+    }
 }

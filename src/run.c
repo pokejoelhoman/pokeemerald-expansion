@@ -68,6 +68,54 @@ static const u16 sMachines[] = {
     ITEM_TM41, ITEM_TM42, ITEM_TM43, ITEM_TM44, ITEM_TM45, ITEM_TM46, ITEM_TM47, ITEM_TM48, ITEM_TM49, ITEM_TM50, ITEM_NONE
 };
 
+// Reuse the original location themes without changing the actual staging map.
+u16 RunSetupMusic(void)
+{
+    static const u16 locations[] = {
+        [BROCK] = MAP_PEWTER_CITY_GYM,
+        [MISTY] = MAP_CERULEAN_CITY_GYM,
+        [SURGE] = MAP_VERMILION_CITY_GYM,
+        [ERIKA] = MAP_CELADON_CITY_GYM,
+        [KOGA] = MAP_FUCHSIA_CITY_GYM,
+        [SABRINA] = MAP_SAFFRON_CITY_GYM,
+        [BLAINE] = MAP_CINNABAR_ISLAND_GYM,
+        [VIRIDIAN] = MAP_VIRIDIAN_CITY_GYM,
+        [HIDEOUT] = MAP_ROCKET_HIDEOUT_B4F,
+        [SILPH] = MAP_SILPH_CO_11F,
+        [ANNE] = MAP_SSANNE_2F_CORRIDOR,
+        [BLUE_SILPH] = MAP_SILPH_CO_7F,
+        [LORELEI] = MAP_POKEMON_LEAGUE_LORELEIS_ROOM,
+        [BRUNO] = MAP_POKEMON_LEAGUE_BRUNOS_ROOM,
+        [AGATHA] = MAP_POKEMON_LEAGUE_AGATHAS_ROOM,
+        [LANCE] = MAP_POKEMON_LEAGUE_LANCES_ROOM,
+        [KOICHI] = MAP_SAFFRON_CITY_DOJO,
+        [SLEEPER] = MAP_ROUTE12,
+        [GHOST_BOSS] = MAP_POKEMON_TOWER_6F,
+        [ACE_M] = MAP_VIRIDIAN_CITY_GYM,
+        [ACE_F] = MAP_CELADON_CITY_GYM,
+        [BIRDS] = MAP_SEAFOAM_ISLANDS_B4F, // Articuno leads the trio.
+        [CHAMPION] = MAP_POKEMON_LEAGUE_CHAMPIONS_ROOM,
+        [FINAL_BOSS] = MAP_CERULEAN_CAVE_B1F,
+    };
+    u32 boss = RunBoss(RUN.floor);
+    u16 map = boss >= BROCK && boss < ARRAY_COUNT(locations) ? locations[boss] : MAP_TRAINER_TOWER_1F;
+    return Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(map), MAP_NUM(map))->music;
+}
+
+u16 RunBattleMusic(u32 opponent)
+{
+    if ((opponent >= BROCK && opponent <= VIRIDIAN) || (opponent >= LORELEI && opponent <= LANCE))
+        return MUS_RG_VS_GYM_LEADER;
+    switch (opponent)
+    {
+    case SLEEPER: case GHOST_BOSS: return MUS_RG_VS_WILD;
+    case BIRDS: return MUS_RG_VS_LEGEND;
+    case CHAMPION: return MUS_RG_VS_CHAMPION;
+    case FINAL_BOSS: return MUS_RG_VS_MEWTWO;
+    default: return MUS_RG_VS_TRAINER;
+    }
+}
+
 u32 RunPrice(u32 item)
 {
     switch (item)
@@ -1099,7 +1147,14 @@ static void SelectRow(u32 row)
         if (UI.reportSound == REPORT_EXP)
             m4aSongNumStop(SE_EXP);
         if (RUN.phase == RUN_WON) Go(RESULT);
-        else Go(RUN.phase == RUN_REWARD ? REWARD : PREP);
+        else
+        {
+            // Pay advanced the floor without a map load. Let any fanfare finish.
+            u16 music = RunSetupMusic();
+            if (music != GetCurrentMapMusic())
+                FadeOutAndPlayNewMapMusic(music, 4);
+            Go(RUN.phase == RUN_REWARD ? REWARD : PREP);
+        }
         break;
     case REWARD: ChooseReward(row); break;
     case ITEM_PICK:

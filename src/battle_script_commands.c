@@ -7537,31 +7537,24 @@ void BS_JumpIfCommanderActive(void)
         gBattlescriptCurrInstr = cmd->nextInstr;
 }
 
-static void UpdatePokeFlutePartyStatus(struct Pokemon* party, enum BattlerPosition position)
+static void UpdatePokeFlutePartyStatus(enum BattlerId battler)
 {
-    enum BattlerId battler;
-    u32 status;
-    u32 abilityNum;
+    struct Pokemon *party = GetBattlerParty(battler);
     u32 monToCheck = 0;
 
     for (enum PartySlot slot = 0; slot < PARTY_SIZE; slot++)
     {
         struct Pokemon *mon = &party[slot];
-
-        abilityNum = GetMonData(mon, MON_DATA_ABILITY_NUM);
-        status = GetMonData(mon, MON_DATA_STATUS);
-
         if (IsMonValidForBattle(mon)
-         && status & AILMENT_FNT
-         && GetAbilityBySpecies(GetMonData(mon, MON_DATA_SPECIES_OR_EGG), abilityNum) != ABILITY_SOUNDPROOF)
+         && (GetMonData(mon, MON_DATA_STATUS) & STATUS1_SLEEP)
+         && GetMonAbility(mon) != ABILITY_SOUNDPROOF)
         {
             monToCheck |= (1 << slot);
         }
     }
     if (monToCheck)
     {
-        battler = GetBattlerAtPosition(position);
-        status = 0;
+        u32 status = STATUS1_NONE;
         BtlController_EmitSetMonData(battler, B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, monToCheck, 4, &status);
         MarkBattlerForControllerExec(battler);
         gBattleCommunication[MULTISTRING_CHOOSER] = 1;
@@ -7583,10 +7576,17 @@ void BS_CheckPokeFlute(void)
         }
     }
 
-    for (enum BattlerPosition position = B_POSITION_PLAYER_LEFT; position < MAX_POSITION_COUNT; position++)
+    // Send one party update per trainer. Unused positions in singles have
+    // no controller to acknowledge a request, which would stall the turn.
+    u32 updatedTrainers = 0;
+    for (enum BattlerId battler = 0; battler < gBattlersCount; battler++)
     {
-        enum BattleTrainer trainer = GetBattlerTrainer(GetBattlerAtPosition(position));
-        UpdatePokeFlutePartyStatus(gParties[trainer], position);
+        enum BattleTrainer trainer = GetBattlerTrainer(battler);
+        if (!(updatedTrainers & (1u << trainer)))
+        {
+            UpdatePokeFlutePartyStatus(battler);
+            updatedTrainers |= 1u << trainer;
+        }
     }
 
     gBattlescriptCurrInstr = cmd->nextInstr;

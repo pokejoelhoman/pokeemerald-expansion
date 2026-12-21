@@ -28,7 +28,7 @@ Stone evolutions appear in recruitment offers and opposing parties at the follow
 
 Mew can appear in player offers and must pass an extra coin flip. The birds and Mewtwo appear only in their fixed fights. Shiny odds are 1 in 512 per Pokémon on both teams. Shinies have six perfect IVs and an offensive nature suited to their stats and types.
 
-Your team is restored before every victory award. All members receive the same base EXP, including fainted and unused partners. When all four move slots are full, the new move is highlighted first. Use Up and Down to compare its type, power, accuracy, PP and effects with your current moves. Press A on a current move to review the replacement, then confirm or press B to go back. Press B on the move list to skip learning. Each opponent also adds 4 EVs for an ordinary win or 8 for a major win to one shared stat, capped at 255 per stat and 510 total. New recruits inherit the bank.
+Your team is restored before every victory award. All members receive the same base EXP, including fainted and unused partners. When all four move slots are full, the new move is highlighted first. Use Up and Down to compare its type, power, accuracy, PP and effects with your current moves. Press A on a current move to review the replacement, then confirm or press B to go back. Press B on the move list and confirm **Skip move** to keep all four current moves. Each opponent also adds 4 EVs for an ordinary win or 8 for a major win to one shared stat, capped at 255 per stat and 510 total. New recruits inherit the bank.
 
 The reference level starts at 5. Each ordinary win advances it by 42/76 of a level, and each major win adds a full reference level. EXP awards are the differences between successive points on the interpolated Medium Fast curve. A Medium Fast starter without bonuses earns 342,875 EXP before battle 100 and enters at level 70. Other growth rates finish at different levels. Recruits use the whole level for the upcoming battle.
 
@@ -40,10 +40,10 @@ Selecting a category saves it immediately. Continue reopens that category with t
 
 | Choice | Effect |
 | --- | --- |
-| Recruit | Pick from three Pokémon. At six partners, keep your team or permanently replace one member. There is no PC. |
+| Recruit | Pick from three Pokémon. At six partners, confirm **Keep current team** to leave without recruiting or permanently replace one member. There is no PC. |
 | Item | Choose one of two different type boosters or one battle or progression item. Highlight an item to see its effect. Every pick also gives you a random Berry. |
 | Level up | Give one partner two levels, up to 100. |
-| Poké Mart | Buy supplies or any of the 50 FireRed TMs. Leaving ends the visit. |
+| Poké Mart | Buy supplies or any of the 50 FireRed TMs. Select **Leave the Mart** or press B at the Mart menu, then confirm to end the visit. |
 
 Ordinary wins pay 200 plus 10 times the battle number. Major fights pay double. For example, the first two wins pay 430 total. TMs cost 2,000, 3,500 or 6,000 and are single-use. HMs can be reused and forgotten. Evolution stones and the Linking Cord cost 2,500 each. Use the cord on Kadabra, Machoke, Graveler or Haunter. Rare Candy costs 4,000. The six medicines are Full Heal, Hyper Potion, Max Potion, Full Restore, Revive and Max Revive.
 

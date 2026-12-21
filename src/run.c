@@ -34,7 +34,8 @@ enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
-    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP
+    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP,
+    CONFIRM_SKIP
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -49,6 +50,7 @@ struct RunUi {
     MainCallback next;
     bool8 gainedLevel, gainedExp;
     u8 reportSound, expFrames;
+    u8 returnScreen, returnCursor;
 };
 static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
@@ -144,6 +146,19 @@ static void Go(enum Screen screen)
     UI.screen = screen;
     UI.cursor = UI.count = UI.stats = UI.team = 0;
     UI.dirty = TRUE;
+}
+
+static void ConfirmSkip(void)
+{
+    UI.returnScreen = UI.screen;
+    UI.returnCursor = UI.cursor;
+    Go(CONFIRM_SKIP);
+}
+
+static void CancelSkip(void)
+{
+    Go(UI.returnScreen);
+    UI.cursor = UI.returnCursor;
 }
 
 static void InitUi(void)
@@ -844,6 +859,23 @@ static void Draw(void)
             PartyRow(i);
         break;
     case LEARN: DrawLearn(); break;
+    case CONFIRM_SKIP:
+        if (UI.returnScreen == LEARN)
+        {
+            Print(4, 8, T("{COLOR BLUE}Skip learning this move?"));
+            Print(16, 32, GetMoveName(UI.newMove));
+            Row(82, T("Go back"));
+            Row(104, T("Skip move"));
+        }
+        else
+        {
+            bool32 mart = UI.returnScreen == MART;
+            Print(4, 8, mart ? T("{COLOR BLUE}Leave the Poké Mart?") : T("{COLOR BLUE}Leave without recruiting?"));
+            Print(4, 32, mart ? T("This will end your visit.") : T("These offers will be lost."));
+            Row(82, T("Go back"));
+            Row(104, mart ? T("Leave the Mart") : T("Keep current team"));
+        }
+        break;
     case CONFIRM_MOVE:
         Print(4, 0, T("{COLOR BLUE}Forget this move?"));
         Print(16, 19, GetMoveName(GetMonData(&TEAM[UI.slot], MON_DATA_MOVE1 + UI.pick)));
@@ -1111,7 +1143,7 @@ static void SelectRow(u32 row)
         break;
     case INTRO: Go(DRAFT_SAVE); break;
     case PICK:
-        if (row == 3) Tower(SAVE_PREP);
+        if (row == 3) ConfirmSkip();
         else
         {
             UI.pick = row;
@@ -1142,6 +1174,14 @@ static void SelectRow(u32 row)
             UI.pick = row - 1;
             Go(CONFIRM_MOVE);
         }
+        break;
+    case CONFIRM_SKIP:
+        if (!row)
+            CancelSkip();
+        else if (UI.returnScreen == LEARN)
+            FinishLearning();
+        else
+            Tower(SAVE_PREP);
         break;
     case CONFIRM_MOVE:
         if (row)
@@ -1193,7 +1233,7 @@ static void SelectRow(u32 row)
         }
         break;
     case MART:
-        if (row == 2) Tower(SAVE_PREP);
+        if (row == 2) ConfirmSkip();
         else
         {
             Close();
@@ -1354,9 +1394,9 @@ void RunField(void)
             if (RUN.phase != RUN_REWARD) return;
             Go(REWARD);
             break;
-        case LEARN: FinishLearning(); break;
+        case LEARN: case MART: ConfirmSkip(); break;
+        case CONFIRM_SKIP: CancelSkip(); break;
         case CONFIRM_MOVE: BackToMoves(); break;
-        case MART: Tower(SAVE_PREP); break;
         default: return;
         }
         MenuSound(SE_SELECT);

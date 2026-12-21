@@ -601,3 +601,115 @@ TEST("Kanto run: two levels carry exact EXP progress across every Kanto growth c
         EXPECT_EQ(GetMonData(&mon, MON_DATA_LEVEL), target);
     }
 }
+
+static bool32 LevelMoveAt(u32 species, u32 level, u32 move)
+{
+    const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
+    for (u32 i = 0; list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
+        if (list[i].move == move)
+            return TRUE;
+    return FALSE;
+}
+
+TEST("Kanto run: shuffled bosses learn legal attacks and scale their signature TMs by actual level")
+{
+    static const u8 unlock[] = {5, 15, 15, 20, 20, 25, 40, 35};
+    u32 boss = BROCK;
+    for (u32 i = BROCK; i <= GHOST_BOSS; i++)
+        PARAMETRIZE { boss = i; }
+    RUN.seed = 111 + boss;
+    u32 signature = boss <= VIRIDIAN ? GetItemTMHMMoveId(gRunOpponents[boss].item) : MOVE_NONE;
+    u32 signatures = 0, lateMachines = 0;
+    for (u32 floor = 5; floor <= 95; floor += 5)
+    {
+        RUN.floor = floor;
+        RUN.bosses[floor / 5 - 1] = boss;
+        RunGenerateEnemy();
+        for (u32 i = 0; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+        {
+            struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+            u32 species = GetMonData(mon, MON_DATA_SPECIES);
+            u32 level = GetMonData(mon, MON_DATA_LEVEL);
+            u32 machines = 0;
+            bool32 hasSignature = FALSE;
+            for (u32 slot = 0; slot < MAX_MON_MOVES; slot++)
+            {
+                u32 move = GetMonData(mon, MON_DATA_MOVE1 + slot);
+                if (move == MOVE_NONE)
+                    continue;
+                for (u32 j = 0; j < slot; j++)
+                    EXPECT(move != GetMonData(mon, MON_DATA_MOVE1 + j));
+                hasSignature |= move == signature;
+                if (!LevelMoveAt(species, level, move))
+                {
+                    EXPECT(CanLearnTeachableMove(species, move));
+                    machines++;
+                    if (level < 15)
+                        EXPECT(move == MOVE_ROCK_TOMB || move == MOVE_THIEF);
+                    if (level < 30)
+                        EXPECT(GetMovePower(move) <= 80);
+                    if (level < 40)
+                        EXPECT(GetMovePower(move) <= 100);
+                    if (level >= 40 && move != signature)
+                        lateMachines++;
+                }
+            }
+            EXPECT(machines <= (level < 25 ? 1 : level < 40 ? 2 : 3));
+            if (signature)
+            {
+                EXPECT_EQ(hasSignature, level >= unlock[boss - BROCK] && CanLearnTeachableMove(species, signature));
+                signatures += hasSignature;
+            }
+        }
+    }
+    if (signature)
+        EXPECT(signatures > 0);
+    EXPECT(lateMachines > 0);
+}
+
+TEST("Kanto run: all five finale teams and Champion variants mix legal TM and natural moves")
+{
+    u32 variant = 0;
+    for (u32 i = 0; i < 3; i++)
+        PARAMETRIZE { variant = i; }
+    static const u16 starters[] = {SPECIES_BLASTOISE, SPECIES_VENUSAUR, SPECIES_CHARIZARD};
+    RUN.seed = variant;
+    for (u32 floor = 96; floor <= 100; floor++)
+    {
+        RUN.floor = floor;
+        RunGenerateEnemy();
+        for (u32 i = 0; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+        {
+            struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+            u32 species = GetMonData(mon, MON_DATA_SPECIES);
+            u32 level = GetMonData(mon, MON_DATA_LEVEL);
+            if (floor == 99 && i == 5)
+                EXPECT_EQ(species, starters[variant]);
+            if (species == SPECIES_EXEGGUTOR)
+            {
+                EXPECT_EQ(GetMonData(mon, MON_DATA_MOVE1), MOVE_PSYCHIC);
+                EXPECT_EQ(GetMonData(mon, MON_DATA_MOVE2), MOVE_GIGA_DRAIN);
+            }
+            u32 natural = 0, attacks = 0;
+            for (u32 slot = 0; slot < MAX_MON_MOVES; slot++)
+            {
+                u32 move = GetMonData(mon, MON_DATA_MOVE1 + slot);
+                EXPECT(move != MOVE_NONE);
+                for (u32 j = 0; j < slot; j++)
+                    EXPECT(move != GetMonData(mon, MON_DATA_MOVE1 + j));
+                if (LevelMoveAt(species, level, move))
+                    natural++;
+                else
+                    EXPECT(CanLearnTeachableMove(species, move));
+                if (GetMovePower(move))
+                {
+                    attacks++;
+                    if (species == SPECIES_EXEGGUTOR || species == SPECIES_GENGAR || species == SPECIES_ALAKAZAM || species == SPECIES_MEWTWO)
+                        EXPECT_EQ(GetBattleMoveCategory(move), DAMAGE_CATEGORY_SPECIAL);
+                }
+            }
+            EXPECT(attacks >= 2);
+            EXPECT(natural > 0 && natural < MAX_MON_MOVES);
+        }
+    }
+}

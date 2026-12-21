@@ -3,12 +3,14 @@
 #include "battle_main.h"
 #include "data.h"
 #include "move.h"
+#include "item.h"
 #include "random.h"
 #include "trainer_util.h"
 #include "run.h"
 #include "constants/items.h"
 #include "constants/trainers.h"
 #include "data/run/kanto.h"
+#include "data/run/boss_moves.h"
 #include "data/run/kanto_power.h"
 
 EWRAM_DATA u16 gRunTrainer = 0;
@@ -71,7 +73,150 @@ void RunApplyBank(struct Pokemon *mon)
     CalculateMonStats(mon);
 }
 
-static void SetMoves(struct Pokemon *mon, u32 species, u32 level, bool32 strong)
+// Compare attacks on the Gen 3 type split, using this Pokémon's actual stats.
+// Scores are relative to an accurate, neutral hit from its better attacking stat.
+static u32 BossMoveScore(u32 move, u32 species, u32 attack, u32 spAttack)
+{
+    u32 power = GetMovePower(move);
+    switch (move)
+    {
+    case MOVE_TRICK: case MOVE_TELEPORT: case MOVE_HELPING_HAND: case MOVE_DREAM_EATER:
+    case MOVE_EXPLOSION: case MOVE_SELF_DESTRUCT: case MOVE_HORN_DRILL:
+    case MOVE_FISSURE: case MOVE_GUILLOTINE: case MOVE_SHEER_COLD:
+        return 0;
+    case MOVE_RECOVER: case MOVE_SOFT_BOILED: case MOVE_SYNTHESIS:
+    case MOVE_SLEEP_POWDER: case MOVE_SPORE: case MOVE_THUNDER_WAVE:
+    case MOVE_LEECH_SEED: case MOVE_DRAGON_DANCE: case MOVE_HYPNOSIS:
+        return 95;
+    case MOVE_CALM_MIND: return spAttack >= attack ? 88 : 25;
+    case MOVE_BULK_UP: return attack >= spAttack ? 88 : 25;
+    case MOVE_CONFUSE_RAY: case MOVE_WILL_O_WISP: case MOVE_TOXIC:
+    case MOVE_YAWN: case MOVE_LIGHT_SCREEN: case MOVE_REFLECT: case MOVE_STUN_SPORE:
+    case MOVE_GLARE: case MOVE_SING: case MOVE_AMNESIA: case MOVE_ACID_ARMOR:
+        return 76;
+    case MOVE_SMOKESCREEN: case MOVE_SCREECH: case MOVE_AGILITY: case MOVE_HAZE:
+        return 52;
+    case MOVE_SONIC_BOOM: case MOVE_NIGHT_SHADE: case MOVE_SEISMIC_TOSS:
+    case MOVE_DRAGON_RAGE: return 60;
+    case MOVE_BARRAGE: case MOVE_FURY_ATTACK: case MOVE_COMET_PUNCH:
+    case MOVE_DOUBLE_SLAP: case MOVE_FURY_SWIPES: case MOVE_SPIKE_CANNON:
+    case MOVE_ROCK_BLAST: case MOVE_PIN_MISSILE: case MOVE_BULLET_SEED:
+        power *= 3;
+        break;
+    case MOVE_BONEMERANG: case MOVE_DOUBLE_KICK:
+        power *= 2;
+        break;
+    case MOVE_HYPER_BEAM: case MOVE_SOLAR_BEAM:
+        power /= 2;
+        break;
+    }
+    if (!power)
+        return 22;
+
+    enum Type type = GetMoveType(move);
+    u32 stat = gTypesInfo[type].damageCategory == DAMAGE_CATEGORY_PHYSICAL ? attack : spAttack;
+    u32 accuracy = GetMoveAccuracy(move);
+    if (GetSpeciesType(species, 0) == type || GetSpeciesType(species, 1) == type)
+        power = power * 3 / 2;
+    else if (stat * 5 < max(attack, spAttack) * 4)
+        power /= 2;
+    return power * stat * (accuracy ? accuracy : 100) / (100 * max(attack, spAttack));
+}
+
+static bool32 InflictsMajorStatus(u32 move)
+{
+    switch (move)
+    {
+    case MOVE_TOXIC: case MOVE_WILL_O_WISP: case MOVE_THUNDER_WAVE: case MOVE_GLARE:
+    case MOVE_SLEEP_POWDER: case MOVE_POISON_POWDER: case MOVE_STUN_SPORE:
+    case MOVE_SPORE: case MOVE_HYPNOSIS: case MOVE_SING: case MOVE_YAWN: case MOVE_POISON_GAS:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
+{
+    if (boss >= ACE_M && sFinalMoves[species][0])
+    {
+        for (u32 i = 0; i < MAX_MON_MOVES; i++)
+            SetMonMoveSlot(mon, sFinalMoves[species][i], i);
+        return;
+    }
+
+    const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
+    enum { MAX_NATURAL = 32 };
+    u16 pool[MAX_NATURAL + 1 + ARRAY_COUNT(sBossMachines)];
+    u32 count = 0;
+    for (u32 i = 0; i < MAX_NATURAL && list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
+        pool[count++] = list[i].move;
+    u32 natural = count;
+    // Abra's only level-up move is Teleport. Thief is a legal 40-power special hit.
+    if (species == SPECIES_ABRA && CanLearnTeachableMove(species, MOVE_THIEF))
+        pool[count++] = MOVE_THIEF;
+    for (u32 i = 0; i < ARRAY_COUNT(sBossMachines); i++)
+        if (level >= sBossMachines[i].level && CanLearnTeachableMove(species, sBossMachines[i].move))
+            pool[count++] = sBossMachines[i].move;
+
+    u32 attack = GetMonData(mon, MON_DATA_ATK);
+    u32 spAttack = GetMonData(mon, MON_DATA_SPATK);
+    u16 chosen[MAX_MON_MOVES] = {};
+    u32 slots = 0, machines = 0, attacks = 0;
+    // Even the strongest shuffled sets leave a slot for a natural move.
+    u32 limit = level < 25 ? 1 : level < 40 ? 2 : 3;
+    if (boss >= BROCK && boss <= VIRIDIAN && level >= sSignatureLevel[boss])
+    {
+        u32 signature = GetItemTMHMMoveId(gRunOpponents[boss].item);
+        if (CanLearnTeachableMove(species, signature))
+        {
+            chosen[slots++] = signature;
+            machines++;
+            attacks += GetMovePower(signature) != 0;
+        }
+    }
+
+    while (slots < MAX_MON_MOVES)
+    {
+        u32 best = 0, pick = count;
+        for (u32 i = 0; i < count; i++)
+        {
+            u32 move = pool[i];
+            if (i >= natural && machines >= limit)
+                break;
+            u32 score = BossMoveScore(move, species, attack, spAttack);
+            if (!score)
+                continue;
+            bool32 damaging = GetMovePower(move) != 0;
+            score += Roll(9) + (i < natural ? 8 : 0);
+            if (damaging && !attacks)
+                score += 1000;
+            else if (damaging && attacks == 1 && score >= 50)
+                score += 35;
+            for (u32 j = 0; j < slots; j++)
+            {
+                if (move == chosen[j] || (InflictsMajorStatus(move) && InflictsMajorStatus(chosen[j])))
+                    score = 0;
+                else if (damaging && GetMovePower(chosen[j]) && GetMoveType(move) == GetMoveType(chosen[j]))
+                    score /= 4;
+            }
+            if (score > best)
+            {
+                best = score;
+                pick = i;
+            }
+        }
+        if (!best)
+            break;
+        chosen[slots++] = pool[pick];
+        machines += pick >= natural;
+        attacks += GetMovePower(pool[pick]) != 0;
+    }
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        SetMonMoveSlot(mon, chosen[i], i);
+}
+
+static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 strong)
 {
     const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
     u16 moves[96];
@@ -148,7 +293,8 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player,
         ivs = 0x3FFFFFFF;
     SetMonData(mon, MON_DATA_IVS, &ivs);
     SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
-    SetMoves(mon, species, level, strong);
+    if (player || gRunOpponent < BROCK)
+        SetRegularMoves(mon, species, level, strong);
     if (player)
         RunApplyBank(mon);
     else
@@ -159,6 +305,8 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player,
         blocked = TYPE_MYSTERY;
         SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
         CalculateMonStats(mon);
+        if (gRunOpponent >= BROCK)
+            SetBossMoves(mon, species, level, gRunOpponent);
     }
     u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
     SetMonData(mon, MON_DATA_HP, &hp);
@@ -353,7 +501,12 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
 void RunGenerateEnemy(void)
 {
     static const u8 finale[] = {5,5,3,6,1};
-    static const u16 champions[] = {TRAINER_CHAMPION_FIRST_SQUIRTLE, TRAINER_CHAMPION_FIRST_BULBASAUR, TRAINER_CHAMPION_FIRST_CHARMANDER};
+    // Blue's last three slots follow his FireRed starter in all three encounters.
+    static const u8 blueVariants[][3] = {
+        {SPECIES_ARCANINE, SPECIES_EXEGGUTOR, SPECIES_BLASTOISE},
+        {SPECIES_GYARADOS, SPECIES_ARCANINE, SPECIES_VENUSAUR},
+        {SPECIES_EXEGGUTOR, SPECIES_GYARADOS, SPECIES_CHARIZARD},
+    };
     u32 floor = RUN.floor, level = RunLevel(floor);
     bool32 boss = floor >= 96 || floor % 5 == 0;
     sRandom = LocalRandomSeed(RUN.seed + floor * 0x85EBCA6B);
@@ -377,20 +530,18 @@ void RunGenerateEnemy(void)
         size++;
     if (id == ANNE || id == BLUE_SILPH || id == CHAMPION)
     {
-        const struct TrainerMon *party = gTrainers[DIFFICULTY_NORMAL][champions[RUN.seed % 3]].party;
-        if (id == CHAMPION)
-            for (u32 i = 0; i < 6; i++)
-                pool[i] = party[i].species;
-        else
+        const u8 *variant = blueVariants[RUN.seed % ARRAY_COUNT(blueVariants)];
+        if (id != CHAMPION)
+            pool[0] = variant[2];
+        if (id != ANNE)
         {
-            pool[0] = party[5].species;
-            if (id == BLUE_SILPH)
-            {
-                pool[3] = party[3].species;
-                pool[4] = party[4].species;
-                size = 5;
-            }
+            pool[3] = variant[0];
+            pool[4] = variant[1];
         }
+        if (id == CHAMPION)
+            pool[5] = variant[2];
+        else if (id == BLUE_SILPH)
+            size = 5;
     }
     size = OrderFamilies(pool, size, id);
     struct EnemyPick team[PARTY_SIZE];

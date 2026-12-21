@@ -72,6 +72,19 @@ Trainers favor the evolution lines their class commonly used in FireRed. Bug Cat
 
 Bosses through battle 95 have a larger budget and keep their signature lead. The final five battles keep their fixed lineups, with a level bonus for weaker supporting Pokémon.
 
+Each Gym Leader teaches their reward TM to every compatible partner once that Pokémon reaches the minimum level.
+
+| Pokémon level | Signature moves |
+| --- | --- |
+| 5 | Brock’s Rock Tomb |
+| 15 | Misty’s Water Pulse and Lt. Surge’s Shock Wave |
+| 20 | Erika’s Giga Drain and Koga’s Toxic |
+| 25 | Sabrina’s Calm Mind |
+| 35 | Giovanni’s Earthquake |
+| 40 | Blaine’s Fire Blast |
+
+Shuffled bosses mix level-up moves with up to one machine move before level 25, two at levels 25–39 and three from level 40. The signature counts toward this limit. Coverage options expand with level, including Ice Beam and Thunderbolt at level 30. The game weighs power, accuracy, type bonuses and the Pokémon’s Attack or Sp. Atk under Gen 3 rules. The final five fights use fixed movesets, including all three Champion variants.
+
 Every fifth fight through 95 draws from a permutation fixed at the start. Each of these 19 encounters appears once. The preview switches to the immediate opponent for floors 96–100.
 
 | Opponent | Guaranteed reward |

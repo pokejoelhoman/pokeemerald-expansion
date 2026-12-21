@@ -51,7 +51,7 @@ Selecting a category saves it immediately. Continue reopens that category with t
 
 | Choice | Effect |
 | --- | --- |
-| Item | Choose one of two different type boosters or one battle or progression item. Highlight an item to see its effect. Every pick also gives you a random Berry. |
+| Item | Choose from a type booster, a battle or progression item, and a random third item from either group. All three are distinct. Highlight an item to see its effect. Every pick also gives you a random Berry. |
 | Level up | Give one partner one full level and carry over the exact EXP already earned toward the next level. EXP caps at level 100. |
 | Poké Mart | Buy supplies or any of the 50 FireRed TMs. Select **Leave the Mart** or press B at the Mart menu, then confirm to end the visit. |
 

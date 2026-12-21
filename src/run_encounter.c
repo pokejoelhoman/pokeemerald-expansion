@@ -399,12 +399,22 @@ void RunGenerateOffers(void)
     for (u32 s = 1; s <= SPECIES_MEW; s++)
         if (RunStageAtLevel(s, level) == s && (s < SPECIES_ARTICUNO || (s >= SPECIES_DRATINI && s <= SPECIES_DRAGONITE)))
             choices[count++] = s;
-    // Skip the first index on the second draw. Keep three rolls before recruitment.
-    u32 first = Roll(ARRAY_COUNT(boosts));
-    u32 second = Roll(ARRAY_COUNT(boosts) - 1);
-    gRunItems[0] = boosts[first];
-    gRunItems[1] = boosts[second + (second >= first)];
-    gRunItems[2] = utility[Roll(ARRAY_COUNT(utility))];
+    // Keep three rolls so recruitment and the bonus Berry stay reproducible.
+    u32 boost = Roll(ARRAY_COUNT(boosts));
+    u32 other = Roll(ARRAY_COUNT(utility));
+    gRunItems[0] = boosts[boost];
+    gRunItems[1] = utility[other];
+
+    // Draw from both pools, skipping the already offered item in each.
+    u32 remainingBoosts = ARRAY_COUNT(boosts) - 1;
+    u32 wildcard = Roll(remainingBoosts + ARRAY_COUNT(utility) - 1);
+    if (wildcard < remainingBoosts)
+        gRunItems[2] = boosts[wildcard + (wildcard >= boost)];
+    else
+    {
+        wildcard -= remainingBoosts;
+        gRunItems[2] = utility[wildcard + (wildcard >= other)];
+    }
     bool32 allowMew = TRUE;
     for (u32 i = 0; i < 3; i++)
     {

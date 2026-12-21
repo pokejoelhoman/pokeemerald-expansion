@@ -465,17 +465,18 @@ TEST("Kanto run: Trainer Tower blocks held item theft on both sides")
     gBattleTypeFlags = flags;
 }
 
-TEST("Kanto run: item rewards always offer two type boosts, one utility item and a separate Berry")
+TEST("Kanto run: item rewards always offer a type boost, a utility item, a wildcard and a separate Berry")
 {
-    u8 seen[(ITEMS_COUNT + 7) / 8] = {};
-    u32 counts[3] = {};
-    for (u32 seed = 0; seed < 128; seed++)
+    u8 seen[ITEMS_COUNT] = {};
+    u32 counts[4] = {};
+    for (u32 seed = 0; seed < 256; seed++)
     {
         RUN.seed = seed;
         RUN.floor = 3 + 3 * (seed % 8);
         RunGenerateOffers();
         u16 offers[] = {gRunItems[0], gRunItems[1], gRunItems[2], gRunBerry};
         EXPECT(offers[0] != offers[1]);
+        EXPECT(offers[2] != offers[0] && offers[2] != offers[1]);
         RunGenerateOffers();
         EXPECT_EQ(offers[3], gRunBerry);
         EXPECT_EQ(GetItemPocket(gRunBerry), POCKET_BERRIES);
@@ -487,18 +488,20 @@ TEST("Kanto run: item rewards always offer two type boosts, one utility item and
                 EXPECT_EQ(item, gRunItems[i]);
                 EXPECT(item != ITEM_LEFTOVERS);
                 EXPECT(GetItemPocket(item) != POCKET_BERRIES);
-                EXPECT_EQ(GetItemHoldEffect(item) == HOLD_EFFECT_TYPE_POWER, i < 2);
+                if (i < 2)
+                    EXPECT_EQ(GetItemHoldEffect(item) == HOLD_EFFECT_TYPE_POWER, i == 0);
             }
-            if (!(seen[item / 8] & (1 << (item % 8))))
+            if (!(seen[item] & (1 << i)))
             {
-                seen[item / 8] |= 1 << (item % 8);
-                counts[i < 2 ? 0 : i - 1]++;
+                seen[item] |= 1 << i;
+                counts[i]++;
             }
         }
     }
     EXPECT_EQ(counts[0], 17);
     EXPECT_EQ(counts[1], 13);
-    EXPECT_EQ(counts[2], 11);
+    EXPECT_EQ(counts[2], 30);
+    EXPECT_EQ(counts[3], 11);
 }
 
 TEST("Kanto run: setup follows the shuffled preview and battle music follows the actual opponent")

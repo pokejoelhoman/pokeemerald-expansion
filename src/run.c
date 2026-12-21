@@ -12,6 +12,7 @@
 #include "menu.h"
 #include "money.h"
 #include "move.h"
+#include "naming_screen.h"
 #include "new_game.h"
 #include "overworld.h"
 #include "palette.h"
@@ -35,7 +36,7 @@ enum Screen {
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP,
-    CONFIRM_SKIP, RETURNED_ITEM
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -51,6 +52,8 @@ struct RunUi {
     bool8 gainedLevel, gainedExp;
     u8 reportSound, expFrames;
     u8 returnScreen, returnCursor;
+    bool8 giveNickname;
+    u8 nickname[POKEMON_NAME_LENGTH + 1];
 };
 static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
@@ -574,10 +577,16 @@ static void Row(u32 y, const u8 *text)
     Print(16, y, text);
 }
 
+static const u8 *PartnerName(struct Pokemon *mon)
+{
+    GetMonNickname(mon, gStringVar1);
+    return gStringVar1;
+}
+
 static void PartyRow(u32 i)
 {
     u32 y = 24 + i * 18;
-    Row(y, GetSpeciesName(GetMonData(&TEAM[i], MON_DATA_SPECIES)));
+    Row(y, PartnerName(&TEAM[i]));
     Print(120, y, T("Lv."));
     Number(143, y, GetMonData(&TEAM[i], MON_DATA_LEVEL));
 }
@@ -597,7 +606,7 @@ static void DrawDraftTeam(void)
         u8 level[8];
         u8 *end = StringCopy(level, T("Lv."));
         ConvertIntToDecimalStringN(end, GetMonData(&TEAM[i], MON_DATA_LEVEL), STR_CONV_MODE_LEFT_ALIGN, 3);
-        AddTextPrinterParameterized(UI.window, FONT_SMALL, GetSpeciesName(GetMonData(&TEAM[i], MON_DATA_SPECIES)), x, y, TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(UI.window, FONT_SMALL, PartnerName(&TEAM[i]), x, y, TEXT_SKIP_DRAW, NULL);
         AddTextPrinterParameterized(UI.window, FONT_SMALL, level, x + 70, y, TEXT_SKIP_DRAW, NULL);
     }
 }
@@ -770,7 +779,7 @@ static void DrawLearn(void)
         power = 30 + 40 * bits / 63;
     }
 
-    PrintFitted(4, 0, 70, GetSpeciesName(GetMonData(mon, MON_DATA_SPECIES)));
+    PrintFitted(4, 0, 70, PartnerName(mon));
     PrintFitted(78, 0, 58, UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
     Print(141, 0, UI.stats ? T("B Back") : T("B Skip"));
     Print(182, 0, UI.stats ? T("{COLOR BLUE}R Info") : T("{COLOR BLUE}R Stats"));
@@ -868,7 +877,7 @@ static void Draw(void)
     case PICK: DrawDraft(); break;
     case ACCEPT: case DISCARD:
         Print(4, 8, UI.screen == ACCEPT ? T("Add to your team?") : T("Permanently release?"));
-        Print(4, 36, GetSpeciesName(GetMonData(UI.screen == ACCEPT ? &gRunOffers[UI.pick] : &TEAM[UI.replace], MON_DATA_SPECIES)));
+        Print(4, 36, PartnerName(UI.screen == ACCEPT ? &gRunOffers[UI.pick] : &TEAM[UI.replace]));
         if (UI.screen == DISCARD)
         {
             u32 held = GetMonData(&TEAM[UI.replace], MON_DATA_HELD_ITEM);
@@ -879,7 +888,9 @@ static void Draw(void)
             }
         }
         Row(76, UI.screen == ACCEPT ? T("Choose") : T("Go back"));
-        Row(98, UI.screen == ACCEPT ? T("Go back") : T("Release and replace"));
+        Row(98, UI.screen == ACCEPT ? T("Choose + nickname") : T("Release and replace"));
+        if (UI.screen == ACCEPT)
+            Row(120, T("Go back"));
         break;
     case BOOST: case REPLACE:
         Print(4, 0, UI.screen == BOOST ? T("Gain two levels") : T("Choose a partner to release"));
@@ -924,7 +935,7 @@ static void Draw(void)
             for (u32 i = 0; i < TEAM_SIZE; i++)
             {
                 u32 y = 18 + 16 * i;
-                Print(4, y, GetSpeciesName(GetMonData(&TEAM[i], MON_DATA_SPECIES)));
+                Print(4, y, PartnerName(&TEAM[i]));
                 Number(100, y, UI.earned[i]);
                 if (UI.earned[i] < RunSlotXp(r, UI.bonuses, i))
                     Print(155, y, T("Lv. 100"));
@@ -1103,9 +1114,31 @@ bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit)
     return TRUE;
 }
 
+static void FinishRecruitment(void)
+{
+    if (RUN.phase == RUN_DRAFT)
+    {
+        if (++RUN.draft < 3)
+            Lab(DRAFT_SAVE);
+        else
+            Tower(SAVE_FIGHT);
+    }
+    else
+        Tower(SAVE_PREP);
+}
+
+static void StartNickname(void)
+{
+    struct Pokemon *mon = &TEAM[UI.slot];
+    UI.nickname[0] = EOS;
+    DoNamingScreen(NAMING_SCREEN_NICKNAME, UI.nickname, GetMonData(mon, MON_DATA_SPECIES),
+                   GetMonGender(mon), GetMonData(mon, MON_DATA_PERSONALITY), CB2_ReturnToFieldFadeFromBlack);
+}
+
 static void TakeOffer(void)
 {
     struct Pokemon *mon = &gRunOffers[UI.pick];
+    UI.slot = TEAM_SIZE == PARTY_SIZE ? UI.replace : TEAM_SIZE;
     if (TEAM_SIZE == PARTY_SIZE)
     {
         if (!RunReplacePartner(UI.replace, mon))
@@ -1119,15 +1152,13 @@ static void TakeOffer(void)
         TEAM[TEAM_SIZE] = *mon;
         CalculatePlayerPartyCount();
     }
-    if (RUN.phase == RUN_DRAFT)
+    if (UI.giveNickname)
     {
-        if (++RUN.draft < 3)
-            Lab(DRAFT_SAVE);
-        else
-            Tower(SAVE_FIGHT);
+        Go(NAME_DONE);
+        Open(StartNickname);
     }
     else
-        Tower(SAVE_PREP);
+        FinishRecruitment();
 }
 
 static void ChooseReward(u32 row)
@@ -1202,7 +1233,8 @@ static void SelectRow(u32 row)
         }
         break;
     case ACCEPT:
-        if (row) Go(PICK);
+        UI.giveNickname = row == 1;
+        if (row == 2) Go(PICK);
         else if (TEAM_SIZE == PARTY_SIZE) Go(REPLACE);
         else TakeOffer();
         break;
@@ -1333,6 +1365,11 @@ void RunField(void)
     }
     switch (UI.screen)
     {
+    case NAME_DONE:
+        if (UI.nickname[0] != EOS)
+            SetMonData(&TEAM[UI.slot], MON_DATA_NICKNAME, UI.nickname);
+        FinishRecruitment();
+        return;
     case DRAFT_SAVE:
         if (Save())
         {

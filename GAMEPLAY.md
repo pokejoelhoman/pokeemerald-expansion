@@ -13,6 +13,8 @@ Use Up and Down to move the cursor, A to select and B to back out where offered.
 
 ## Recruiting and training
 
+For starters and later recruits, select **Choose** to keep the species name or **Choose + nickname** to open the keyboard. With a full team, confirm the replacement first. Press Start to highlight OK, then A to finish. A blank nickname keeps the species name.
+
 Only original Kanto forms appear. Recruits know up to four level-up moves, favoring recent moves. They can learn compatible FireRed machines. Lower stages remain available later, but evolved forms have minimum levels. A level 30 Charmander is possible. Charizard requires at least level 36.
 
 Stone evolutions appear in recruitment offers and opposing parties at the following minimum Pokémon levels. Trainers use each Pokémon’s actual level, including boss bonuses. You can still use a purchased stone on your own Pokémon earlier.

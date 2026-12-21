@@ -590,7 +590,7 @@ static void DrawDraftTeam(void)
     }
 }
 
-static void DrawDraftStats(struct Pokemon *mon)
+static void DrawMonStats(struct Pokemon *mon)
 {
     static const u8 labels[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
     const struct NatureInfo *nature = &gNaturesInfo[GetMonData(mon, MON_DATA_HIDDEN_NATURE)];
@@ -650,7 +650,7 @@ static void DrawDraft(void)
     Number(154, 88, GetMonData(mon, MON_DATA_HP));
     if (UI.stats)
     {
-        DrawDraftStats(mon);
+        DrawMonStats(mon);
         return;
     }
     for (u32 i = 0; i < MAX_MON_MOVES; i++)
@@ -758,9 +758,10 @@ static void DrawLearn(void)
         power = 30 + 40 * bits / 63;
     }
 
-    PrintFitted(4, 0, 88, GetSpeciesName(GetMonData(mon, MON_DATA_SPECIES)));
-    Print(96, 0, UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
-    Print(172, 0, T("B Skip"));
+    PrintFitted(4, 0, 70, GetSpeciesName(GetMonData(mon, MON_DATA_SPECIES)));
+    PrintFitted(78, 0, 58, UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
+    Print(141, 0, UI.stats ? T("B Back") : T("B Skip"));
+    Print(182, 0, UI.stats ? T("{COLOR BLUE}R Info") : T("{COLOR BLUE}R Stats"));
     for (u32 i = 0; i <= MAX_MON_MOVES; i++)
     {
         u32 y = 21 + 16 * i;
@@ -788,6 +789,12 @@ static void DrawLearn(void)
         Print(197, 69, T("---"));
     Print(148, 85, T("{COLOR BLUE}PP"));
     Number(197, 85, GetMovePP(move));
+    // Keep the move list, category and power visible when comparing stats.
+    if (UI.stats)
+    {
+        DrawMonStats(mon);
+        return;
+    }
     // A single percentage would be misleading for moves with independent rolls.
     u32 chance = GetMoveAdditionalEffectCount(move) == 1 ? GetMoveAdditionalEffectById(move, 0)->chance : 0;
     if (chance > 0 && chance < 100)
@@ -1353,7 +1360,8 @@ void RunField(void)
     }
     if (UI.screen == REPORT)
         UpdateReportSound();
-    if (UI.screen == REPORT && (JOY_NEW(R_BUTTON) || (UI.stats && JOY_NEW(B_BUTTON))))
+    if ((UI.screen == REPORT || UI.screen == LEARN)
+        && (JOY_NEW(R_BUTTON) || (UI.stats && JOY_NEW(B_BUTTON))))
     {
         UI.stats ^= 1;
         MenuSound(SE_DEX_PAGE);

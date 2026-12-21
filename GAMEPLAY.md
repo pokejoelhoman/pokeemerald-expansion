@@ -40,7 +40,7 @@ Selecting a category saves it immediately. Continue reopens that category with t
 
 | Choice | Effect |
 | --- | --- |
-| Recruit | Pick from three Pokémon. At six partners, confirm **Keep current team** to leave without recruiting or permanently replace one member. There is no PC. |
+| Recruit | Pick from three Pokémon. At six partners, confirm **Keep current team** to leave without recruiting or permanently replace one member. The outgoing Pokémon’s held item goes back into your Bag. If there is no room, the Pokémon keeps the item and stays on your team. There is no PC. |
 | Item | Choose one of two different type boosters or one battle or progression item. Highlight an item to see its effect. Every pick also gives you a random Berry. |
 | Level up | Give one partner two levels, up to 100. |
 | Poké Mart | Buy supplies or any of the 50 FireRed TMs. Select **Leave the Mart** or press B at the Mart menu, then confirm to end the visit. |

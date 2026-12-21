@@ -537,3 +537,39 @@ TEST("Kanto run: lab and Mart themes give way to the boss theme on the return wa
     EXPECT_EQ(GetLocationMusic(&mart), MUS_POKE_MART);
     EXPECT_EQ(GetLocationMusic(&tower), MUS_RG_SS_ANNE);
 }
+
+TEST("Kanto run: replacing a partner returns exactly one held item to its pocket")
+{
+    u16 held = ITEM_NONE;
+    PARAMETRIZE { held = ITEM_LEFTOVERS; }
+    PARAMETRIZE { held = ITEM_LUM_BERRY; }
+    SetBagItemsPointers();
+    RunStart();
+    TEAM_SIZE = PARTY_SIZE;
+    CreateMon(&TEAM[3], SPECIES_PIKACHU, 20, 5, OTID_STRUCT_PLAYER_ID);
+    CreateMon(&gRunOffers[0], SPECIES_EEVEE, 20, 5, OTID_STRUCT_PLAYER_ID);
+    SetMonData(&TEAM[3], MON_DATA_HELD_ITEM, &held);
+    EXPECT(AddBagItem(held, 1));
+    EXPECT(RunReplacePartner(3, &gRunOffers[0]));
+    EXPECT_EQ(CountTotalItemQuantityInBag(held), 2);
+    EXPECT_EQ(GetMonData(&TEAM[3], MON_DATA_SPECIES), SPECIES_EEVEE);
+    EXPECT_EQ(GetMonData(&TEAM[3], MON_DATA_HELD_ITEM), ITEM_NONE);
+}
+
+TEST("Kanto run: a full bag leaves the outgoing partner and held item intact")
+{
+    SetBagItemsPointers();
+    RunStart();
+    TEAM_SIZE = PARTY_SIZE;
+    u16 held = ITEM_LUCKY_EGG;
+    CreateMon(&TEAM[2], SPECIES_PIKACHU, 20, 5, OTID_STRUCT_PLAYER_ID);
+    CreateMon(&gRunOffers[0], SPECIES_EEVEE, 20, 5, OTID_STRUCT_PLAYER_ID);
+    SetMonData(&TEAM[2], MON_DATA_HELD_ITEM, &held);
+    struct BagPocket *pocket = &gBagPockets[GetItemPocket(held)];
+    for (u32 i = 0; i < pocket->capacity; i++)
+        BagPocket_SetSlotItemIdAndCount(pocket, i, ITEM_LEFTOVERS, 1);
+    EXPECT(!RunReplacePartner(2, &gRunOffers[0]));
+    EXPECT_EQ(GetMonData(&TEAM[2], MON_DATA_SPECIES), SPECIES_PIKACHU);
+    EXPECT_EQ(GetMonData(&TEAM[2], MON_DATA_HELD_ITEM), held);
+    EXPECT_EQ(CountTotalItemQuantityInBag(held), 0);
+}

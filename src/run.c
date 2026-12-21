@@ -35,7 +35,7 @@ enum Screen {
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP,
-    CONFIRM_SKIP
+    CONFIRM_SKIP, RETURNED_ITEM
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -46,7 +46,7 @@ struct RunUi {
     u32 earned[PARTY_SIZE];
     bool8 bonus, stats, team, dirty;
     u8 learnIndex;
-    u16 pickup;
+    u16 pickup, returnedItem;
     MainCallback next;
     bool8 gainedLevel, gainedExp;
     u8 reportSound, expFrames;
@@ -857,6 +857,15 @@ static void Draw(void)
     case ACCEPT: case DISCARD:
         Print(4, 8, UI.screen == ACCEPT ? T("Add to your team?") : T("Permanently release?"));
         Print(4, 36, GetSpeciesName(GetMonData(UI.screen == ACCEPT ? &gRunOffers[UI.pick] : &TEAM[UI.replace], MON_DATA_SPECIES)));
+        if (UI.screen == DISCARD)
+        {
+            u32 held = GetMonData(&TEAM[UI.replace], MON_DATA_HELD_ITEM);
+            if (held != ITEM_NONE)
+            {
+                Print(4, 54, T("{COLOR BLUE}Back to Bag"));
+                PrintFitted(92, 54, 126, GetItemName(held));
+            }
+        }
         Row(76, UI.screen == ACCEPT ? T("Choose") : T("Go back"));
         Row(98, UI.screen == ACCEPT ? T("Go back") : T("Release and replace"));
         break;
@@ -970,6 +979,13 @@ static void Draw(void)
         Print(4, 85, T("{COLOR BLUE}Held effect"));
         Print(4, 103, ItemEffect(gRunItems[UI.cursor]));
         break;
+    case RETURNED_ITEM:
+        Print(4, 12, T("{COLOR BLUE}Returned to your Bag"));
+        Print(16, 38, GetItemName(UI.returnedItem));
+        Print(4, 66, T("Now in Bag"));
+        Number(88, 66, CountTotalItemQuantityInBag(UI.returnedItem));
+        Row(108, T("Continue"));
+        break;
     case ITEM_RECEIPT:
         Print(4, 6, T("{COLOR BLUE}You received"));
         Print(16, 26, GetItemName(gRunItems[UI.pick]));
@@ -1041,7 +1057,13 @@ static void Draw(void)
         Row(68, T("Retry"));
         break;
     case FULL_BAG:
-        Print(4, 12, T("No room for this item."));
+        if (RUN.phase == RUN_RECRUIT)
+        {
+            Print(4, 12, T("No room for the held item."));
+            Print(4, 36, T("Your team is unchanged."));
+        }
+        else
+            Print(4, 12, T("No room for this item."));
         Row(68, T("Go back"));
         break;
     case UNAVAILABLE:
@@ -1057,18 +1079,28 @@ static void Draw(void)
     CopyWindowToVram(UI.window, COPYWIN_FULL);
 }
 
+bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit)
+{
+    // The party and bag must change together before the same checkpoint.
+    u32 held = GetMonData(&TEAM[slot], MON_DATA_HELD_ITEM);
+    if (held != ITEM_NONE && !AddBagItem(held, 1))
+        return FALSE;
+
+    TEAM[slot] = *recruit;
+    UI.returnedItem = held;
+    return TRUE;
+}
+
 static void TakeOffer(void)
 {
     struct Pokemon *mon = &gRunOffers[UI.pick];
     if (TEAM_SIZE == PARTY_SIZE)
     {
-        u32 item = GetMonData(&TEAM[UI.replace], MON_DATA_HELD_ITEM);
-        if (item && !AddBagItem(item, 1))
+        if (!RunReplacePartner(UI.replace, mon))
         {
             Go(FULL_BAG);
             return;
         }
-        TEAM[UI.replace] = *mon;
     }
     else
     {
@@ -1229,6 +1261,10 @@ static void SelectRow(u32 row)
             Go(SAVE_ITEM);
         }
         break;
+    case RETURNED_ITEM:
+        UI.returnedItem = ITEM_NONE;
+        Go(PREP);
+        break;
     case ITEM_RECEIPT:
         Go(PREP);
         break;
@@ -1308,7 +1344,9 @@ void RunField(void)
         RUN.phase = RUN_PREP;
         if (Save())
         {
-            if (UI.bonus && UI.gainedLevel)
+            if (UI.returnedItem != ITEM_NONE)
+                Go(RETURNED_ITEM);
+            else if (UI.bonus && UI.gainedLevel)
                 Go(BOOST_SAVED);
             else
                 Go(UI.screen == SAVE_ITEM ? ITEM_SAVED : PREP);

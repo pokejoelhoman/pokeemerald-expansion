@@ -59,6 +59,7 @@ void RunGenerateEnemy(void);
 u32 RunSpeciesPower(u32 species, u32 level);
 u32 RunStageAtLevel(u32 species, u32 level);
 void RunGenerateOffers(void);
+bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit);
 void RunShuffle(void);
 void RunApplyBank(struct Pokemon *mon);
 u32 RunXP(u32 floor);

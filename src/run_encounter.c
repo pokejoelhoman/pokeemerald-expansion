@@ -35,35 +35,43 @@ void RunShuffle(void)
 {
     RUN.seed = Random32();
     sRandom = LocalRandomSeed(RUN.seed);
+    u8 bosses[] = {
+        BROCK, MISTY, SURGE, ERIKA, KOGA, SABRINA, BLAINE, VIRIDIAN,
+        ANNE, LORELEI, BRUNO, AGATHA, LANCE, KOICHI, SLEEPER, GHOST_BOSS,
+    };
     for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
     {
-        u32 j = Roll(i + 1);
-        RUN.bosses[i] = RUN.bosses[j];
-        RUN.bosses[j] = BROCK + i;
+        u32 j = Roll(ARRAY_COUNT(bosses) - i);
+        u8 id = bosses[j];
+        bosses[j] = bosses[ARRAY_COUNT(bosses) - i - 1];
+        if (id == VIRIDIAN && Roll(2))
+            id = HIDEOUT;
+        if (id == ANNE && Roll(2))
+            id = BLUE_SILPH;
+        RUN.bosses[i] = id;
     }
 }
 
 u32 RunBoss(u32 floor)
 {
-    return floor >= 96 ? ACE_M + floor - 96 : RUN.bosses[(floor - 1) / 5];
-}
-
-static u32 Units(u32 floor)
-{
-    u32 bosses = floor >= 96 ? 19 + floor - 96 : (floor - 1) / 5;
-    return 76 * (5 + bosses) + 42 * (floor - 1 - bosses);
+    return floor >= RUN_GAUNTLET ? ACE_M + floor - RUN_GAUNTLET : RUN.bosses[(floor - 1) / RUN_STAGE_SIZE];
 }
 
 u32 RunLevel(u32 floor)
 {
-    return Units(floor) / 76;
+    // Reference level at battle start, plus the final victory payout.
+    static const u8 levels[RUN_END + 2] = {
+        0, 5, 7, 10, 12, 14, 17, 19, 21, 24, 26, 28, 31,
+        33, 35, 38, 40, 42, 45, 47, 49, 52, 54, 56, 59,
+        61, 63, 65, 68, 70, 71,
+    };
+    return levels[min(floor, RUN_END + 1)];
 }
 
 u32 RunXP(u32 floor)
 {
     u32 level = RunLevel(floor);
-    u32 xp = level * level * level;
-    return xp + (Units(floor) % 76) * (3 * level * (level + 1) + 1) / 76;
+    return level * level * level;
 }
 
 void RunApplyBank(struct Pokemon *mon)
@@ -138,10 +146,34 @@ static bool32 InflictsMajorStatus(u32 move)
 
 static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
 {
-    if (boss >= ACE_M && sFinalMoves[species][0])
+    if (species == SPECIES_MEWTWO)
+    {
+        u16 coverage[] = {MOVE_ICE_BEAM, MOVE_THUNDERBOLT, MOVE_FLAMETHROWER, MOVE_WATER_PULSE,
+                          MOVE_BRICK_BREAK, MOVE_SHADOW_BALL, MOVE_EARTHQUAKE};
+        SetMonMoveSlot(mon, MOVE_PSYCHIC, 0);
+        // Two special attacks, then one of the remaining five moves.
+        for (u32 slot = 1; slot < MAX_MON_MOVES; slot++)
+        {
+            u32 i = slot - 1;
+            u32 j = i + Roll((slot == 3 ? ARRAY_COUNT(coverage) : 4) - i);
+            SetMonMoveSlot(mon, coverage[j], slot);
+            coverage[j] = coverage[i];
+        }
+        return;
+    }
+    if (boss >= ACE_M)
     {
         for (u32 i = 0; i < MAX_MON_MOVES; i++)
-            SetMonMoveSlot(mon, sFinalMoves[species][i], i);
+        {
+            const u16 *moves = sFinalMoves[species][i];
+            u32 n = 0;
+            while (n < ARRAY_COUNT(sFinalMoves[species][i]) && moves[n])
+                n++;
+            u32 move = moves[Roll(n)];
+            if (move == MOVE_MEGAHORN && level < 66)
+                move = MOVE_STRENGTH;
+            SetMonMoveSlot(mon, move, i);
+        }
         return;
     }
 
@@ -165,7 +197,7 @@ static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
     u32 slots = 0, machines = 0, attacks = 0;
     // Even the strongest shuffled sets leave a slot for a natural move.
     u32 limit = level < 25 ? 1 : level < 40 ? 2 : 3;
-    if (boss >= BROCK && boss <= VIRIDIAN && level >= sSignatureLevel[boss])
+    if (boss < ARRAY_COUNT(sSignatureLevel) && sSignatureLevel[boss] && level >= sSignatureLevel[boss])
     {
         u32 signature = GetItemTMHMMoveId(gRunOpponents[boss].item);
         if (CanLearnTeachableMove(species, signature))
@@ -341,7 +373,7 @@ void RunGenerateOffers(void)
         ITEM_DRAGON_FANG, ITEM_SILVER_POWDER, ITEM_BLACK_GLASSES,
     };
     static const u16 utility[] = {
-        ITEM_LEFTOVERS, ITEM_QUICK_CLAW, ITEM_SHELL_BELL, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND,
+        ITEM_QUICK_CLAW, ITEM_SHELL_BELL, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND,
         ITEM_SCOPE_LENS, ITEM_KINGS_ROCK, ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_MENTAL_HERB,
         ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE, ITEM_LUCKY_EGG,
     };
@@ -353,6 +385,17 @@ void RunGenerateOffers(void)
     u8 choices[151];
     u32 count = 0, level = RunLevel(RUN.floor);
     sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x9E3779B9) ^ (RUN.draft * 0x51ED270B));
+    if (RUN.phase == RUN_RECRUIT && RUN.floor > 1 && (RUN.floor - 1) % RUN_STAGE_SIZE == 0)
+    {
+        u32 boss = RunBoss(RUN.floor - 1);
+        for (u32 i = 0; i < 3; i++)
+        {
+            Generate(&gRunOffers[i], RUN.recruits[i], level, TRUE, FALSE);
+            u16 held = boss == SLEEPER ? ITEM_LEFTOVERS : boss == GHOST_BOSS && i == 0 ? ITEM_THICK_CLUB : ITEM_NONE;
+            SetMonData(&gRunOffers[i], MON_DATA_HELD_ITEM, &held);
+        }
+        return;
+    }
     for (u32 s = 1; s <= SPECIES_MEW; s++)
         if (RunStageAtLevel(s, level) == s && (s < SPECIES_ARTICUNO || (s >= SPECIES_DRATINI && s <= SPECIES_DRAGONITE)))
             choices[count++] = s;
@@ -498,6 +541,60 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
     return count;
 }
 
+// Store the actual battle's offers before the party can be transformed or cleared.
+// Only species are saved. The recruitment checkpoint regenerates player stats.
+static void PlanRecruitment(u32 id, const struct EnemyPick *team, u32 count, const u8 *pool, u32 size)
+{
+    u32 level = RunLevel(RUN.floor + 1);
+    u8 *offers = RUN.recruits;
+    offers[0] = RunStageAtLevel(team[0].species, level);
+    if (id == SLEEPER)
+    {
+        offers[1] = offers[2] = SPECIES_SNORLAX;
+        return;
+    }
+    if (id == GHOST_BOSS)
+    {
+        offers[0] = RunStageAtLevel(SPECIES_MAROWAK, level);
+        // Haunter and Gengar currently unlock together at level 25.
+        u32 best = RunStageAtLevel(SPECIES_GENGAR, level);
+        offers[1] = best;
+        offers[2] = best == SPECIES_GASTLY ? best : SPECIES_GASTLY + Roll(best - SPECIES_GASTLY);
+        if (Roll(2))
+        {
+            u8 temp;
+            SWAP(offers[1], offers[2], temp);
+        }
+        return;
+    }
+
+    // Draw from distinct non-ace families that actually fought. If the ace
+    // fought alone, fill both remaining slots from the original roster.
+    u32 filled = 1;
+    for (u32 pass = 0; pass < 2; pass++)
+    {
+        u8 choices[ARRAY_COUNT(gRunOpponents[0].pool)];
+        u32 n = 0;
+        for (u32 i = 0; i < (pass ? size : count); i++)
+        {
+            u32 species = RunStageAtLevel(pass ? pool[i] : team[i].species, level);
+            bool32 duplicate = FALSE;
+            for (u32 j = 0; j < filled; j++)
+                duplicate |= RunStageAtLevel(offers[j], 1) == RunStageAtLevel(species, 1);
+            for (u32 j = 0; j < n; j++)
+                duplicate |= RunStageAtLevel(choices[j], 1) == RunStageAtLevel(species, 1);
+            if (!duplicate)
+                choices[n++] = species;
+        }
+        while (n && filled < (pass ? 3 : 2))
+        {
+            u32 index = Roll(n);
+            offers[filled++] = choices[index];
+            choices[index] = choices[--n];
+        }
+    }
+}
+
 void RunGenerateEnemy(void)
 {
     static const u8 finale[] = {5,5,3,6,1};
@@ -508,7 +605,7 @@ void RunGenerateEnemy(void)
         {SPECIES_EXEGGUTOR, SPECIES_GYARADOS, SPECIES_CHARIZARD},
     };
     u32 floor = RUN.floor, level = RunLevel(floor);
-    bool32 boss = floor >= 96 || floor % 5 == 0;
+    bool32 boss = floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0;
     sRandom = LocalRandomSeed(RUN.seed + floor * 0x85EBCA6B);
     u32 id = gRunOpponent = boss ? RunBoss(floor) : Roll(BROCK);
     const struct Encounter *enc = &gRunOpponents[id];
@@ -543,12 +640,26 @@ void RunGenerateEnemy(void)
         else if (id == BLUE_SILPH)
             size = 5;
     }
+    u8 roster[ARRAY_COUNT(enc->pool)];
+    memcpy(roster, pool, sizeof(roster));
+    u32 rosterSize = size;
     size = OrderFamilies(pool, size, id);
     struct EnemyPick team[PARTY_SIZE];
-    if (floor >= 96)
+    if (floor >= RUN_GAUNTLET)
     {
-        // The finale has fixed rosters. Give the level bonus to weaker supports.
-        count = finale[floor - 96];
+        // Keep three familiar partners, then rotate one attacker and one support.
+        if (id == ACE_M || id == ACE_F)
+        {
+            static const u8 partners[2][2][3] = {
+                {{SPECIES_TAUROS, SPECIES_RHYDON, SPECIES_GYARADOS},
+                 {SPECIES_STARMIE, SPECIES_BLASTOISE, SPECIES_ARCANINE}},
+                {{SPECIES_EXEGGUTOR, SPECIES_VENUSAUR, SPECIES_STARMIE},
+                 {SPECIES_GENGAR, SPECIES_NINETALES, SPECIES_JYNX}},
+            };
+            for (u32 i = 0; i < 2; i++)
+                pool[3 + i] = partners[id - ACE_M][i][Roll(3)];
+        }
+        count = finale[floor - RUN_GAUNTLET];
         for (u32 i = 0; i < count; i++)
         {
             u32 bonus = i == 0 ? 2 : (RunSpeciesPower(pool[i], level) <= 110);
@@ -572,4 +683,6 @@ void RunGenerateEnemy(void)
         }
     }
     gPartiesCount[B_TRAINER_OPPONENT_A] = count;
+    if (boss && floor < RUN_GAUNTLET)
+        PlanRecruitment(id, team, count, roster, rosterSize);
 }

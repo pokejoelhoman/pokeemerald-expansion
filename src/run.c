@@ -36,12 +36,12 @@ enum Screen {
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP,
-    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
-    u16 pic, newMove, prize, second;
+    u16 pic, newMove, prize;
     u32 bonuses, target[PARTY_SIZE];
     struct RunRewards rewards;
     u32 earned[PARTY_SIZE];
@@ -194,7 +194,7 @@ void RunStart(void)
 void RunContinue(void)
 {
     InitUi();
-    if (RUN.version != RUN_VERSION || RUN.floor < 1 || RUN.floor > 100 || RUN.phase < RUN_DRAFT || RUN.phase >= RUN_PHASE_COUNT)
+    if (RUN.version != RUN_VERSION || RUN.floor < 1 || RUN.floor > RUN_END || RUN.phase < RUN_DRAFT || RUN.phase >= RUN_PHASE_COUNT)
     {
         RUN.version = RUN_VERSION;
         Go(INVALID);
@@ -339,7 +339,7 @@ struct RunRewards RunCalculateRewards(u32 bonuses)
     struct RunRewards rewards = {};
     bool32 boss = gRunOpponent >= BROCK;
     rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
-    rewards.baseMoney = (200 + RUN.floor * 10) * (boss ? 2 : 1);
+    rewards.baseMoney = (600 + RUN.floor * 70) * (boss ? 2 : 1);
     if (bonuses & RUN_EXP_SHARE)
         rewards.xpPercent = 10;
     if (bonuses & RUN_AMULET_COIN)
@@ -353,7 +353,7 @@ struct RunRewards RunCalculateRewards(u32 bonuses)
     for (u32 i = 0; i < NUM_STATS; i++)
         total += RUN.evs[i];
     rewards.stat = gRunOpponents[gRunOpponent].stat;
-    u32 gain = boss ? 8 : 4;
+    u32 gain = boss ? 20 : 14;
     if (bonuses & RUN_MACHO_BRACE)
         gain *= 2;
     if (total < 510)
@@ -365,12 +365,12 @@ u32 RunBoostTargetExp(struct Pokemon *mon)
 {
     const u32 *curve = Growth(mon);
     u32 level = GetMonData(mon, MON_DATA_LEVEL);
-    if (level + 2 >= MAX_LEVEL)
+    if (level + 1 >= MAX_LEVEL)
         return curve[MAX_LEVEL];
 
     // Carry the exact EXP earned since the last level into the new level.
     u32 progress = GetMonData(mon, MON_DATA_EXP) - curve[level];
-    return curve[level + 2] + progress;
+    return curve[level + 1] + progress;
 }
 
 static void StartLevels(bool32 bonus, u32 slot)
@@ -456,29 +456,40 @@ static void Progress(void)
     CalculateMonStats(mon);
 }
 
+// PAY saves the next battle number before showing any offers. Recruiting
+// before a boss still leaves its three-way preparation choice pending.
+u32 RunNextPhase(u32 nextFloor, bool32 recruited)
+{
+    if (!recruited && nextFloor <= RUN_GAUNTLET)
+        return RUN_RECRUIT;
+    return nextFloor >= RUN_GAUNTLET || nextFloor % RUN_STAGE_SIZE == 0 ? RUN_REWARD : RUN_PREP;
+}
+
+static const u16 sMilestoneFlags[] = {
+    B_FLAG_BADGE_BOOST_ATTACK, B_FLAG_BADGE_BOOST_DEFENSE, B_FLAG_BADGE_BOOST_SPATK,
+    B_FLAG_BADGE_BOOST_SPDEF, B_FLAG_BADGE_BOOST_SPEED,
+};
+
+void RunAwardMilestone(u32 floor)
+{
+    if (floor && floor % 5 == 0 && floor / 5 <= ARRAY_COUNT(sMilestoneFlags))
+        FlagSet(sMilestoneFlags[floor / 5 - 1]);
+}
+
 static void Pay(void)
 {
     u32 id = gRunOpponent;
     u32 before = GetMoney(&gSaveBlock1Ptr->money);
     AddMoney(&gSaveBlock1Ptr->money, UI.rewards.money);
     UI.rewards.money = GetMoney(&gSaveBlock1Ptr->money) - before;
-    if (id >= BROCK && id <= VIRIDIAN)
-        FlagSet(FLAG_BADGE01_GET + id - BROCK);
+    RunAwardMilestone(RUN.floor);
     UI.prize = gRunOpponents[id].item;
-    UI.second = id == SLEEPER ? ITEM_POKE_FLUTE : ITEM_NONE;
-    if (id >= HIDEOUT && id <= BLUE_SILPH)
-    {
-        u32 level = RunLevel(RUN.floor);
-        UI.prize = level < 30 ? ITEM_HYPER_POTION : level < 50 ? ITEM_MAX_POTION : ITEM_FULL_RESTORE;
-    }
     if (UI.prize)
         AddBagItem(UI.prize, 1);
-    if (UI.second)
-        AddBagItem(UI.second, 1);
     UI.pickup = (UI.bonuses & RUN_PICKUP) ? RunPickupItem() : ITEM_NONE;
     if (UI.pickup != ITEM_NONE && !AddBagItem(UI.pickup, 1))
         UI.pickup = ITEM_NONE;
-    if (RUN.floor == 100)
+    if (RUN.floor == RUN_END)
     {
         RUN.phase = RUN_WON;
     }
@@ -486,7 +497,7 @@ static void Pay(void)
     {
         // Advance once before saving. Retrying a save must never repeat Pay.
         RUN.floor++;
-        RUN.phase = RUN.floor % 5 == 3 ? RUN_REWARD : RUN_PREP;
+        RUN.phase = RunNextPhase(RUN.floor, FALSE);
     }
     UI.reportSound = REPORT_SAVED;
     Go(SAVE_WIN);
@@ -633,11 +644,22 @@ static void DrawMonStats(struct Pokemon *mon)
     }
 }
 
+static void PrintFitted(u32 x, u32 y, u32 width, const u8 *text);
+
 static void DrawDraft(void)
 {
-    Print(4, 0, T("{COLOR BLUE}OAK'S LAB"));
     if (RUN.phase == RUN_DRAFT)
+    {
+        Print(4, 0, T("{COLOR BLUE}OAK'S LAB"));
         Number(74, 0, RUN.draft + 1);
+    }
+    else
+    {
+        u32 boss = RunBoss(RUN.floor);
+        Print(4, 0, T("{COLOR BLUE}Vs."));
+        PrintFitted(25, 0, 70, boss >= VIRIDIAN && boss <= SILPH ? T("Giovanni")
+                    : boss == ANNE || boss == BLUE_SILPH ? T("Blue") : gRunOpponents[boss].name);
+    }
     if (UI.cursor < 3)
     {
         if (TEAM_SIZE)
@@ -650,8 +672,14 @@ static void DrawDraft(void)
         if (GetMonData(&gRunOffers[i], MON_DATA_IS_SHINY))
             Print(97, 20 + 17 * i, T("{COLOR RED}Shiny"));
     }
-    if (TEAM_SIZE == PARTY_SIZE)
-        Row(71, T("Keep current team"));
+    if (RUN.phase == RUN_RECRUIT)
+        Row(71, T("Keep team"));
+    if (UI.cursor < 3)
+    {
+        u32 held = GetMonData(&gRunOffers[UI.cursor], MON_DATA_HELD_ITEM);
+        if (held)
+            PrintFitted(83, 71, 68, GetItemName(held));
+    }
     if (UI.cursor >= 3)
     {
         DrawDraftTeam();
@@ -678,19 +706,16 @@ static void DrawDraft(void)
         Print(4 + 105 * (i % 2), 105 + 17 * (i / 2), GetMoveName(GetMonData(mon, MON_DATA_MOVE1 + i)));
 }
 
-static const u8 *GymReward(u32 id)
+static const u8 *MilestoneText(u32 floor)
 {
-    switch (id)
+    switch (floor)
     {
-    case BROCK:    return T("{COLOR BLUE}Badge: Party Attack +10%");
-    case MISTY:    return T("{COLOR BLUE}Cascade Badge earned!");
-    case SURGE:    return T("{COLOR BLUE}Badge: Party Speed +10%");
-    case ERIKA:    return T("{COLOR BLUE}Rainbow Badge earned!");
-    case KOGA:     return T("{COLOR BLUE}Badge: Party Defense +10%");
-    case SABRINA:  return T("{COLOR BLUE}Marsh Badge earned!");
-    case BLAINE:   return T("{COLOR BLUE}Badge: Party SpA & SpD +10%");
-    case VIRIDIAN: return T("{COLOR BLUE}Earth Badge earned!");
-    default:       return NULL;
+    case 5:  return T("{COLOR BLUE}Party Attack +10%!");
+    case 10: return T("{COLOR BLUE}Party Defense +10%!");
+    case 15: return T("{COLOR BLUE}Party Sp. Atk +10%!");
+    case 20: return T("{COLOR BLUE}Party Sp. Def +10%!");
+    case 25: return T("{COLOR BLUE}Party Speed +10%!");
+    default: return NULL;
     }
 }
 
@@ -858,14 +883,14 @@ static void Draw(void)
     switch (UI.screen)
     {
     case DRAFT_SAVE: case SAVE_FIGHT: case SAVE_WIN: case SAVE_CHOICE:
-    case SAVE_PREP: case SAVE_ITEM: case FINISH:
+    case SAVE_RECRUIT: case SAVE_PREP: case SAVE_ITEM: case FINISH:
         Print(4, 42, T("{COLOR BLUE}Saving your run..."));
         Print(4, 66, T("Please don't turn off the power."));
         break;
     case INTRO:
         Print(4, 8, T("{COLOR BLUE}And so, your adventure begins!"));
         Print(4, 40, T("In this roguelike, you must win"));
-        Print(4, 60, T("all 100 battles across the"));
+        Print(4, 60, T("all 29 battles across the"));
         Print(4, 80, T("Kanto region!"));
         Row(120, T("Choose your team"));
         break;
@@ -893,7 +918,7 @@ static void Draw(void)
             Row(120, T("Go back"));
         break;
     case BOOST: case REPLACE:
-        Print(4, 0, UI.screen == BOOST ? T("Gain two levels") : T("Choose a partner to release"));
+        Print(4, 0, UI.screen == BOOST ? T("Gain one level") : T("Choose a partner to release"));
         for (u32 i = 0; i < TEAM_SIZE; i++)
             PartyRow(i);
         break;
@@ -944,7 +969,7 @@ static void Draw(void)
             }
             break;
         }
-        const u8 *badge = GymReward(gRunOpponent);
+        const u8 *badge = MilestoneText(RUN.phase == RUN_WON ? RUN.floor : RUN.floor - 1);
         if (badge != NULL)
             Print(4, 0, badge);
         else
@@ -975,8 +1000,6 @@ static void Draw(void)
             Print(4, y, GetItemName(UI.prize));
             if (GetItemPocket(UI.prize) == POCKET_TM_HM)
                 Print(64, y, GetMoveName(GetItemTMHMMoveId(UI.prize)));
-            if (UI.second)
-                Print(104, y, GetItemName(UI.second));
         }
         if (UI.pickup)
         {
@@ -989,9 +1012,10 @@ static void Draw(void)
         Print(4, 0, T("{COLOR BLUE}Choose a reward"));
         Money(148, 0, GetMoney(&gSaveBlock1Ptr->money));
         Print(4, 18, T("Your choice will be saved."));
-        Row(40, T("Recruit a Pokémon"));
+        Print(4, 37, T("Boss"));
+        Print(44, 37, gRunOpponents[RunBoss(RUN.floor)].name);
         Row(60, T("Choose an item"));
-        Row(80, T("Gain two levels"));
+        Row(80, T("Gain one level"));
         Row(100, T("Visit Poké Mart"));
         Row(120, T("Back to party and bag (B)"));
         break;
@@ -1025,13 +1049,13 @@ static void Draw(void)
     case PREP: case CONFIRM:
     {
         u32 boss = RunBoss(RUN.floor);
-        u32 bossBattle = RUN.floor >= 96 ? RUN.floor : ((RUN.floor + 4) / 5) * 5;
+        u32 bossBattle = RUN.floor >= RUN_GAUNTLET ? RUN.floor : ((RUN.floor + 2) / RUN_STAGE_SIZE) * RUN_STAGE_SIZE;
         bool32 bossNext = RUN.floor == bossBattle;
         u8 line[48];
         Print(4, 0, T("{COLOR BLUE}KANTO"));
         Print(74, 0, T("Next battle"));
         ConvertIntToDecimalStringN(line, RUN.floor, STR_CONV_MODE_LEFT_ALIGN, 3);
-        StringAppend(line, T(" / 100"));
+        StringAppend(line, T(" / 29"));
         Print(145, 0, line);
         if (bossNext)
             Print(4, 20, T("{COLOR RED}BOSS BATTLE NEXT!"));
@@ -1124,7 +1148,7 @@ static void FinishRecruitment(void)
             Tower(SAVE_FIGHT);
     }
     else
-        Tower(SAVE_PREP);
+        Tower(SAVE_RECRUIT);
 }
 
 static void StartNickname(void)
@@ -1163,7 +1187,7 @@ static void TakeOffer(void)
 
 static void ChooseReward(u32 row)
 {
-    static const u8 choices[] = {RUN_RECRUIT, RUN_ITEM, RUN_BOOST, RUN_MART};
+    static const u8 choices[] = {RUN_ITEM, RUN_BOOST, RUN_MART};
     if (row >= ARRAY_COUNT(choices))
     {
         Go(PREP);
@@ -1263,6 +1287,8 @@ static void SelectRow(u32 row)
             CancelSkip();
         else if (UI.returnScreen == LEARN)
             FinishLearning();
+        else if (UI.returnScreen == PICK)
+            FinishRecruitment();
         else
             Tower(SAVE_PREP);
         break;
@@ -1287,7 +1313,7 @@ static void SelectRow(u32 row)
             u16 music = RunSetupMusic();
             if (music != GetCurrentMapMusic())
                 FadeOutAndPlayNewMapMusic(music, 4);
-            Go(RUN.phase == RUN_REWARD ? REWARD : PREP);
+            Go(RUN.phase == RUN_RECRUIT ? OPEN_CHOICE : REWARD);
         }
         break;
     case REWARD: ChooseReward(row); break;
@@ -1307,7 +1333,7 @@ static void SelectRow(u32 row)
         break;
     case RETURNED_ITEM:
         UI.returnedItem = ITEM_NONE;
-        Go(PREP);
+        Go(RUN.phase == RUN_REWARD ? REWARD : PREP);
         break;
     case ITEM_RECEIPT:
         Go(PREP);
@@ -1389,8 +1415,8 @@ void RunField(void)
             return;
         OpenChoice();
         return;
-    case SAVE_ITEM: case SAVE_PREP:
-        RUN.phase = RUN_PREP;
+    case SAVE_RECRUIT: case SAVE_ITEM: case SAVE_PREP:
+        RUN.phase = UI.screen == SAVE_RECRUIT ? RunNextPhase(RUN.floor, TRUE) : RUN_PREP;
         if (Save())
         {
             if (UI.returnedItem != ITEM_NONE)
@@ -1398,7 +1424,7 @@ void RunField(void)
             else if (UI.bonus && UI.gainedLevel)
                 Go(BOOST_SAVED);
             else
-                Go(UI.screen == SAVE_ITEM ? ITEM_SAVED : PREP);
+                Go(UI.screen == SAVE_ITEM ? ITEM_SAVED : RUN.phase == RUN_REWARD ? REWARD : PREP);
             UI.bonus = FALSE;
         }
         return;
@@ -1482,6 +1508,10 @@ void RunField(void)
     {
         switch (UI.screen)
         {
+        case PICK:
+            if (RUN.phase == RUN_DRAFT) return;
+            ConfirmSkip();
+            break;
         case ACCEPT: case REPLACE: case DISCARD: Go(PICK); break;
         case CONFIRM: Go(PREP); break;
         case REWARD: Go(PREP); break;

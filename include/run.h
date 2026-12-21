@@ -2,11 +2,14 @@
 #define GUARD_RUN_H
 
 #define RUN (gSaveBlock1Ptr->run)
-#define RUN_VERSION 0x4B410002
+#define RUN_VERSION 0x4B410003
+#define RUN_GAUNTLET 25
+#define RUN_END 29
+#define RUN_STAGE_SIZE 3
 #define TEAM gParties[B_TRAINER_PLAYER]
 #define TEAM_SIZE gPartiesCount[B_TRAINER_PLAYER]
 _Static_assert(!P_MEGA_EVOLUTIONS && !P_GIGANTAMAX_FORMS && !P_TERA_FORMS && !P_ULTRA_BURST_FORMS, "Later forms enabled");
-// Saved values. Keep existing IDs stable for ongoing runs.
+// Checkpoints for the 29-battle circuit.
 enum RunPhase {
     RUN_DRAFT = 1, RUN_READY, RUN_WON, RUN_LOST, RUN_PREP, RUN_REWARD,
     RUN_RECRUIT, RUN_ITEM, RUN_BOOST, RUN_MART, RUN_PHASE_COUNT
@@ -62,6 +65,8 @@ u32 RunStageAtLevel(u32 species, u32 level);
 void RunGenerateOffers(void);
 bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit);
 void RunShuffle(void);
+u32 RunNextPhase(u32 nextFloor, bool32 recruited);
+void RunAwardMilestone(u32 floor);
 void RunApplyBank(struct Pokemon *mon);
 u32 RunXP(u32 floor);
 u32 RunLevel(u32 floor);

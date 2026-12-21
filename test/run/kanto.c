@@ -1,5 +1,6 @@
 #include "global.h"
 #include "battle.h"
+#include "event_data.h"
 #include "battle_gimmick.h"
 #include "battle_util.h"
 #include "data.h"
@@ -16,26 +17,31 @@ TEST("Kanto run: reference curve and shuffled boss schedule")
 {
     RunShuffle();
     u32 seen = 0, xp = 0;
-    for (u32 f = 1; f <= 99; f++)
+    for (u32 f = 1; f < RUN_END; f++)
     {
         EXPECT(RunXP(f + 1) > RunXP(f));
         xp += RunXP(f + 1) - RunXP(f);
-        if (f % 5 == 0)
+        if (f < RUN_GAUNTLET && f % 3 == 0)
         {
-            EXPECT_EQ(RunBoss(f - 4), RunBoss(f));
-            seen |= 1u << (RunBoss(f) - BROCK);
+            EXPECT_EQ(RunBoss(f - 2), RunBoss(f));
+            u32 id = RunBoss(f);
+            EXPECT(id >= BROCK && id <= GHOST_BOSS && id != SILPH);
+            if (id == HIDEOUT) id = VIRIDIAN;
+            if (id == BLUE_SILPH) id = ANNE;
+            EXPECT(!(seen & (1u << id)));
+            seen |= 1u << id;
         }
     }
-    EXPECT_EQ(seen, (1u << 19) - 1);
-    EXPECT_EQ(RunBoss(96), ACE_M);
-    EXPECT_EQ(RunBoss(97), ACE_F);
-    EXPECT_EQ(RunBoss(98), BIRDS);
-    EXPECT_EQ(RunBoss(99), CHAMPION);
-    EXPECT_EQ(RunBoss(100), FINAL_BOSS);
+    EXPECT_EQ(__builtin_popcount(seen), 8);
+    EXPECT_EQ(RunBoss(25), ACE_M);
+    EXPECT_EQ(RunBoss(26), ACE_F);
+    EXPECT_EQ(RunBoss(27), BIRDS);
+    EXPECT_EQ(RunBoss(28), CHAMPION);
+    EXPECT_EQ(RunBoss(29), FINAL_BOSS);
     EXPECT_EQ(xp, 342875);
     EXPECT_EQ(RunLevel(1), 5);
-    EXPECT_EQ(RunLevel(95), 65);
-    EXPECT_EQ(RunLevel(100), 70);
+    EXPECT_EQ(RunLevel(24), 59);
+    EXPECT_EQ(RunLevel(29), 70);
 }
 
 TEST("Kanto run: Gen 3 rules and unavailable player gimmicks")
@@ -57,16 +63,16 @@ TEST("Kanto run: Gen 3 rules and unavailable player gimmicks")
 TEST("Kanto run: generated teams and opponent gimmick locks")
 {
     u32 floor = 0;
-    for (u32 i = 1; i <= 100; i++) PARAMETRIZE { floor = i; }
+    for (u32 i = 1; i <= 29; i++) PARAMETRIZE { floor = i; }
     RunShuffle();
     RUN.floor = floor;
     RunGenerateEnemy();
     u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
     EXPECT(count >= 1 && count <= 6);
-    if (floor >= 96)
+    if (floor >= 25)
     {
         const u8 counts[] = {5, 5, 3, 6, 1};
-        EXPECT_EQ(count, counts[floor - 96]);
+        EXPECT_EQ(count, counts[floor - 25]);
     }
     for (u32 i = 0; i < count; i++)
     {
@@ -75,8 +81,8 @@ TEST("Kanto run: generated teams and opponent gimmick locks")
         u32 held = GetMonData(mon, MON_DATA_HELD_ITEM);
         EXPECT_EQ(RunStageAtLevel(species, GetMonData(mon, MON_DATA_LEVEL)), species);
         EXPECT(species >= 1 && species < SPECIES_MEW);
-        EXPECT_EQ(species == SPECIES_MEWTWO, floor == 100);
-        EXPECT_EQ(species >= SPECIES_ARTICUNO && species <= SPECIES_MOLTRES, floor == 98);
+        EXPECT_EQ(species == SPECIES_MEWTWO, floor == 29);
+        EXPECT_EQ(species >= SPECIES_ARTICUNO && species <= SPECIES_MOLTRES, floor == 27);
         EXPECT_EQ(GetMonData(mon, MON_DATA_DYNAMAX_LEVEL), BLOCK_AI_DYNAMAX);
         EXPECT_EQ(GetMonData(mon, MON_DATA_TERA_TYPE), TYPE_MYSTERY);
         EXPECT(held == ITEM_NONE || (gRunOpponent >= BROCK && (held == ITEM_ORAN_BERRY || held == ITEM_SITRUS_BERRY)));
@@ -91,7 +97,7 @@ TEST("Kanto run: recruitment keeps the bank, species limits and deterministic of
     u32 seed = 0;
     for (u32 i = 0; i < 64; i++) PARAMETRIZE { seed = i; }
     RUN.seed = seed;
-    RUN.floor = 1 + seed;
+    RUN.floor = 1 + seed % 24;
     RUN.evs[STAT_DEF] = 42;
     RunGenerateOffers();
     struct Pokemon first = gRunOffers[0];
@@ -118,6 +124,12 @@ TEST("Kanto run: FireRed machines and evolutions")
     EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM03), MOVE_WATER_PULSE);
     EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM39), MOVE_ROCK_TOMB);
     EXPECT_EQ(GetItemTMHMMoveId(ITEM_HM03), MOVE_SURF);
+    EXPECT_EQ(gRunOpponents[MISTY].item, ITEM_HM03);
+    EXPECT_EQ(gRunOpponents[SURGE].item, ITEM_TM24);
+    EXPECT_EQ(gRunOpponents[SABRINA].item, ITEM_TM29);
+    EXPECT_EQ(gRunOpponents[LORELEI].item, ITEM_TM13);
+    EXPECT_EQ(gRunOpponents[ANNE].item, ITEM_FULL_RESTORE);
+    EXPECT_EQ(gRunOpponents[BLUE_SILPH].item, ITEM_FULL_RESTORE);
     EXPECT_EQ(gRunOpponents[AGATHA].item, ITEM_TM30);
     EXPECT_EQ(GetItemTMHMMoveId(gRunOpponents[AGATHA].item), MOVE_SHADOW_BALL);
     const u16 species[] = {SPECIES_KADABRA, SPECIES_MACHOKE, SPECIES_GRAVELER, SPECIES_HAUNTER};
@@ -140,12 +152,12 @@ TEST("Kanto run: every shuffled boss can open or close the circuit")
     u32 id = 0, floor = 0;
     for (u32 i = BROCK; i <= GHOST_BOSS; i++)
     {
-        PARAMETRIZE { id = i; floor = 5; }
-        PARAMETRIZE { id = i; floor = 95; }
+        PARAMETRIZE { id = i; floor = 3; }
+        PARAMETRIZE { id = i; floor = 24; }
     }
     RUN.seed = 300 + id;
     RUN.floor = floor;
-    RUN.bosses[floor / 5 - 1] = id;
+    RUN.bosses[floor / 3 - 1] = id;
     RunGenerateEnemy();
     EXPECT_EQ(gRunOpponent, id);
     u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
@@ -158,7 +170,7 @@ TEST("Kanto run: every shuffled boss can open or close the circuit")
         EXPECT(species > 0 && species < SPECIES_MEWTWO);
         if (id == SLEEPER)
             EXPECT_EQ(species, SPECIES_SNORLAX);
-        if (id == GHOST_BOSS && floor == 5)
+        if (id == GHOST_BOSS && floor == 3)
             EXPECT(species == SPECIES_CUBONE || species == SPECIES_GASTLY);
     }
 }
@@ -191,7 +203,7 @@ TEST("Kanto run: stone evolutions unlock at their intended power tier")
 
 TEST("Kanto run: early bosses use precursors and player stones still work")
 {
-    RUN.floor = 5;
+    RUN.floor = 3;
     RUN.bosses[0] = BLAINE;
     RunGenerateEnemy();
     EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][0], MON_DATA_SPECIES), SPECIES_GROWLITHE);
@@ -223,9 +235,9 @@ TEST("Kanto run: early Pinsir and Snorlax fight alone, weaker teams can add supp
 {
     u32 floor = 0, seed = 0, lead = 0, count = 0;
     PARAMETRIZE { floor = 1; seed = 331; lead = SPECIES_PINSIR; count = 1; }
-    PARAMETRIZE { floor = 5; seed = 1; lead = SPECIES_SNORLAX; count = 1; }
-    PARAMETRIZE { floor = 47; seed = 53; lead = SPECIES_GROWLITHE; count = 4; }
-    PARAMETRIZE { floor = 47; seed = 226; lead = SPECIES_GROWLITHE; count = 3; }
+    PARAMETRIZE { floor = 3; seed = 1; lead = SPECIES_SNORLAX; count = 1; }
+    PARAMETRIZE { floor = 13; seed = 3377521259; lead = SPECIES_GROWLITHE; count = 4; }
+    PARAMETRIZE { floor = 11; seed = 3576199150; lead = SPECIES_GROWLITHE; count = 3; }
     RUN.floor = floor;
     RUN.seed = seed;
     RUN.bosses[0] = SLEEPER;
@@ -236,15 +248,15 @@ TEST("Kanto run: early Pinsir and Snorlax fight alone, weaker teams can add supp
 
 TEST("Kanto run: common families can repeat while Hitmon pairs belong to Koichi")
 {
-    u32 floor = 94, seed = 0, id = 0;
-    PARAMETRIZE { seed = 22; id = BUG_CATCHER; }
-    PARAMETRIZE { seed = 23; id = BLACK_BELT; }
-    PARAMETRIZE { seed = 108; id = BLACK_BELT; }
-    PARAMETRIZE { seed = 172; id = BLACK_BELT; }
-    PARAMETRIZE { floor = 95; id = KOICHI; }
+    u32 floor = 23, seed = 0, id = 0;
+    PARAMETRIZE { seed = 610608067; id = BUG_CATCHER; }
+    PARAMETRIZE { seed = 610608068; id = BLACK_BELT; }
+    PARAMETRIZE { seed = 610608153; id = BLACK_BELT; }
+    PARAMETRIZE { seed = 610608217; id = BLACK_BELT; }
+    PARAMETRIZE { floor = 24; id = KOICHI; }
     RUN.seed = seed;
     RUN.floor = floor;
-    RUN.bosses[18] = KOICHI;
+    RUN.bosses[7] = KOICHI;
     RunGenerateEnemy();
     EXPECT_EQ(gRunOpponent, id);
     u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
@@ -275,24 +287,25 @@ TEST("Kanto run: common families can repeat while Hitmon pairs belong to Koichi"
 TEST("Kanto run: rare additions are reachable on the intended trainers")
 {
     static const struct {
-        u8 seed, floor, trainer, species;
+        u32 seed;
+        u8 floor, trainer, species;
     } cases[] = {
-        {0, 87, LASS, SPECIES_LICKITUNG},
-        {2, 38, LASS, SPECIES_CHANSEY},
-        {4, 71, SCIENTIST, SPECIES_ELECTABUZZ},
-        {1, 70, SURGE, SPECIES_ELECTABUZZ},
-        {0, 9, SCIENTIST, SPECIES_DITTO},
-        {0, 9, SCIENTIST, SPECIES_PORYGON},
-        {0, 73, COOLTRAINER, SPECIES_FLAREON},
-        {1, 75, BLAINE, SPECIES_FLAREON},
-        {1, 63, HIKER, SPECIES_OMANYTE},
-        {5, 94, HIKER, SPECIES_OMASTAR},
-        {1, 2, SWIMMER, SPECIES_OMANYTE},
-        {0, 83, SWIMMER, SPECIES_OMASTAR},
-        {2, 24, HIKER, SPECIES_KABUTO},
-        {4, 77, HIKER, SPECIES_KABUTOPS},
-        {0, 77, FISHERMAN, SPECIES_KABUTO},
-        {1, 88, FISHERMAN, SPECIES_KABUTOPS},
+        {345, 23, LASS, SPECIES_LICKITUNG},
+        {579, 23, LASS, SPECIES_CHANSEY},
+        {20, 23, SCIENTIST, SPECIES_ELECTABUZZ},
+        {870653373, 18, SURGE, SPECIES_ELECTABUZZ},
+        {825, 23, SCIENTIST, SPECIES_DITTO},
+        {496, 23, SCIENTIST, SPECIES_PORYGON},
+        {1244, 23, COOLTRAINER, SPECIES_FLAREON},
+        {1069331091, 21, BLAINE, SPECIES_FLAREON},
+        {599, 11, HIKER, SPECIES_OMANYTE},
+        {156, 23, HIKER, SPECIES_OMASTAR},
+        {837, 11, SWIMMER, SPECIES_OMANYTE},
+        {777, 23, SWIMMER, SPECIES_OMASTAR},
+        {211, 11, HIKER, SPECIES_KABUTO},
+        {512, 23, HIKER, SPECIES_KABUTOPS},
+        {63, 11, FISHERMAN, SPECIES_KABUTO},
+        {2875, 23, FISHERMAN, SPECIES_KABUTOPS},
     };
     u32 index = 0;
     for (u32 i = 0; i < ARRAY_COUNT(cases); i++)
@@ -300,7 +313,7 @@ TEST("Kanto run: rare additions are reachable on the intended trainers")
     RUN.seed = cases[index].seed;
     RUN.floor = cases[index].floor;
     if (cases[index].trainer >= BROCK)
-        RUN.bosses[RUN.floor / 5 - 1] = cases[index].trainer;
+        RUN.bosses[RUN.floor / 3 - 1] = cases[index].trainer;
     RunGenerateEnemy();
     EXPECT_EQ(gRunOpponent, cases[index].trainer);
     u32 matches = 0, eevees = 0;
@@ -327,8 +340,8 @@ TEST("Kanto run: offers, trainers and bosses use the same 1 in 512 shiny cutoff"
     PARAMETRIZE { player = TRUE; seed = 20651; }
     PARAMETRIZE { seed = 5705; shiny = TRUE; }
     PARAMETRIZE { seed = 8301; }
-    PARAMETRIZE { floor = 100; seed = 10025; shiny = TRUE; }
-    PARAMETRIZE { floor = 100; seed = 68599; }
+    PARAMETRIZE { floor = 29; seed = 610618070; shiny = TRUE; }
+    PARAMETRIZE { floor = 29; seed = 610676644; }
 
     RUN.floor = floor;
     RUN.seed = seed;
@@ -358,17 +371,17 @@ TEST("Kanto run: held reward bonuses include reserves and count each item once")
     gRunOpponent = HIKER;
     RUN.floor = 12;
     struct RunRewards rewards = RunCalculateRewards(RunHeldBonuses() | RUN_PAY_DAY);
-    EXPECT_EQ(rewards.baseMoney, 320);
+    EXPECT_EQ(rewards.baseMoney, 1440);
     EXPECT_EQ(rewards.moneyPercent, 30);
-    EXPECT_EQ(rewards.money, 416);
+    EXPECT_EQ(rewards.money, 1872);
     EXPECT_EQ(rewards.xpPercent, 10);
     EXPECT_EQ(rewards.baseXp, RunXP(13) - RunXP(12));
     EXPECT_EQ(rewards.xp, rewards.baseXp + rewards.baseXp / 10);
-    EXPECT_EQ(rewards.evGain, 8);
+    EXPECT_EQ(rewards.evGain, 28);
     EXPECT_EQ(rewards.stat, STAT_DEF);
     RUN.evs[rewards.stat] += rewards.evGain;
     RunGenerateOffers();
-    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_DEF_EV), 8);
+    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_DEF_EV), 28);
 }
 
 TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both bank caps")
@@ -377,13 +390,13 @@ TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both
     RUN.floor = 10;
     gRunOpponent = BROCK;
     struct RunRewards normal = RunCalculateRewards(0);
-    EXPECT_EQ(normal.money, 600);
+    EXPECT_EQ(normal.money, 2600);
     EXPECT_EQ(normal.xp, normal.baseXp);
-    EXPECT_EQ(normal.evGain, 8);
-    EXPECT_EQ(RunCalculateRewards(RUN_AMULET_COIN).money, 690);
-    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY).money, 690);
-    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY | RUN_AMULET_COIN).money, 780);
-    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 16);
+    EXPECT_EQ(normal.evGain, 20);
+    EXPECT_EQ(RunCalculateRewards(RUN_AMULET_COIN).money, 2990);
+    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY).money, 2990);
+    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY | RUN_AMULET_COIN).money, 3380);
+    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 40);
     RUN.evs[STAT_DEF] = 250;
     EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 5);
     RUN.evs[STAT_HP] = 255;
@@ -396,7 +409,7 @@ TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both
 TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
 {
     RunStart();
-    RUN.floor = 50;
+    RUN.floor = 15;
     gRunOpponent = ERIKA;
     TEAM_SIZE = 3;
     u16 item = ITEM_LUCKY_EGG;
@@ -427,7 +440,7 @@ TEST("Kanto run: Pickup requires an empty slot and gives reproducible consumable
     EXPECT_EQ(RunHeldBonuses() & RUN_PICKUP, 0);
     RUN.seed = 123;
     u32 finds = 0;
-    for (u32 i = 1; i <= 100; i++)
+    for (u32 i = 1; i <= 29; i++)
     {
         RUN.floor = i;
         u32 found = RunPickupItem();
@@ -459,7 +472,7 @@ TEST("Kanto run: item rewards always offer two type boosts, one utility item and
     for (u32 seed = 0; seed < 128; seed++)
     {
         RUN.seed = seed;
-        RUN.floor = 3 + 5 * (seed % 20);
+        RUN.floor = 3 + 3 * (seed % 8);
         RunGenerateOffers();
         u16 offers[] = {gRunItems[0], gRunItems[1], gRunItems[2], gRunBerry};
         EXPECT(offers[0] != offers[1]);
@@ -472,6 +485,7 @@ TEST("Kanto run: item rewards always offer two type boosts, one utility item and
             if (i < 3)
             {
                 EXPECT_EQ(item, gRunItems[i]);
+                EXPECT(item != ITEM_LEFTOVERS);
                 EXPECT(GetItemPocket(item) != POCKET_BERRIES);
                 EXPECT_EQ(GetItemHoldEffect(item) == HOLD_EFFECT_TYPE_POWER, i < 2);
             }
@@ -483,7 +497,7 @@ TEST("Kanto run: item rewards always offer two type boosts, one utility item and
         }
     }
     EXPECT_EQ(counts[0], 17);
-    EXPECT_EQ(counts[1], 14);
+    EXPECT_EQ(counts[1], 13);
     EXPECT_EQ(counts[2], 11);
 }
 
@@ -512,13 +526,13 @@ TEST("Kanto run: setup follows the shuffled preview and battle music follows the
         [FINAL_BOSS] = MUS_RG_VS_MEWTWO,
     };
     RunStart();
-    for (u32 floor = 1; floor <= 100; floor++)
+    for (u32 floor = 1; floor <= 29; floor++)
     {
         RUN.floor = floor;
-        u32 boss = floor > 95 ? ACE_M + floor - 96 : RUN.bosses[(floor - 1) / 5];
+        u32 boss = floor >= 25 ? ACE_M + floor - 25 : RUN.bosses[(floor - 1) / 3];
         EXPECT_EQ(RunSetupMusic(), area[boss]);
         RunGenerateEnemy();
-        EXPECT_EQ(RunBattleMusic(gRunOpponent), floor > 95 || floor % 5 == 0 ? battle[boss] : MUS_RG_VS_TRAINER);
+        EXPECT_EQ(RunBattleMusic(gRunOpponent), floor >= 25 || floor % 3 == 0 ? battle[boss] : MUS_RG_VS_TRAINER);
     }
 }
 
@@ -574,7 +588,7 @@ TEST("Kanto run: a full bag leaves the outgoing partner and held item intact")
     EXPECT_EQ(CountTotalItemQuantityInBag(held), 0);
 }
 
-TEST("Kanto run: two levels carry exact EXP progress across every Kanto growth curve")
+TEST("Kanto run: one level carries exact EXP progress across every Kanto growth curve")
 {
     u32 species = SPECIES_NONE;
     PARAMETRIZE { species = SPECIES_PIKACHU; }
@@ -586,12 +600,12 @@ TEST("Kanto run: two levels carry exact EXP progress across every Kanto growth c
     CreateMon(&mon, species, 5, 1, OTID_STRUCT_PLAYER_ID);
     for (u32 level = 5; level < MAX_LEVEL; level++)
     {
-        u32 target = min(level + 2, MAX_LEVEL);
+        u32 target = min(level + 1, MAX_LEVEL);
         SetMonData(&mon, MON_DATA_EXP, &curve[level]);
         CalculateMonStats(&mon);
         EXPECT_EQ(RunBoostTargetExp(&mon), curve[target]);
 
-        // Even one point short of leveling, the reward must never grant a third level.
+        // Even one point short of leveling, the reward must never grant a second level.
         u32 exp = curve[level + 1] - 1;
         SetMonData(&mon, MON_DATA_EXP, &exp);
         u32 boosted = RunBoostTargetExp(&mon);
@@ -613,17 +627,17 @@ static bool32 LevelMoveAt(u32 species, u32 level, u32 move)
 
 TEST("Kanto run: shuffled bosses learn legal attacks and scale their signature TMs by actual level")
 {
-    static const u8 unlock[] = {5, 15, 15, 20, 20, 25, 40, 35};
+    static const u8 unlock[] = {5, 30, 30, 20, 20, 30, 40, 35, 35, 0, 0, 0, 30, 20, 25, 25, 20, 0, 0};
     u32 boss = BROCK;
     for (u32 i = BROCK; i <= GHOST_BOSS; i++)
         PARAMETRIZE { boss = i; }
     RUN.seed = 111 + boss;
-    u32 signature = boss <= VIRIDIAN ? GetItemTMHMMoveId(gRunOpponents[boss].item) : MOVE_NONE;
+    u32 signature = unlock[boss - BROCK] ? GetItemTMHMMoveId(gRunOpponents[boss].item) : MOVE_NONE;
     u32 signatures = 0, lateMachines = 0;
-    for (u32 floor = 5; floor <= 95; floor += 5)
+    for (u32 floor = 3; floor <= 24; floor += 3)
     {
         RUN.floor = floor;
-        RUN.bosses[floor / 5 - 1] = boss;
+        RUN.bosses[floor / 3 - 1] = boss;
         RunGenerateEnemy();
         for (u32 i = 0; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
         {
@@ -657,7 +671,10 @@ TEST("Kanto run: shuffled bosses learn legal attacks and scale their signature T
             EXPECT(machines <= (level < 25 ? 1 : level < 40 ? 2 : 3));
             if (signature)
             {
-                EXPECT_EQ(hasSignature, level >= unlock[boss - BROCK] && CanLearnTeachableMove(species, signature));
+                if (level >= unlock[boss - BROCK] && CanLearnTeachableMove(species, signature))
+                    EXPECT(hasSignature);
+                else if (hasSignature)
+                    EXPECT(LevelMoveAt(species, level, signature));
                 signatures += hasSignature;
             }
         }
@@ -667,14 +684,14 @@ TEST("Kanto run: shuffled bosses learn legal attacks and scale their signature T
     EXPECT(lateMachines > 0);
 }
 
-TEST("Kanto run: all five finale teams and Champion variants mix legal TM and natural moves")
+TEST("Kanto run: gauntlet moves stay legal for all Champion variants and rotating partners")
 {
     u32 variant = 0;
-    for (u32 i = 0; i < 3; i++)
+    for (u32 i = 0; i < 64; i++)
         PARAMETRIZE { variant = i; }
     static const u16 starters[] = {SPECIES_BLASTOISE, SPECIES_VENUSAUR, SPECIES_CHARIZARD};
     RUN.seed = variant;
-    for (u32 floor = 96; floor <= 100; floor++)
+    for (u32 floor = 25; floor <= 29; floor++)
     {
         RUN.floor = floor;
         RunGenerateEnemy();
@@ -683,33 +700,193 @@ TEST("Kanto run: all five finale teams and Champion variants mix legal TM and na
             struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
             u32 species = GetMonData(mon, MON_DATA_SPECIES);
             u32 level = GetMonData(mon, MON_DATA_LEVEL);
-            if (floor == 99 && i == 5)
-                EXPECT_EQ(species, starters[variant]);
+            if (floor == 28 && i == 5)
+                EXPECT_EQ(species, starters[variant % 3]);
             if (species == SPECIES_EXEGGUTOR)
             {
                 EXPECT_EQ(GetMonData(mon, MON_DATA_MOVE1), MOVE_PSYCHIC);
                 EXPECT_EQ(GetMonData(mon, MON_DATA_MOVE2), MOVE_GIGA_DRAIN);
             }
-            u32 natural = 0, attacks = 0;
+            u32 attacks = 0;
             for (u32 slot = 0; slot < MAX_MON_MOVES; slot++)
             {
                 u32 move = GetMonData(mon, MON_DATA_MOVE1 + slot);
                 EXPECT(move != MOVE_NONE);
                 for (u32 j = 0; j < slot; j++)
                     EXPECT(move != GetMonData(mon, MON_DATA_MOVE1 + j));
-                if (LevelMoveAt(species, level, move))
-                    natural++;
-                else
+                if (!LevelMoveAt(species, level, move))
                     EXPECT(CanLearnTeachableMove(species, move));
                 if (GetMovePower(move))
                 {
                     attacks++;
-                    if (species == SPECIES_EXEGGUTOR || species == SPECIES_GENGAR || species == SPECIES_ALAKAZAM || species == SPECIES_MEWTWO)
+                    if (species == SPECIES_EXEGGUTOR || species == SPECIES_GENGAR || species == SPECIES_ALAKAZAM)
                         EXPECT_EQ(GetBattleMoveCategory(move), DAMAGE_CATEGORY_SPECIAL);
                 }
             }
             EXPECT(attacks >= 2);
-            EXPECT(natural > 0 && natural < MAX_MON_MOVES);
         }
     }
+}
+
+TEST("Kanto run: twenty-four recruits and thirteen choices include one before Samuel")
+{
+    u32 recruits = 0, choices = 0;
+    for (u32 next = 2; next <= RUN_END; next++)
+    {
+        u32 phase = RunNextPhase(next, FALSE);
+        if (phase == RUN_RECRUIT)
+        {
+            EXPECT(next <= 25);
+            recruits++;
+            phase = RunNextPhase(next, TRUE);
+        }
+        EXPECT_EQ(phase, next >= 25 || next % 3 == 0 ? RUN_REWARD : RUN_PREP);
+        choices += phase == RUN_REWARD;
+    }
+    EXPECT_EQ(recruits, 24);
+    EXPECT_EQ(choices, 13);
+}
+
+TEST("Kanto run: five independent global boosts are awarded at five-win intervals")
+{
+    RunStart();
+    const u16 flags[] = {B_FLAG_BADGE_BOOST_ATTACK, B_FLAG_BADGE_BOOST_DEFENSE,
+                         B_FLAG_BADGE_BOOST_SPATK, B_FLAG_BADGE_BOOST_SPDEF, B_FLAG_BADGE_BOOST_SPEED};
+    for (u32 floor = 1; floor <= RUN_END; floor++)
+    {
+        RunAwardMilestone(floor);
+        for (u32 i = 0; i < ARRAY_COUNT(flags); i++)
+            EXPECT_EQ(FlagGet(flags[i]), floor >= (i + 1) * 5);
+    }
+}
+
+TEST("Kanto run: every stage offers the ace, an actual partner and a different family")
+{
+    u32 boss = 0;
+    for (u32 i = BROCK; i < SLEEPER; i++)
+        if (i != SILPH)
+            PARAMETRIZE { boss = i; }
+    for (u32 floor = 3; floor <= 24; floor += 3)
+    {
+        RUN.floor = floor;
+        RUN.seed = floor * 31 + boss;
+        RUN.bosses[floor / 3 - 1] = boss;
+        RunGenerateEnemy();
+        RUN.phase = RUN_RECRUIT;
+        RUN.floor++;
+        RunGenerateOffers();
+        u32 family[3];
+        for (u32 i = 0; i < 3; i++)
+        {
+            u32 species = GetMonData(&gRunOffers[i], MON_DATA_SPECIES);
+            EXPECT(species && species < SPECIES_MEWTWO);
+            EXPECT_EQ(species, RunStageAtLevel(species, RunLevel(RUN.floor)));
+            family[i] = RunStageAtLevel(species, 1);
+            for (u32 j = 0; j < i; j++)
+                EXPECT(family[j] != family[i]);
+        }
+        struct Pokemon *team = gParties[B_TRAINER_OPPONENT_A];
+        EXPECT_EQ(family[0], RunStageAtLevel(GetMonData(&team[0], MON_DATA_SPECIES), 1));
+        bool32 alternative = FALSE, matched = FALSE;
+        for (u32 i = 1; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+        {
+            u32 other = RunStageAtLevel(GetMonData(&team[i], MON_DATA_SPECIES), 1);
+            alternative |= other != family[0];
+            matched |= other == family[1];
+        }
+        EXPECT(!alternative || matched);
+        u32 pid = GetMonData(&gRunOffers[1], MON_DATA_PERSONALITY);
+        RunGenerateOffers();
+        EXPECT_EQ(pid, GetMonData(&gRunOffers[1], MON_DATA_PERSONALITY));
+    }
+}
+
+TEST("Kanto run: special recruits carry exclusive items and respect evolution levels")
+{
+    u32 boss = 0;
+    PARAMETRIZE { boss = SLEEPER; }
+    PARAMETRIZE { boss = GHOST_BOSS; }
+    EXPECT_EQ(gRunOpponents[SLEEPER].item, ITEM_POKE_FLUTE);
+    for (u32 floor = 3; floor <= 24; floor += 3)
+    {
+        RUN.floor = floor;
+        RUN.bosses[floor / 3 - 1] = boss;
+        RunGenerateEnemy();
+        RUN.phase = RUN_RECRUIT;
+        RUN.floor++;
+        RunGenerateOffers();
+        u32 level = RunLevel(RUN.floor);
+        u32 ghosts = 0;
+        for (u32 i = 0; i < 3; i++)
+        {
+            u32 species = GetMonData(&gRunOffers[i], MON_DATA_SPECIES);
+            u32 item = GetMonData(&gRunOffers[i], MON_DATA_HELD_ITEM);
+            if (boss == SLEEPER)
+            {
+                EXPECT_EQ(species, SPECIES_SNORLAX);
+                EXPECT_EQ(item, ITEM_LEFTOVERS);
+            }
+            else if (!i)
+            {
+                EXPECT_EQ(species, level < 28 ? SPECIES_CUBONE : SPECIES_MAROWAK);
+                EXPECT_EQ(item, ITEM_THICK_CLUB);
+            }
+            else
+            {
+                EXPECT_EQ(RunStageAtLevel(species, 1), SPECIES_GASTLY);
+                EXPECT_EQ(species, RunStageAtLevel(species, level));
+                ghosts += species == SPECIES_GENGAR;
+            }
+        }
+        EXPECT_EQ(ghosts, boss == GHOST_BOSS && level >= 25);
+    }
+}
+
+TEST("Kanto run: gauntlet anchors stay fixed while partners and attacks rotate")
+{
+    u32 floor = 0;
+    for (u32 i = 25; i <= 29; i++)
+        PARAMETRIZE { floor = i; }
+    RUN.floor = floor;
+    u32 changed = 0;
+    u16 first[PARTY_SIZE][5] = {};
+    for (u32 seed = 0; seed < 12; seed++)
+    {
+        RUN.seed = seed;
+        RunGenerateEnemy();
+        for (u32 i = 0; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+        {
+            struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+            u32 species = GetMonData(mon, MON_DATA_SPECIES);
+            if (floor <= 26 && i < 3)
+                EXPECT_EQ(species, gRunOpponents[gRunOpponent].pool[i]);
+            if (!seed)
+                first[i][4] = species;
+            if (first[i][4] != species)
+                changed |= 1u << i;
+            u32 special = 0;
+            for (u32 j = 0; j < 4; j++)
+            {
+                u32 move = GetMonData(mon, MON_DATA_MOVE1 + j);
+                if (!seed) first[i][j] = move;
+                if (first[i][j] != move) changed |= 64;
+                if (floor == 29)
+                {
+                    EXPECT(GetMovePower(move) && move != MOVE_OVERHEAT);
+                    if (!j) EXPECT_EQ(move, MOVE_PSYCHIC);
+                    special += GetBattleMoveCategory(move) == DAMAGE_CATEGORY_SPECIAL;
+                }
+                if (floor == 27)
+                {
+                    const u16 pair[][2] = {{MOVE_ICE_BEAM, MOVE_BLIZZARD}, {MOVE_THUNDERBOLT, MOVE_THUNDER}, {MOVE_FLAMETHROWER, MOVE_FIRE_BLAST}};
+                    if (j < 2) EXPECT_EQ(move, pair[i][j]);
+                    if (j == 2) EXPECT_EQ(GetMoveType(move), TYPE_FLYING);
+                    if (j == 3) EXPECT_EQ(GetMovePower(move), 0);
+                }
+            }
+            if (floor == 29) EXPECT(special >= 3);
+        }
+    }
+    EXPECT(changed & 64);
+    if (floor <= 26) EXPECT_EQ(changed & 63, 24);
 }

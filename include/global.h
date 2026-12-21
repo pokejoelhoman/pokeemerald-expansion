@@ -1121,7 +1121,7 @@ struct RunSave
 {
     u32 version, seed;
     u8 phase, floor, draft, region;
-    u8 bosses[19], evs[6];
+    u8 bosses[8], recruits[3], evs[6];
 };
 _Static_assert(sizeof(struct RunSave) <= 212, "Run exceeds freed chat space");
 

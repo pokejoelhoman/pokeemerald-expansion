@@ -573,3 +573,31 @@ TEST("Kanto run: a full bag leaves the outgoing partner and held item intact")
     EXPECT_EQ(GetMonData(&TEAM[2], MON_DATA_HELD_ITEM), held);
     EXPECT_EQ(CountTotalItemQuantityInBag(held), 0);
 }
+
+TEST("Kanto run: two levels carry exact EXP progress across every Kanto growth curve")
+{
+    u32 species = SPECIES_NONE;
+    PARAMETRIZE { species = SPECIES_PIKACHU; }
+    PARAMETRIZE { species = SPECIES_BULBASAUR; }
+    PARAMETRIZE { species = SPECIES_CLEFAIRY; }
+    PARAMETRIZE { species = SPECIES_DRATINI; }
+    const u32 *curve = gExperienceTables[gSpeciesInfo[species].growthRate];
+    struct Pokemon mon;
+    CreateMon(&mon, species, 5, 1, OTID_STRUCT_PLAYER_ID);
+    for (u32 level = 5; level < MAX_LEVEL; level++)
+    {
+        u32 target = min(level + 2, MAX_LEVEL);
+        SetMonData(&mon, MON_DATA_EXP, &curve[level]);
+        CalculateMonStats(&mon);
+        EXPECT_EQ(RunBoostTargetExp(&mon), curve[target]);
+
+        // Even one point short of leveling, the reward must never grant a third level.
+        u32 exp = curve[level + 1] - 1;
+        SetMonData(&mon, MON_DATA_EXP, &exp);
+        u32 boosted = RunBoostTargetExp(&mon);
+        EXPECT_EQ(boosted, min(curve[target] + exp - curve[level], curve[MAX_LEVEL]));
+        SetMonData(&mon, MON_DATA_EXP, &boosted);
+        CalculateMonStats(&mon);
+        EXPECT_EQ(GetMonData(&mon, MON_DATA_LEVEL), target);
+    }
+}

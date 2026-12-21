@@ -358,6 +358,18 @@ struct RunRewards RunCalculateRewards(u32 bonuses)
     return rewards;
 }
 
+u32 RunBoostTargetExp(struct Pokemon *mon)
+{
+    const u32 *curve = Growth(mon);
+    u32 level = GetMonData(mon, MON_DATA_LEVEL);
+    if (level + 2 >= MAX_LEVEL)
+        return curve[MAX_LEVEL];
+
+    // Carry the exact EXP earned since the last level into the new level.
+    u32 progress = GetMonData(mon, MON_DATA_EXP) - curve[level];
+    return curve[level + 2] + progress;
+}
+
 static void StartLevels(bool32 bonus, u32 slot)
 {
     UI.bonus = bonus;
@@ -373,17 +385,17 @@ static void StartLevels(bool32 bonus, u32 slot)
     {
         struct Pokemon *mon = &TEAM[i];
         RunApplyBank(mon);
-        const u32 *curve = Growth(mon);
         u32 exp = GetMonData(mon, MON_DATA_EXP);
         if (!bonus)
         {
+            const u32 *curve = Growth(mon);
             u32 award = RunSlotXp(&UI.rewards, UI.bonuses, i);
             UI.earned[i] = min(award, curve[MAX_LEVEL] - exp);
             exp += UI.earned[i];
             UI.gainedExp |= UI.earned[i] != 0;
         }
         else if (slot == i)
-            exp = curve[min(MAX_LEVEL, GetMonData(mon, MON_DATA_LEVEL) + 2)];
+            exp = RunBoostTargetExp(mon);
         UI.target[i] = exp;
     }
     Go(LEVELS);

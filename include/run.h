@@ -47,6 +47,7 @@ struct RunRewards {
     u8 xpPercent, moneyPercent, evGain, stat;
 };
 u32 RunHeldBonuses(void);
+u32 RunBoostTargetExp(struct Pokemon *mon);
 u32 RunPickupItem(void);
 u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot);
 void RunRecordPayDay(void);

@@ -42,7 +42,7 @@ Selecting a category saves it immediately. Continue reopens that category with t
 | --- | --- |
 | Recruit | Pick from three Pokémon. At six partners, confirm **Keep current team** to leave without recruiting or permanently replace one member. The outgoing Pokémon’s held item goes back into your Bag. If there is no room, the Pokémon keeps the item and stays on your team. There is no PC. |
 | Item | Choose one of two different type boosters or one battle or progression item. Highlight an item to see its effect. Every pick also gives you a random Berry. |
-| Level up | Give one partner two levels, up to 100. |
+| Level up | Give one partner two full levels and carry over the exact EXP already earned toward the next level. EXP caps at level 100. |
 | Poké Mart | Buy supplies or any of the 50 FireRed TMs. Select **Leave the Mart** or press B at the Mart menu, then confirm to end the visit. |
 
 Ordinary wins pay 200 plus 10 times the battle number. Major fights pay double. For example, the first two wins pay 430 total. TMs cost 2,000, 3,500 or 6,000 and are single-use. HMs can be reused and forgotten. Evolution stones and the Linking Cord cost 2,500 each. Use the cord on Kadabra, Machoke, Graveler or Haunter. Rare Candy costs 4,000. The six medicines are Full Heal, Hyper Potion, Max Potion, Full Restore, Revive and Max Revive.

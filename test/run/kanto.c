@@ -894,14 +894,20 @@ TEST("Kanto run: gauntlet anchors stay fixed while partners and attacks rotate")
     if (floor <= 26) EXPECT_EQ(changed & 63, 24);
 }
 
-TEST("Kanto run: all 151 species roll only usable FireRed abilities, including on old saves")
+TEST("Kanto run: only Ditto has a post-FireRed ability, including on old saves")
 {
     u32 pairs = 0;
     for (u32 species = SPECIES_BULBASAUR; species <= SPECIES_MEW; species++)
     {
         u32 first = GetSpeciesAbility(species, 0);
         u32 second = GetSpeciesAbility(species, 1);
-        EXPECT(first != ABILITY_NONE && first < ABILITIES_COUNT_GEN3);
+        if (species == SPECIES_DITTO)
+        {
+            EXPECT_EQ(first, ABILITY_IMPOSTER);
+            EXPECT_EQ(second, ABILITY_NONE);
+        }
+        else
+            EXPECT(first != ABILITY_NONE && first < ABILITIES_COUNT_GEN3);
         EXPECT(second < ABILITIES_COUNT_GEN3 && second != first);
         EXPECT_EQ(GetSpeciesAbility(species, 2), ABILITY_NONE);
         pairs += second != ABILITY_NONE;
@@ -938,5 +944,39 @@ TEST("Kanto run: both useful Growlithe abilities remain available through evolut
         u16 evolved = SPECIES_ARCANINE;
         SetMonData(&mon, MON_DATA_SPECIES, &evolved);
         EXPECT_EQ(GetMonAbility(&mon), ability);
+    }
+}
+
+// The battle DSL redefines PARAMETRIZE for battle scenarios.
+#include "test/battle.h"
+
+SINGLE_BATTLE_TEST("Kanto run: lead Ditto can use the copied attack on turn one")
+{
+    GIVEN {
+        PLAYER(SPECIES_DITTO) { Moves(MOVE_TRANSFORM); }
+        OPPONENT(SPECIES_BULBASAUR) { Moves(MOVE_TACKLE, MOVE_GROWL); }
+    } WHEN {
+        TURN { MOVE(player, moveSlot: 0); MOVE(opponent, MOVE_GROWL); }
+    } SCENE {
+        ABILITY_POPUP(player, ABILITY_IMPOSTER);
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_TACKLE, player);
+    } THEN {
+        EXPECT_EQ(player->species, SPECIES_BULBASAUR);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: enemy Ditto automatically transforms on switching in")
+{
+    GIVEN {
+        PLAYER(SPECIES_BULBASAUR) { Moves(MOVE_GROWL); }
+        OPPONENT(SPECIES_RATTATA);
+        OPPONENT(SPECIES_DITTO) { Moves(MOVE_TRANSFORM); }
+    } WHEN {
+        TURN { SWITCH(opponent, 1); MOVE(player, MOVE_GROWL); }
+    } SCENE {
+        ABILITY_POPUP(opponent, ABILITY_IMPOSTER);
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_GROWL, player);
+    } THEN {
+        EXPECT_EQ(opponent->species, SPECIES_BULBASAUR);
     }
 }

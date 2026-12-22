@@ -1117,11 +1117,20 @@ struct Bag
     struct ItemSlot berries[BAG_BERRIES_COUNT];
 };
 
+struct OakPartner
+{
+    u32 personality, ivs;
+    u16 item;
+    u8 species, shiny;
+};
+
 struct RunSave
 {
     u32 version, seed;
     u8 phase, floor, draft, region;
     u8 bosses[8], recruits[3], evs[6];
+    u8 declinedCount;
+    struct OakPartner oakTeam[PARTY_SIZE];
 };
 _Static_assert(sizeof(struct RunSave) <= 212, "Run exceeds freed chat space");
 

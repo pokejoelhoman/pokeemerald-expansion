@@ -36,7 +36,7 @@ enum Screen {
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP,
-    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -96,6 +96,7 @@ u16 RunSetupMusic(void)
         [KOICHI] = MAP_SAFFRON_CITY_DOJO,
         [SLEEPER] = MAP_ROUTE12,
         [GHOST_BOSS] = MAP_POKEMON_TOWER_6F,
+        [PROF_OAK] = MAP_PALLET_TOWN,
         [ACE_M] = MAP_VIRIDIAN_CITY_GYM,
         [ACE_F] = MAP_CELADON_CITY_GYM,
         [BIRDS] = MAP_SEAFOAM_ISLANDS_B4F, // Articuno leads the trio.
@@ -206,7 +207,7 @@ void RunContinue(void)
         RunGenerateOffers();
         Go(PICK);
         break;
-    case RUN_READY: Go(LAUNCH); break;
+    case RUN_READY: Go(RUN.floor == RUN_GAUNTLET ? OAK_INTRO : LAUNCH); break;
     case RUN_WON: case RUN_LOST: Go(REGION); break;
     case RUN_PREP: Go(PREP); break;
     case RUN_REWARD: Go(REWARD); break;
@@ -890,7 +891,7 @@ static void Draw(void)
     case INTRO:
         Print(4, 8, T("{COLOR BLUE}And so, your adventure begins!"));
         Print(4, 40, T("In this roguelike, you must win"));
-        Print(4, 60, T("all 29 battles across the"));
+        Print(4, 60, T("all 30 battles across the"));
         Print(4, 80, T("Kanto region!"));
         Row(120, T("Choose your team"));
         break;
@@ -1046,6 +1047,18 @@ static void Draw(void)
         Row(60, T("Technical Machines"));
         Row(84, T("Leave the Mart"));
         break;
+    case OAK_INTRO:
+        Print(4, 0, T("{COLOR BLUE}Professor Oak"));
+        Print(4, 22, T("Ah, there you are!"));
+        Print(4, 40, T("Remember the Pokémon"));
+        Print(4, 58, T("you left at my lab?"));
+        Print(4, 76, T("My, how they've grown!"));
+        Print(4, 94, T("See for yourself!"));
+        UI.pic = CreateTrainerPicSprite(RunPortrait(PROF_OAK, gRunOpponents[PROF_OAK].trainer), TRUE, 186, 78, 15, TAG_NONE);
+        if (UI.pic < MAX_SPRITES)
+            gSprites[UI.pic].oam.priority = 0;
+        Row(120, T("Battle Professor Oak"));
+        break;
     case PREP: case CONFIRM:
     {
         u32 boss = RunBoss(RUN.floor);
@@ -1055,7 +1068,7 @@ static void Draw(void)
         Print(4, 0, T("{COLOR BLUE}KANTO"));
         Print(74, 0, T("Next battle"));
         ConvertIntToDecimalStringN(line, RUN.floor, STR_CONV_MODE_LEFT_ALIGN, 3);
-        StringAppend(line, T(" / 29"));
+        StringAppend(line, T(" / 30"));
         Print(145, 0, line);
         if (bossNext)
             Print(4, 20, T("{COLOR RED}BOSS BATTLE NEXT!"));
@@ -1065,7 +1078,7 @@ static void Draw(void)
             ConvertIntToDecimalStringN(end, bossBattle, STR_CONV_MODE_LEFT_ALIGN, 3);
             Print(4, 20, line);
         }
-        Print(4, 38, gRunOpponents[boss].name);
+        Print(4, 38, boss == PROF_OAK ? T("Professor Oak") : gRunOpponents[boss].name);
         UI.pic = CreateTrainerPicSprite(RunPortrait(boss, gRunOpponents[boss].trainer), TRUE, 187, 95, 15, TAG_NONE);
         if (UI.pic < MAX_SPRITES)
             gSprites[UI.pic].oam.priority = 0;
@@ -1176,6 +1189,7 @@ static void TakeOffer(void)
         TEAM[TEAM_SIZE] = *mon;
         CalculatePlayerPartyCount();
     }
+    RunRecordDeclined(UI.pick);
     if (UI.giveNickname)
     {
         Go(NAME_DONE);
@@ -1248,6 +1262,7 @@ static void SelectRow(u32 row)
         else Go(INTRO);
         break;
     case INTRO: Go(DRAFT_SAVE); break;
+    case OAK_INTRO: Go(LAUNCH); break;
     case PICK:
         if (row == 3) ConfirmSkip();
         else
@@ -1288,7 +1303,10 @@ static void SelectRow(u32 row)
         else if (UI.returnScreen == LEARN)
             FinishLearning();
         else if (UI.returnScreen == PICK)
+        {
+            RunRecordDeclined(ARRAY_COUNT(gRunOffers));
             FinishRecruitment();
+        }
         else
             Tower(SAVE_PREP);
         break;
@@ -1448,7 +1466,7 @@ void RunField(void)
         return;
     case SAVE_FIGHT:
         RUN.phase = RUN_READY;
-        if (Save()) Go(LAUNCH);
+        if (Save()) Go(RUN.floor == RUN_GAUNTLET ? OAK_INTRO : LAUNCH);
         return;
     case LAUNCH:
         if (IsSEPlaying()) return;

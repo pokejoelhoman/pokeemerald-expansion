@@ -1,12 +1,12 @@
 # Kanto Run
 
-Open the GBA file in an emulator with battery saves enabled. Start a fresh run for this version. Saves from the 100-battle game are incompatible. Choose **New Game**, enter your name, press Start and confirm. The run starts at Oak’s lab.
+Open the GBA file in an emulator with battery saves enabled. Start a fresh run for this version. Earlier saves lack the recruitment history for Professor Oak’s battle. Choose **New Game**, enter your name, press Start and confirm. The run starts at Oak’s lab.
 
 ## Playing a run
 
 Use Up and Down to move the cursor, A to select and B to back out where offered. In the lab, press L to compare the offers with your current team and levels. Press L again to return. Press R to switch between moves and stats. Red marks a stat raised by nature and blue marks a lowered stat. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
 
-- Win by clearing 29 battles. Fight two trainers and a boss eight times, then take on the five final opponents. A whiteout or confirmed forfeit ends the run.
+- Win by clearing 30 battles. Fight two trainers and a boss eight times, then take on the six final opponents. A whiteout or confirmed forfeit ends the run.
 - Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. The preview shows the battle number of the upcoming boss. Choose **Face trainer → Save and battle** for a regular fight. When **BOSS BATTLE NEXT!** appears in red, choose **Face boss → Save and fight boss**.
 - The game saves your opening picks, the start of each battle, and each victory after move learning, evolutions and payouts finish. Continue during a battle restarts that fight. After a saved win, Continue opens preparation or the pending reward. Wait for the saving message to disappear before quitting. Changes made during preparation are saved at the next checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, badges, bag, money and EV bank.
 - Battle style is locked to Set. Switch during your turn or after a faint. Damage category follows the move’s type under Gen 3 rules. For example, Shadow Ball is physical and Bite is special. Mega Evolution, Z-Moves, Dynamax and Terastallization are unavailable.
@@ -32,7 +32,7 @@ Mew can appear in player offers and must pass an extra coin flip. The birds and 
 
 Your team is restored before every victory award. All members receive the same base EXP, including fainted and unused partners. When all four move slots are full, the new move is highlighted first. Use Up and Down to compare its type, power, accuracy, PP and effects with your current moves. Press R to see all six stats while browsing moves. Compare Atk for physical moves and SpA for special moves. Press R or B to return to the move description. Press A on a current move to review the replacement, then confirm or press B to go back. Press B on the move list and confirm **Skip move** to keep all four current moves. Each victory also adds 14 EVs for an ordinary win or 20 for a major win to one shared stat, capped at 255 per stat and 510 total. New recruits inherit the bank.
 
-The reference level starts at 5 and rises by two or three levels per win. The eight bosses have reference levels 10, 17, 24, 31, 38, 45, 52 and 59. The gauntlet starts at 61. A Medium Fast starter without bonuses earns 342,875 EXP before battle 29 and enters at level 70. Other growth rates finish at different levels. Recruits use the reference level for the next battle.
+The reference level starts at 5 and rises by one to three levels per win. The eight bosses have reference levels 10, 17, 24, 31, 38, 45, 52 and 59. The gauntlet starts at 61. A Medium Fast starter without bonuses earns 342,875 EXP before battle 30 and enters at level 70. Other growth rates finish at different levels. Recruits use the reference level for the next battle.
 
 ## Recruiting after a win
 
@@ -45,7 +45,7 @@ After each of the first 24 wins, choose one of three recruits. Press **B** or ch
 
 ## Choosing rewards
 
-Choose a reward after recruitment before each of the eight bosses and before each of the five gauntlet battles, including Samuel. Press **B** to review your party, items and money. Press **B** again or select **Choose reward** to return.
+Choose a reward after recruitment before each of the eight bosses and before each of the six gauntlet battles, starting with Professor Oak. Press **B** to review your party, items and money. Press **B** again or select **Choose reward** to return.
 
 Selecting a category saves it immediately. Continue reopens that category with the same offers. The game saves again when you finish the reward, including when you leave the Poké Mart.
 
@@ -105,19 +105,22 @@ Win battles 5, 10, 15, 20 and 25 to boost Attack, Defense, Special Attack, Speci
 
 ## Final gauntlet
 
-Recruitment ends after battle 24. The five remaining fights have randomized movesets that stay consistent on reload.
+Recruitment ends after battle 24. The six remaining fights have randomized movesets that stay consistent on reload.
 
 | Battle | Team | Prize |
 |---|---|---|
-| 25 · Samuel | Dragonite, Snorlax and Machamp with one of Tauros, Rhydon or Gyarados and one of Starmie, Blastoise or Arcanine | Revive |
-| 26 · Mary | Alakazam, Lapras and Jolteon with one of Exeggutor, Venusaur or Starmie and one of Gengar, Ninetales or Jynx | Revive |
-| 27 · Legendary birds | Each knows its reliable and high-power elemental attacks, a Flying attack and a utility move | Full Restore |
-| 28 · Champion Blue | His starter determines the team variant | Full Restore |
-| 29 · Mewtwo | Psychic and three distinct coverage attacks | Master Ball and victory |
+| 25 · Professor Oak | Six fully evolved Pokémon you passed over during this run | Full Heal |
+| 26 · Samuel | Dragonite, Snorlax and Machamp with one of Tauros, Rhydon or Gyarados and one of Starmie, Blastoise or Arcanine | Revive |
+| 27 · Mary | Alakazam, Lapras and Jolteon with one of Exeggutor, Venusaur or Starmie and one of Gengar, Ninetales or Jynx | Revive |
+| 28 · Legendary birds | Each knows its reliable and high-power elemental attacks, a Flying attack and a utility move | Full Restore |
+| 29 · Champion Blue | His starter determines the team variant | Full Restore |
+| 30 · Mewtwo | Psychic and three distinct coverage attacks | Master Ball and victory |
+
+Oak raises six Pokémon to level 61. Every individual you passed over after a trainer or boss has an equal chance to join his team. If you skipped an offer, all three count. Starter offers and former teammates you released are excluded. Oak can have two of the same species if you passed over separate individuals. His Pokémon keep their personalities, IVs, shiny status and held items. They use natural level-up moves from their evolution lines. Eevee evolves into a random Kanto evolution.
 
 ## Region blueprint
 
-Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, boss recruitment offers and EV bank. The native save stores the actual party, money, bag and badge flags.
+Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, boss recruitment offers, Oak’s team and EV bank. The native save stores the actual party, money, bag and badge flags.
 
 - `src/data/run/kanto.h` pairs each opponent with a presentation, EV stat, prize and pool of Kanto numbers. The stage table walks each family back to a legal level.
 - `tools/kanto_data.py` reads local FireRed move compatibility and named trainer records. `src/run_encounter.c` uses separate seeded rolls for offers and fights, scales team strength and implements the reference curve.

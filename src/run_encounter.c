@@ -31,6 +31,58 @@ static u32 Roll(u32 count)
     return (value * count) >> 16;
 }
 
+// Reject the incomplete last bucket so every declined offer has equal odds.
+static u32 OakRoll(u32 count)
+{
+    u32 value;
+    do
+        value = Roll(65536);
+    while (value >= 65536 - 65536 % count);
+    return value % count;
+}
+
+void RunRecordDeclined(u32 chosen)
+{
+    if (RUN.phase != RUN_RECRUIT)
+        return;
+
+    // Reservoir sampling keeps six equally likely individuals without storing
+    // the full history. A confirmed skip passes an index past the last offer.
+    sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0xA24BAED5));
+    for (u32 i = 0; i < ARRAY_COUNT(gRunOffers); i++)
+    {
+        if (i == chosen)
+            continue;
+        u32 slot = RUN.declinedCount++;
+        if (slot >= PARTY_SIZE)
+            slot = OakRoll(RUN.declinedCount);
+        if (slot < PARTY_SIZE)
+        {
+            struct Pokemon *mon = &gRunOffers[i];
+            RUN.oakTeam[slot] = (struct OakPartner){
+                .species = GetMonData(mon, MON_DATA_SPECIES),
+                .personality = GetMonData(mon, MON_DATA_PERSONALITY),
+                .ivs = GetMonData(mon, MON_DATA_IVS),
+                .shiny = GetMonData(mon, MON_DATA_IS_SHINY),
+                .item = GetMonData(mon, MON_DATA_HELD_ITEM),
+            };
+        }
+    }
+}
+
+static u32 OakEvolution(u32 species)
+{
+    static const u8 eeveelutions[] = {SPECIES_VAPOREON, SPECIES_JOLTEON, SPECIES_FLAREON};
+    if (species == SPECIES_EEVEE)
+        return eeveelutions[OakRoll(ARRAY_COUNT(eeveelutions))];
+
+    // In the Kanto stage table each evolution follows its predecessor in Dex order.
+    for (u32 next = species + 1; next <= SPECIES_MEW; next++)
+        if (sStage[next].previous == species)
+            species = next;
+    return species;
+}
+
 void RunShuffle(void)
 {
     RUN.seed = Random32();
@@ -54,7 +106,7 @@ void RunShuffle(void)
 
 u32 RunBoss(u32 floor)
 {
-    return floor >= RUN_GAUNTLET ? ACE_M + floor - RUN_GAUNTLET : RUN.bosses[(floor - 1) / RUN_STAGE_SIZE];
+    return floor >= RUN_GAUNTLET ? PROF_OAK + floor - RUN_GAUNTLET : RUN.bosses[(floor - 1) / RUN_STAGE_SIZE];
 }
 
 u32 RunLevel(u32 floor)
@@ -63,7 +115,7 @@ u32 RunLevel(u32 floor)
     static const u8 levels[RUN_END + 2] = {
         0, 5, 7, 10, 12, 14, 17, 19, 21, 24, 26, 28, 31,
         33, 35, 38, 40, 42, 45, 47, 49, 52, 54, 56, 59,
-        61, 63, 65, 68, 70, 71,
+        61, 63, 65, 67, 69, 70, 71,
     };
     return levels[min(floor, RUN_END + 1)];
 }
@@ -248,14 +300,19 @@ static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
         SetMonMoveSlot(mon, chosen[i], i);
 }
 
-static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 strong)
+static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 strong, bool32 oak)
 {
-    const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
     u16 moves[96];
     u32 count = 0;
-    for (u32 i = 0; count < ARRAY_COUNT(moves) && list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
-        moves[count++] = list[i].move;
-    if (strong && level >= 66)
+    // Stone evolutions often learn very little after evolving. Oak can keep
+    // moves learned as an earlier stage, but never adds coverage from TMs.
+    for (u32 stage = species; stage; stage = oak ? sStage[stage].previous : SPECIES_NONE)
+    {
+        const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(stage);
+        for (u32 i = 0; count < ARRAY_COUNT(moves) && list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
+            moves[count++] = list[i].move;
+    }
+    if (!oak && strong && level >= 66)
     {
         const u16 *tm = GetSpeciesTeachableLearnset(species);
         for (u32 i = 0; tm[i] != MOVE_UNAVAILABLE && count < ARRAY_COUNT(moves); i++)
@@ -296,7 +353,7 @@ static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 
     }
 }
 
-static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player, bool32 strong)
+static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player, bool32 strong, const struct OakPartner *oak)
 {
     u32 shiny = Roll(512) == 0;
     u32 pid = Roll(65536) << 16;
@@ -318,15 +375,24 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player,
         }
         ModifyPersonalityForNature(&pid, physical > special ? NATURE_ADAMANT : NATURE_MODEST);
     }
-    CreateMon(mon, species, level, pid, player ? OTID_STRUCT_PLAYER_ID : OTID_STRUCT_PRESET(RUN.seed));
+
     u32 ivs = Roll(32768) << 15;
     ivs |= Roll(32768);
     if (shiny)
         ivs = 0x3FFFFFFF;
+    if (oak)
+    {
+        pid = oak->personality;
+        ivs = oak->ivs;
+        shiny = oak->shiny;
+    }
+    CreateMon(mon, species, level, pid, player ? OTID_STRUCT_PLAYER_ID : OTID_STRUCT_PRESET(RUN.seed));
+    if (oak)
+        SetMonData(mon, MON_DATA_HELD_ITEM, &oak->item);
     SetMonData(mon, MON_DATA_IVS, &ivs);
     SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
-    if (player || gRunOpponent < BROCK)
-        SetRegularMoves(mon, species, level, strong);
+    if (player || oak || gRunOpponent < BROCK)
+        SetRegularMoves(mon, species, level, strong, oak != NULL);
     if (player)
         RunApplyBank(mon);
     else
@@ -337,7 +403,7 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player,
         blocked = TYPE_MYSTERY;
         SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
         CalculateMonStats(mon);
-        if (gRunOpponent >= BROCK)
+        if (!oak && gRunOpponent >= BROCK)
             SetBossMoves(mon, species, level, gRunOpponent);
     }
     u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
@@ -390,7 +456,7 @@ void RunGenerateOffers(void)
         u32 boss = RunBoss(RUN.floor - 1);
         for (u32 i = 0; i < 3; i++)
         {
-            Generate(&gRunOffers[i], RUN.recruits[i], level, TRUE, FALSE);
+            Generate(&gRunOffers[i], RUN.recruits[i], level, TRUE, FALSE, NULL);
             u16 held = boss == SLEEPER ? ITEM_LEFTOVERS : boss == GHOST_BOSS && i == 0 ? ITEM_THICK_CLUB : ITEM_NONE;
             SetMonData(&gRunOffers[i], MON_DATA_HELD_ITEM, &held);
         }
@@ -429,7 +495,7 @@ void RunGenerateOffers(void)
             species = choices[j];
             choices[j] = choices[--count];
         }
-        Generate(&gRunOffers[i], species, level, TRUE, FALSE);
+        Generate(&gRunOffers[i], species, level, TRUE, FALSE, NULL);
     }
     gRunBerry = berries[Roll(ARRAY_COUNT(berries))];
 }
@@ -621,6 +687,22 @@ void RunGenerateEnemy(void)
     const struct Encounter *enc = &gRunOpponents[id];
     u32 count;
     gRunTrainer = enc->trainer;
+    if (id == PROF_OAK)
+    {
+        ZeroEnemyPartyMons();
+        u8 order[PARTY_SIZE];
+        for (u32 i = 0; i < PARTY_SIZE; i++)
+            order[i] = i;
+        for (u32 i = 0; i < PARTY_SIZE; i++)
+        {
+            u32 j = i + OakRoll(PARTY_SIZE - i);
+            const struct OakPartner *oak = &RUN.oakTeam[order[j]];
+            order[j] = order[i];
+            Generate(&gParties[B_TRAINER_OPPONENT_A][i], OakEvolution(oak->species), level, FALSE, TRUE, oak);
+        }
+        gPartiesCount[B_TRAINER_OPPONENT_A] = PARTY_SIZE;
+        return;
+    }
     if (!boss)
     {
         const u16 *ids = sTrainers[id];
@@ -669,7 +751,7 @@ void RunGenerateEnemy(void)
             for (u32 i = 0; i < 2; i++)
                 pool[3 + i] = partners[id - ACE_M][i][Roll(3)];
         }
-        count = finale[floor - RUN_GAUNTLET];
+        count = finale[id - ACE_M];
         for (u32 i = 0; i < count; i++)
         {
             u32 bonus = i == 0 ? 2 : (RunSpeciesPower(pool[i], level) <= 110);
@@ -685,7 +767,7 @@ void RunGenerateEnemy(void)
     {
         u32 species = team[i].species, lvl = team[i].level;
         struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
-        Generate(mon, species, lvl, FALSE, strong);
+        Generate(mon, species, lvl, FALSE, strong, NULL);
         if (boss && Roll(100) < 15)
         {
             u16 item = lvl < 20 ? ITEM_ORAN_BERRY : ITEM_SITRUS_BERRY;

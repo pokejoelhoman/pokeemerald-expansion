@@ -3265,6 +3265,15 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 effect++;
             }
             break;
+        case ABILITY_CHAMPION:
+            if (shouldAbilityTrigger && !gBattleMons[battler].volatiles.criticalHitBoost)
+            {
+                gBattlerAbility = battler;
+                gBattleMons[battler].volatiles.criticalHitBoost = CRIT_BOOST_TWO_STAGES;
+                BattleScriptCall(BattleScript_AbilityPopUp);
+                effect++;
+            }
+            break;
         case ABILITY_INTIMIDATE:
             if (shouldAbilityTrigger && !IsOpposingSideEmpty(battler))
             {
@@ -6688,6 +6697,14 @@ static inline u32 CalcMoveBasePowerAfterModifiers(struct DamageContext *ctx)
         if (moveType == TYPE_WATER)
            modifier = uq4_12_multiply(modifier, UQ_4_12(2.0));
         break;
+    case ABILITY_SQUAD:
+        if (moveType == TYPE_WATER || moveType == TYPE_DARK)
+            modifier = uq4_12_multiply(modifier, UQ_4_12(1.25));
+        break;
+    case ABILITY_BUBBLE_POWER:
+        if (move == MOVE_BUBBLE || move == MOVE_BUBBLE_BEAM || move == MOVE_WATER_PULSE)
+            modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));
+        break;
     case ABILITY_STEELWORKER:
         if (moveType == TYPE_STEEL)
            modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));
@@ -7589,6 +7606,10 @@ static inline uq4_12_t GetDefenderAbilitiesModifier(struct DamageContext *ctx)
             modifier = UQ_4_12(0.5);
             recordAbility = TRUE;
         }
+        break;
+    case ABILITY_TITANIC:
+        modifier = UQ_4_12(0.75);
+        recordAbility = TRUE;
         break;
     case ABILITY_FILTER:
     case ABILITY_SOLID_ROCK:

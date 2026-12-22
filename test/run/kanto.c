@@ -1219,3 +1219,42 @@ SINGLE_BATTLE_TEST("Kanto run: enemy Ditto automatically transforms on switching
         EXPECT_EQ(opponent->species, SPECIES_BULBASAUR);
     }
 }
+
+SINGLE_BATTLE_TEST("Kanto run: Champion grants Focus Energy without an Attack boost")
+{
+    GIVEN {
+        PLAYER(SPECIES_PRIMEAPE_CHAMP);
+        OPPONENT(SPECIES_RATTATA);
+    } WHEN {
+        TURN { MOVE(player, MOVE_SPLASH); }
+    } SCENE {
+        ABILITY_POPUP(player, ABILITY_CHAMPION);
+    } THEN {
+        EXPECT_EQ((u32)player->volatiles.criticalHitBoost, CRIT_BOOST_TWO_STAGES);
+        EXPECT_EQ(player->statStages[STAT_ATK], DEFAULT_STAT_STAGE);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Bubble Power boosts only the three signature attacks", s16 damage)
+{
+    enum Species species = SPECIES_NONE;
+    enum Move move = MOVE_NONE;
+    const u16 moves[] = {MOVE_BUBBLE, MOVE_BUBBLE_BEAM, MOVE_WATER_PULSE, MOVE_SURF};
+    for (u32 j = 0; j < ARRAY_COUNT(moves); j++)
+    {
+        PARAMETRIZE { species = SPECIES_MEW; move = moves[j]; }
+        PARAMETRIZE { species = SPECIES_MEW_BUBBLE; move = moves[j]; }
+    }
+    GIVEN {
+        PLAYER(species);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        for (u32 j = 0; j < 6; j += 2)
+            EXPECT_GT(results[j + 1].damage, results[j].damage);
+        EXPECT_EQ(results[6].damage, results[7].damage);
+    }
+}

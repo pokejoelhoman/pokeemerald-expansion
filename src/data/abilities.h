@@ -2557,6 +2557,31 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Halves damage from contact."),
     },
 
+    [ABILITY_SQUAD] =
+    {
+        .name = _("Squirtle Squad"),
+        .description = COMPOUND_STRING("Water and Dark power +25%."),
+        .aiRating = 6,
+    },
+    [ABILITY_CHAMPION] =
+    {
+        .name = _("Champion"),
+        .description = COMPOUND_STRING("Focus Energy on entry."),
+        .aiRating = 6,
+    },
+    [ABILITY_TITANIC] =
+    {
+        .name = _("Titanic"),
+        .description = COMPOUND_STRING("Takes 25% less attack damage."),
+        .aiRating = 8,
+        .breakable = TRUE,
+    },
+    [ABILITY_BUBBLE_POWER] =
+    {
+        .name = _("Bubble Power"),
+        .description = COMPOUND_STRING("Bubbles and Water Pulse +50%."),
+        .aiRating = 6,
+    },
     [ABILITY_SPECIAL_ORDER] =
     {
         .name = _("Special Order"),

@@ -100,11 +100,32 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .trainer = COMPOUND_STRING("Butterfree"), .portrait = TRAINER_PIC_RUN_BUTTERFREE,
         .support = {SPECIES_BUTTERFREE},
     },
+    [SPECIAL_SHADES] = {
+        .species = SPECIES_SQUIRTLE_SQUAD, .nickname = COMPOUND_STRING("Shades"),
+        .nature = NATURE_MODEST, .item = ITEM_BLACK_GLASSES,
+        .moves = {MOVE_HYDRO_PUMP, MOVE_BITE, MOVE_WATER_GUN, MOVE_WITHDRAW},
+        .trainer = COMPOUND_STRING("Squirtle"), .portrait = TRAINER_PIC_RUN_SQUIRTLE,
+        .support = {SPECIES_SQUIRTLE, SPECIES_SQUIRTLE, SPECIES_SQUIRTLE},
+    },
     [SPECIAL_PUKA] = {
         .species = SPECIES_PIKACHU_PUKA, .nickname = COMPOUND_STRING("Puka"),
         .nature = NATURE_TIMID, .item = ITEM_MAGNET,
         .moves = {MOVE_SURF, MOVE_THUNDERBOLT, MOVE_AGILITY, MOVE_QUICK_ATTACK},
         .trainer = COMPOUND_STRING("Victor"), .portrait = TRAINER_PIC_SWIMMER_M_FRLG,
+    },
+    [SPECIAL_CHAMP] = {
+        .species = SPECIES_PRIMEAPE_CHAMP, .nickname = COMPOUND_STRING("Champ"),
+        .nature = NATURE_JOLLY, .item = ITEM_BLACK_BELT,
+        .moves = {MOVE_CROSS_CHOP, MOVE_KARATE_CHOP, MOVE_ROCK_SLIDE, MOVE_SEISMIC_TOSS},
+        .trainer = COMPOUND_STRING("Anthony"), .portrait = TRAINER_PIC_BLACK_BELT_FRLG,
+        .support = {SPECIES_HITMONCHAN},
+    },
+    [SPECIAL_COLOSSUS] = {
+        .species = SPECIES_TENTACRUEL_GIANT, .nickname = COMPOUND_STRING("Colossus"),
+        .nature = NATURE_BOLD, .item = ITEM_MYSTIC_WATER,
+        .moves = {MOVE_GIGA_DRAIN, MOVE_BARRIER, MOVE_WATER_PULSE, MOVE_ACID},
+        .trainer = COMPOUND_STRING("Tentacruel"), .portrait = TRAINER_PIC_RUN_TENTACRUEL,
+        .support = {SPECIES_TENTACOOL, SPECIES_TENTACOOL},
     },
     [SPECIAL_PRIMORDIAL] = {
         .species = SPECIES_AERODACTYL_ANCIENT, .nickname = COMPOUND_STRING("Primordial"),
@@ -112,6 +133,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .moves = {MOVE_ANCIENT_POWER, MOVE_BITE, MOVE_SECRET_POWER, MOVE_WING_ATTACK},
         .trainer = COMPOUND_STRING("Aerodactyl"), .portrait = TRAINER_PIC_RUN_AERODACTYL,
         .support = {SPECIES_OMASTAR, SPECIES_KABUTOPS},
+    },
+    [SPECIAL_BUBBLES] = {
+        .species = SPECIES_MEW_BUBBLE, .nickname = COMPOUND_STRING("Bubbles"),
+        .nature = NATURE_MODEST, .shiny = TRUE, .item = ITEM_TWISTED_SPOON,
+        .moves = {MOVE_BUBBLE, MOVE_BUBBLE_BEAM, MOVE_WATER_PULSE, MOVE_PROTECT},
     },
     [SPECIAL_HOTHEAD] = {
         .species = SPECIES_CHARIZARD_LAZY, .nickname = COMPOUND_STRING("Hothead"),

@@ -66,6 +66,20 @@ void RunGenerateOffers(void);
 void RunRecordDeclined(u32 chosen);
 bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit);
 void RunShuffle(void);
+enum RunSpecial {
+    SPECIAL_NONE, SPECIAL_PIKA, SPECIAL_GOLDIE, SPECIAL_DOODLES, SPECIAL_PINKY,
+    SPECIAL_SHADES, SPECIAL_PUKA, SPECIAL_JOKESTER, SPECIAL_CHAMP, SPECIAL_COLOSSUS,
+    SPECIAL_PRIMORDIAL, SPECIAL_BUBBLES, SPECIAL_HOTHEAD, SPECIAL_COUNT
+};
+struct RunSpecialData
+{
+    u16 species, item, moves[4], support[PARTY_SIZE - 1];
+    u8 nature, shiny, portrait, extraLevels;
+    const u8 *nickname, *trainer;
+};
+extern const struct RunSpecialData gRunSpecials[SPECIAL_COUNT];
+u32 RunSpecialFloor(u32 id);
+u32 RunCurrentSpecial(void);
 void RunSeedWild(void);
 bool32 RunHasWildEncounter(u32 nextFloor);
 void RunGenerateWild(void);

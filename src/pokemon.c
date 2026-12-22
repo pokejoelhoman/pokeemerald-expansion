@@ -3302,6 +3302,8 @@ u32 GetSpeciesBaseStatTotal(enum Species species)
 
 const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 {
+    if (species >= SPECIES_PIKACHU_ASH && species <= SPECIES_CHARIZARD_LAZY)
+        species = GetBaseSpecies(species);
     if (species <= SPECIES_MEW && sKantoLevelMoves[species])
         return sKantoLevelMoves[species];
     const struct LevelUpMove *learnset = gSpeciesInfo[SanitizeSpeciesId(species)].levelUpLearnset;
@@ -3312,6 +3314,8 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 
 const u16 *GetSpeciesTeachableLearnset(enum Species species)
 {
+    if (species >= SPECIES_PIKACHU_ASH && species <= SPECIES_CHARIZARD_LAZY)
+        species = GetBaseSpecies(species);
     if (species <= SPECIES_MEW && sKantoTMMoves[species])
         return sKantoTMMoves[species];
     const u16 *learnset = gSpeciesInfo[SanitizeSpeciesId(species)].teachableLearnset;
@@ -4633,6 +4637,9 @@ enum Species GetEvolutionTargetSpecies(struct Pokemon *mon, enum EvolutionMode m
         return SPECIES_NONE;
     }
 
+    if (species >= SPECIES_PIKACHU_ASH && species <= SPECIES_CHARIZARD_LAZY
+        && targetSpecies >= SPECIES_PIKACHU_ASH && targetSpecies <= SPECIES_CHARIZARD_LAZY)
+        return targetSpecies;
     return targetSpecies <= SPECIES_MEW ? targetSpecies : SPECIES_NONE;
 }
 

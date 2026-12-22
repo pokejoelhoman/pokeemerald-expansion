@@ -31,3 +31,48 @@ for kind in classes:
     assert ids
     rows.append(f'    [{kind}] = (const u16[]){{' + ', '.join(ids) + ', 0},')
 (out / 'trainers.inc').write_text('\n'.join(rows) + '\n')
+
+# Build alternate forms from the same Kanto definitions, including their graphics,
+# cry and Dex number. Only the fields listed here differ from the originals.
+variants = {
+    'PIKACHU_ASH': ('NEVER_GIVE_UP', 'EVO_ITEM, ITEM_THUNDER_STONE, SPECIES_RAICHU_ASH'),
+    'RAICHU_ASH': ('NEVER_GIVE_UP', None),
+    'MAGIKARP_GOLD': ('SWIFT_SWIM', 'EVO_LEVEL, 20, SPECIES_GYARADOS_GOLD'),
+    'GYARADOS_GOLD': ('INTIMIDATE', None),
+    'JIGGLYPUFF_MARKER': ('LULLABY', 'EVO_ITEM, ITEM_MOON_STONE, SPECIES_WIGGLYTUFF_MARKER'),
+    'WIGGLYTUFF_MARKER': ('LULLABY', None),
+    'BUTTERFREE_PINK': ('COMPOUND_EYES', None),
+    'SQUIRTLE_SQUAD': ('SQUAD', 'EVO_LEVEL, 16, SPECIES_WARTORTLE_SQUAD'),
+    'WARTORTLE_SQUAD': ('SQUAD', 'EVO_LEVEL, 36, SPECIES_BLASTOISE_SQUAD'),
+    'BLASTOISE_SQUAD': ('SQUAD', None),
+    'PIKACHU_PUKA': ('TORRENT', 'EVO_ITEM, ITEM_THUNDER_STONE, SPECIES_RAICHU_PUKA'),
+    'RAICHU_PUKA': ('TORRENT', None),
+    'HAUNTER_JOKER': ('JOKESTER', 'EVO_ITEM, ITEM_LINKING_CORD, SPECIES_GENGAR_JOKER'),
+    'GENGAR_JOKER': ('JOKESTER', None),
+    'PRIMEAPE_CHAMP': ('CHAMPION', None),
+    'TENTACRUEL_GIANT': ('TITANIC', None),
+    'AERODACTYL_ANCIENT': ('SERENE_GRACE', None),
+    'MEW_BUBBLE': ('BUBBLE_POWER', None),
+    'CHARIZARD_LAZY': ('TRUANT', None),
+}
+kanto = (root / 'src/data/pokemon/species_info/gen_1_families.h').read_text()
+forms = []
+for name, (ability, evolution) in variants.items():
+    base = name.split('_')[0]
+    block = kanto.split(f'    [SPECIES_{base}] =', 1)[1].split('\n    },', 1)[0]
+    block = re.sub(r'        \.evolutions = EVOLUTION\(.*?\),\n', '', block + '\n', flags=re.S)
+    block = re.sub(r'        \.(abilities|formSpeciesIdTable|formChangeTable) = .*\n', '', block)
+    if name.endswith('_GOLD'):
+        block = block.replace('GROWTH_SLOW', 'GROWTH_FAST')
+    if name == 'CHARIZARD_LAZY':
+        stats = dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100)
+        for stat, value in stats.items():
+            block, n = re.subn(rf'\.base{stat}\s*= .*', f'.base{stat} = {value},', block)
+            assert n == 1
+    forms.append(f'    [SPECIES_{name}] =' + block.rstrip())
+    forms.append(f'        .abilities = {{ ABILITY_{ability} }},')
+    forms.append(f'        .formSpeciesIdTable = (const u16[]){{ SPECIES_{base}, SPECIES_{name}, FORM_SPECIES_END }},')
+    if evolution:
+        forms.append(f'        .evolutions = EVOLUTION({{{evolution}}}),')
+    forms.append('    },')
+(out / 'forms.inc').write_text('\n'.join(forms) + '\n')

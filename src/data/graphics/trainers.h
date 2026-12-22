@@ -583,11 +583,17 @@ const union AnimCmd *const sBackAnims_OldManPokedude[] = {
         .animation = anim,                                                                   \
     }}
 
+extern const u32 gMonFrontPic_Butterfree[], gMonFrontPic_Squirtle[], gMonFrontPic_Tentacruel[], gMonFrontPic_Aerodactyl[];
+extern const u16 gMonShinyPalette_Butterfree[], gMonPalette_Squirtle[], gMonPalette_Tentacruel[], gMonPalette_Aerodactyl[];
 extern const u32 gMonFrontPic_Snorlax[], gMonFrontPic_Articuno[], gMonFrontPic_Mewtwo[];
 extern const u16 gMonPalette_Snorlax[], gMonPalette_Articuno[], gMonPalette_Mewtwo[];
 
 const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =
 {
+    [TRAINER_PIC_RUN_BUTTERFREE] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Butterfree, gMonShinyPalette_Butterfree)},
+    [TRAINER_PIC_RUN_SQUIRTLE] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Squirtle, gMonPalette_Squirtle)},
+    [TRAINER_PIC_RUN_TENTACRUEL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Tentacruel, gMonPalette_Tentacruel)},
+    [TRAINER_PIC_RUN_AERODACTYL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Aerodactyl, gMonPalette_Aerodactyl)},
     [TRAINER_PIC_RUN_SNORLAX] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Snorlax, gMonPalette_Snorlax)},
     [TRAINER_PIC_RUN_GHOST] = {.frontPic = TRAINER_FRONT_PIC(gGhostFrontPic, gGhostPalette)},
     [TRAINER_PIC_RUN_BIRDS] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Articuno, gMonPalette_Articuno)},

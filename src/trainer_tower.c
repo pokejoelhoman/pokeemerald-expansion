@@ -364,6 +364,8 @@ void CallTrainerTowerFunc(void)
 
 u8 GetTrainerTowerOpponentClass(void)
 {
+    if (RunCurrentSpecial())
+        return TRAINER_CLASS_BOSS_FRLG;
     if (gRunOpponent == SLEEPER || gRunOpponent == GHOST_BOSS || gRunOpponent == BIRDS || gRunOpponent == FINAL_BOSS)
         return TRAINER_CLASS_BOSS_FRLG;
     return gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerClass;
@@ -371,7 +373,10 @@ u8 GetTrainerTowerOpponentClass(void)
 
 void GetTrainerTowerOpponentName(u8 *dest)
 {
-    if (gRunOpponent < BROCK)
+    const u8 *trainer = gRunSpecials[RunCurrentSpecial()].trainer;
+    if (trainer)
+        StringCopy(dest, trainer);
+    else if (gRunOpponent < BROCK)
         StringCopy(dest, gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerName);
     else if (gRunOpponent == ANNE || gRunOpponent == BLUE_SILPH || gRunOpponent == CHAMPION)
         StringCopy(dest, COMPOUND_STRING("Blue"));
@@ -387,6 +392,8 @@ void GetTrainerTowerOpponentName(u8 *dest)
 
 u8 GetTrainerTowerTrainerFrontSpriteId(void)
 {
+    if (RunCurrentSpecial())
+        return gRunSpecials[RunCurrentSpecial()].portrait;
     return RunPortrait(gRunOpponent, gRunTrainer);
 }
 
@@ -705,6 +712,14 @@ void RunLaunch(void)
         // Tower rules suppress native EXP and theft. Omitting the trainer
         // flag gives this encounter the standard wild intro and battle UI.
         gBattleTypeFlags = BATTLE_TYPE_TRAINER_TOWER;
+        if (gRunSpecials[RunCurrentSpecial()].trainer)
+        {
+            gBattleTypeFlags |= BATTLE_TYPE_TRAINER;
+            RunGenerateWild();
+            PlayMapChosenOrBattleBGM(MUS_RG_VS_TRAINER);
+            BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL));
+            return;
+        }
         FlagSet(WE_FLAG_NO_RUNNING);
         FlagSet(WE_FLAG_NO_CATCHING);
         RunGenerateWild();

@@ -698,7 +698,16 @@ static void DrawDraft(void)
     if (RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT)
         Row(71, T("Keep team"));
     if (RUN.phase == RUN_WILD_RECRUIT)
-        Print(4, 42, T("{COLOR BLUE}Wild Pokémon defeated!"));
+    {
+        u32 special = RunCurrentSpecial();
+        if (special)
+        {
+            Print(4, 38, gRunSpecials[special].nickname);
+            PrintFitted(4, 54, 144, gAbilitiesInfo[GetMonAbility(&gRunOffers[0])].name);
+        }
+        else
+            Print(4, 42, T("{COLOR BLUE}Wild Pokémon defeated!"));
+    }
     if (UI.cursor < OfferCount())
     {
         u32 held = GetMonData(&gRunOffers[UI.cursor], MON_DATA_HELD_ITEM);
@@ -978,7 +987,7 @@ static void Draw(void)
     {
         static const u8 stats[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
         const struct RunRewards *r = &UI.rewards;
-        Row(120, RUN.phase == RUN_WILD ? T("Wild battle!") : T("Continue"));
+        Row(120, RunCurrentSpecial() ? T("Special battle!") : RUN.phase == RUN_WILD ? T("Wild battle!") : T("Continue"));
         Print(126, 120, UI.stats ? T("R  Rewards") : T("R  Party EXP"));
         if (UI.stats)
         {

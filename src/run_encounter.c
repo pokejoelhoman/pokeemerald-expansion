@@ -83,16 +83,61 @@ static u32 OakEvolution(u32 species)
     return species;
 }
 
+const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
+{
+    [SPECIAL_NONE] = {0},
+};
+
+// The saved floor is already one ahead of the trainer just defeated.
+u32 RunSpecialFloor(u32 id)
+{
+    static const u8 floors[SPECIAL_COUNT] = {
+        [SPECIAL_PIKA] = 2, [SPECIAL_GOLDIE] = 3, [SPECIAL_DOODLES] = 5,
+        [SPECIAL_PINKY] = 6, [SPECIAL_SHADES] = 8, [SPECIAL_PUKA] = 9,
+        [SPECIAL_JOKESTER] = 12, [SPECIAL_CHAMP] = 14, [SPECIAL_COLOSSUS] = 15,
+        [SPECIAL_PRIMORDIAL] = 17, [SPECIAL_BUBBLES] = 18, [SPECIAL_HOTHEAD] = 20,
+    };
+    return id < SPECIAL_COUNT ? floors[id] : 0;
+}
+
+u32 RunCurrentSpecial(void)
+{
+    if ((RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT)
+        && RUN.special < SPECIAL_COUNT && gRunSpecials[RUN.special].species
+        && RUN.floor == RunSpecialFloor(RUN.special))
+        return RUN.special;
+    return SPECIAL_NONE;
+}
+
+static u32 TrainerIndex(u32 won)
+{
+    return won - 1 - won / RUN_STAGE_SIZE;
+}
+
 // One bit per regular trainer, two per stage. A separate stream keeps the
 // boss order and the species rolls independent of encounter placement.
 void RunSeedWild(void)
 {
     sRandom = LocalRandomSeed(RUN.seed ^ 0xB9AC51ED);
     RUN.wildSlots = 0;
-    u32 left = 3;
+    RUN.special = SPECIAL_NONE;
+    u8 enabled[SPECIAL_COUNT];
+    u32 count = 0, left = 3, available = 16;
+    for (u32 id = 1; id < SPECIAL_COUNT; id++)
+        if (gRunSpecials[id].species)
+            enabled[count++] = id;
+    if (count && UniformRoll(4) == 0)
+    {
+        RUN.special = enabled[UniformRoll(count)];
+        RUN.wildSlots = 1u << TrainerIndex(RunSpecialFloor(RUN.special) - 1);
+        left--;
+        available--;
+    }
     for (u32 i = 0; left && i < 16; i++)
     {
-        if (UniformRoll(16 - i) < left)
+        if (RUN.wildSlots & (1u << i))
+            continue;
+        if (UniformRoll(available--) < left)
         {
             RUN.wildSlots |= 1u << i;
             left--;
@@ -108,7 +153,7 @@ bool32 RunHasWildEncounter(u32 nextFloor)
     u32 won = nextFloor - 1;
     if (won % RUN_STAGE_SIZE == 0)
         return FALSE;
-    u32 trainer = won - 1 - won / RUN_STAGE_SIZE;
+    u32 trainer = TrainerIndex(won);
     return (RUN.wildSlots & (1u << trainer)) != 0;
 }
 
@@ -460,6 +505,25 @@ u32 RunPickupItem(void)
     return items[Roll(ARRAY_COUNT(items))];
 }
 
+static void GenerateSpecial(struct Pokemon *mon, const struct RunSpecialData *data, u32 level)
+{
+    u32 pid = Roll(65536) << 16;
+    pid |= Roll(65536);
+    ModifyPersonalityForNature(&pid, data->nature);
+    CreateMon(mon, data->species, level, pid, OTID_STRUCT_PLAYER_ID);
+    u32 ivs = 0x3FFFFFFF;
+    u32 shiny = data->shiny || Roll(512) == 0;
+    SetMonData(mon, MON_DATA_IVS, &ivs);
+    SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
+    SetMonData(mon, MON_DATA_NICKNAME, data->nickname);
+    SetMonData(mon, MON_DATA_HELD_ITEM, &data->item);
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        SetMonMoveSlot(mon, data->moves[i], i);
+    RunApplyBank(mon);
+    u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
+    SetMonData(mon, MON_DATA_HP, &hp);
+}
+
 void RunGenerateOffers(void)
 {
     static const u16 boosts[] = {
@@ -481,6 +545,12 @@ void RunGenerateOffers(void)
     u8 choices[151];
     u32 count = 0, level = RunLevel(RUN.floor);
     sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x9E3779B9) ^ (RUN.draft * 0x51ED270B));
+    u32 special = RunCurrentSpecial();
+    if (special)
+    {
+        GenerateSpecial(&gRunOffers[0], &gRunSpecials[special], level);
+        return;
+    }
     if (RUN.phase == RUN_RECRUIT && RUN.floor > 1 && (RUN.floor - 1) % RUN_STAGE_SIZE == 0)
     {
         u32 boss = RunBoss(RUN.floor - 1);
@@ -733,13 +803,29 @@ void RunGenerateWild(void)
 {
     RunGenerateOffers();
     ZeroEnemyPartyMons();
-    struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][0];
+    const struct RunSpecialData *data = &gRunSpecials[RunCurrentSpecial()];
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    u32 count = 0, level = RunLevel(RUN.floor);
+    gRunOpponent = BUG_CATCHER; // Supporting partners use ordinary level-up moves.
+    gRunTrainer = TRAINER_NONE;
+    while (count < ARRAY_COUNT(data->support) && data->support[count])
+    {
+        Generate(&party[count], data->support[count], level, FALSE, FALSE, NULL);
+        count++;
+    }
+    struct Pokemon *mon = &party[count];
     *mon = gRunOffers[0];
+    if (data->extraLevels)
+    {
+        u32 exp = gExperienceTables[gSpeciesInfo[data->species].growthRate][level + data->extraLevels];
+        SetMonData(mon, MON_DATA_EXP, &exp);
+        CalculateMonStats(mon);
+    }
     u32 blocked = BLOCK_AI_DYNAMAX;
     SetMonData(mon, MON_DATA_DYNAMAX_LEVEL, &blocked);
     blocked = TYPE_MYSTERY;
     SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
-    gPartiesCount[B_TRAINER_OPPONENT_A] = 1;
+    gPartiesCount[B_TRAINER_OPPONENT_A] = count + 1;
 }
 
 void RunGenerateEnemy(void)

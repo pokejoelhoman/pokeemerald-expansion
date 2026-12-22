@@ -791,6 +791,7 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
     PARAMETRIZE { seed = 441; } // Mew
     RunStart();
     RUN.seed = seed;
+    RUN.special = SPECIAL_NONE;
     RUN.floor = seed >= 434 ? 24 : 2 + seed % 8 * 3 + seed / 8 % 2;
     RUN.draft = 3;
     RUN.phase = RUN_RECRUIT;
@@ -1113,6 +1114,35 @@ TEST("Kanto run: Oak evolves six actual partners and uses only natural attacks o
         }
         EXPECT_EQ(seen, 63);
     }
+}
+
+TEST("Kanto run: special forms retain Kanto graphics, learnsets and Dex identity")
+{
+    for (u32 form = SPECIES_PIKACHU_ASH; form <= SPECIES_CHARIZARD_LAZY; form++)
+    {
+        u32 base = GetBaseSpecies(form);
+        EXPECT(base && base <= SPECIES_MEW);
+        EXPECT(gSpeciesInfo[form].frontPic == gSpeciesInfo[base].frontPic);
+        EXPECT_EQ((u32)gSpeciesInfo[form].natDexNum, gSpeciesInfo[base].natDexNum);
+        EXPECT(GetSpeciesLevelUpLearnset(form) == GetSpeciesLevelUpLearnset(base));
+        EXPECT(GetSpeciesTeachableLearnset(form) == GetSpeciesTeachableLearnset(base));
+        EXPECT_EQ(GetSpeciesAbility(form, 1), ABILITY_NONE);
+    }
+}
+
+TEST("Kanto run: only evolving Goldie grants Intimidate and both stages grow fast")
+{
+    struct Pokemon mon;
+    bool32 cancel = TRUE;
+    CreateMon(&mon, SPECIES_MAGIKARP_GOLD, 20, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT_EQ(GetMonAbility(&mon), ABILITY_SWIFT_SWIM);
+    EXPECT_EQ(gSpeciesInfo[SPECIES_MAGIKARP_GOLD].growthRate, GROWTH_FAST);
+    u32 to = GetEvolutionTargetSpecies(&mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO);
+    EXPECT_EQ(to, SPECIES_GYARADOS_GOLD);
+    SetMonData(&mon, MON_DATA_SPECIES, &to);
+    EXPECT_EQ(GetMonAbility(&mon), ABILITY_INTIMIDATE);
+    EXPECT_EQ(gSpeciesInfo[to].growthRate, GROWTH_FAST);
+    EXPECT_EQ(gSpeciesInfo[SPECIES_GYARADOS].growthRate, GROWTH_SLOW);
 }
 
 // The battle DSL redefines PARAMETRIZE for battle scenarios.

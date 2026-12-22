@@ -40,7 +40,7 @@ After each of the first 24 numbered wins, you can recruit one Pokémon. Press **
 
 - Thirteen regular trainers give three random offers each.
 - At the start of each run, the game picks three of the 16 regular trainer wins for wild encounters. After healing, level-ups and the trainer payout, select **Wild battle!** to fight. You must defeat the wild Pokémon. You cannot flee or catch it, and a whiteout ends the run.
-- An ordinary wild Pokémon uses the level and evolution rules of a normal recruit, with the same Mew and shiny odds as a single offer. Every IV is at least 10. It holds a damage-boosting item for its primary type.
+- An ordinary wild Pokémon uses the level and evolution rules of a normal recruit, with the same Mew and shiny odds as a single offer. Its nature suits its evolution line and battle role. Each IV keeps the better of two rolls from 16 to 31. Shinies still have six perfect IVs. It holds a damage-boosting item for its primary type.
 - After a wild win, your team heals and the game saves. Recruit the Pokémon you fought or keep your team. Wild wins do not advance the battle number or give extra EXP, money or EVs.
 - Bosses offer their ace, a different family from their actual team and a third family from their roster. If there is no distinct teammate, the roster supplies both alternatives.
 - Snorlax gives three independently rolled Snorlax, each holding Leftovers. Recruit one to get the item.
@@ -52,13 +52,13 @@ When a run starts, there’s a **25% chance** that one of the three wild battles
 
 Select **Special battle!** after the trainer payout. Defeat the entire opposing team to get the featured Pokémon as your only offer. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
 
-Each featured partner has six perfect IVs, a nickname and a fixed nature. Level-up moves and TM compatibility follow the original species. Special traits carry through evolution, including both Pikachu variants. Goldie changes abilities when it evolves. Goldie, Pinky and Bubbles are always shiny. The others have the usual 1 in 512 shiny chance.
+Each featured partner has six perfect IVs, a nickname and a fixed nature. Special partners keep their original level-up moves and TM compatibility. Doodles learns two extra moves as either Jigglypuff or Wigglytuff. Special traits carry through evolution, including both Pikachu variants. Goldie changes abilities when it evolves. Goldie, Pinky and Bubbles are always shiny. The others have the usual 1 in 512 shiny chance.
 
 | After win | Recruit level | Partner | Nature | Special traits |
 |---:|---:|---|---|---|
 | 1 | 7 | Pika! · Pikachu | Timid | Light Ball and Thunderbolt. Never Give Up lets it survive a lethal hit from full HP once per battle. |
 | 2 | 10 | Goldie · Magikarp | Adamant | Dragon Dance and Thrash. Both stages grow fast. Swift Swim becomes Intimidate at evolution. |
-| 4 | 14 | Doodles · Jigglypuff | Bold | Lullaby gives Sing 100 base accuracy and drains 1/8 of a sleeping foe’s max HP each turn. |
+| 4 | 14 | Doodles · Jigglypuff | Bold | Lullaby gives Sing 100 base accuracy and drains 1/8 of a sleeping foe’s max HP each turn. Learns Dream Eater at level 18 and Nightmare at 25. |
 | 5 | 17 | Pinky · Butterfree | Timid | Compound Eyes, Psychic, Sleep Powder and Stun Spore. |
 | 7 | 21 | Shades · Squirtle | Modest | Black Glasses and Hydro Pump. Squirtle Squad adds 25% to Water and Dark move power. |
 | 8 | 24 | Puka · Pikachu | Timid | Torrent and permanent Surf. |

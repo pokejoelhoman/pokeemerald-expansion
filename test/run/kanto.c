@@ -804,7 +804,11 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
     u32 species = GetMonData(foe, MON_DATA_SPECIES);
     u32 item = GetMonData(foe, MON_DATA_HELD_ITEM);
     EXPECT_EQ(species, GetMonData(&original, MON_DATA_SPECIES));
-    EXPECT_EQ(GetMonData(foe, MON_DATA_PERSONALITY), GetMonData(&original, MON_DATA_PERSONALITY));
+    EXPECT(GetNature(foe) % 6 != 0); // No neutral nature.
+    if (species == SPECIES_MEW)
+        EXPECT_EQ(GetNature(foe), NATURE_TIMID);
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        EXPECT_EQ(GetMonData(foe, MON_DATA_MOVE1 + i), GetMonData(&original, MON_DATA_MOVE1 + i));
     EXPECT_EQ(GetMonData(foe, MON_DATA_IS_SHINY), GetMonData(&original, MON_DATA_IS_SHINY));
     if (seed == 434)
         EXPECT(GetMonData(foe, MON_DATA_IS_SHINY));
@@ -816,7 +820,7 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
     EXPECT_EQ(GetItemSecondaryId(item), GetSpeciesType(species, 0));
     EXPECT_EQ(GetMonData(foe, MON_DATA_HP), GetMonData(foe, MON_DATA_MAX_HP));
     for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
-        EXPECT(GetMonData(foe, field) >= (GetMonData(foe, MON_DATA_IS_SHINY) ? 31 : 10));
+        EXPECT(GetMonData(foe, field) >= (GetMonData(foe, MON_DATA_IS_SHINY) ? 31 : 16));
 
     RUN.phase = RUN_WILD_RECRUIT;
     RunGenerateOffers();
@@ -1124,9 +1128,26 @@ TEST("Kanto run: special forms retain Kanto graphics, learnsets and Dex identity
         EXPECT(base && base <= SPECIES_MEW);
         EXPECT(gSpeciesInfo[form].frontPic == gSpeciesInfo[base].frontPic);
         EXPECT_EQ((u32)gSpeciesInfo[form].natDexNum, gSpeciesInfo[base].natDexNum);
-        EXPECT(GetSpeciesLevelUpLearnset(form) == GetSpeciesLevelUpLearnset(base));
+        const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(base);
+        for (u32 i = 0; list[i].move != LEVEL_UP_MOVE_END; i++)
+            EXPECT(LevelMoveAt(form, list[i].level, list[i].move));
         EXPECT(GetSpeciesTeachableLearnset(form) == GetSpeciesTeachableLearnset(base));
         EXPECT_EQ(GetSpeciesAbility(form, 1), ABILITY_NONE);
+    }
+}
+
+TEST("Kanto run: both stages of Doodles add sleep attacks without changing regular recruits")
+{
+    const u16 forms[] = {SPECIES_JIGGLYPUFF_MARKER, SPECIES_WIGGLYTUFF_MARKER};
+    for (u32 i = 0; i < ARRAY_COUNT(forms); i++)
+    {
+        u32 species = forms[i];
+        EXPECT(!LevelMoveAt(species, 17, MOVE_DREAM_EATER));
+        EXPECT(LevelMoveAt(species, 18, MOVE_DREAM_EATER));
+        EXPECT(!LevelMoveAt(species, 24, MOVE_NIGHTMARE));
+        EXPECT(LevelMoveAt(species, 25, MOVE_NIGHTMARE));
+        EXPECT(!LevelMoveAt(GetBaseSpecies(species), MAX_LEVEL, MOVE_DREAM_EATER));
+        EXPECT(!LevelMoveAt(GetBaseSpecies(species), MAX_LEVEL, MOVE_NIGHTMARE));
     }
 }
 
@@ -1456,5 +1477,23 @@ SINGLE_BATTLE_TEST("Kanto run: Jokester cannot flinch a foe after missing Hypnos
         TURN { MOVE(player, MOVE_HYPNOSIS, hit: FALSE); MOVE(opponent, MOVE_TAIL_WHIP); }
     } SCENE {
         ANIMATION(ANIM_TYPE_MOVE, MOVE_TAIL_WHIP, opponent);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: successful Spite and Calm Mind can both trigger Jokester")
+{
+    enum Move move;
+    PARAMETRIZE { move = MOVE_SPITE; }
+    PARAMETRIZE { move = MOVE_CALM_MIND; }
+    PASSES_RANDOMLY(3, 10, RNG_STENCH);
+    GIVEN {
+        PLAYER(SPECIES_HAUNTER_JOKER) { Speed(10); }
+        OPPONENT(SPECIES_RATTATA) { Speed(100); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SLUDGE); MOVE(opponent, MOVE_TAIL_WHIP); }
+        TURN { MOVE(player, move); MOVE(opponent, MOVE_TAIL_WHIP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, move, player);
+        MESSAGE("The opposing Rattata flinched and couldn't move!");
     }
 }

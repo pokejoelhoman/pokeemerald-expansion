@@ -3302,6 +3302,10 @@ u32 GetSpeciesBaseStatTotal(enum Species species)
 
 const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 {
+    if (species == SPECIES_JIGGLYPUFF_MARKER)
+        return sJigglypuffMarkerMoves;
+    if (species == SPECIES_WIGGLYTUFF_MARKER)
+        return sWigglytuffMarkerMoves;
     if (species >= SPECIES_PIKACHU_ASH && species <= SPECIES_CHARIZARD_LAZY)
         species = GetBaseSpecies(species);
     if (species <= SPECIES_MEW && sKantoLevelMoves[species])

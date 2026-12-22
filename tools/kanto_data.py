@@ -19,6 +19,14 @@ for field, ctype, terminator in [('LevelMoves', 'struct LevelUpMove', '{LEVEL_UP
             assert moves
         tables.append(f'    [SPECIES_{name}] = (const {ctype}[]){{' + ', '.join(moves + [terminator]) + '},')
     tables.append('};')
+
+# Both stages can learn the sleep moves even if the player uses a Moon Stone early.
+for name in ('JIGGLYPUFF', 'WIGGLYTUFF'):
+    moves = [(m['Level'], m['Move']) for m in data[name]['LevelMoves']]
+    moves.extend([(18, 'MOVE_DREAM_EATER'), (25, 'MOVE_NIGHTMARE')])
+    tables.append(f'static const struct LevelUpMove s{name.title()}MarkerMoves[] = {{')
+    tables.extend(f'    {{{move}, {level}}},' for level, move in sorted(moves, key=lambda m: m[0]))
+    tables.append('    {LEVEL_UP_MOVE_END, 0},\n};')
 (out / 'learnsets.inc').write_text('\n'.join(tables) + '\n')
 
 classes = ['BUG_CATCHER','HIKER','LASS','SCIENTIST','TEAM_ROCKET','COOLTRAINER','BIKER',

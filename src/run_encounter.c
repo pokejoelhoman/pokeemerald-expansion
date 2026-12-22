@@ -502,12 +502,68 @@ static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 
     }
 }
 
+// Use the line's eventual role, including the Gen 3 type-based damage split.
+// Branches with different roles are handled before finding the first stage.
+static u32 WildNature(u32 species)
+{
+    switch (species)
+    {
+    case SPECIES_JOLTEON: return NATURE_TIMID;
+    case SPECIES_VAPOREON: return NATURE_BOLD;
+    case SPECIES_FLAREON: return NATURE_BRAVE;
+    }
+
+    switch (RunStageAtLevel(species, 1))
+    {
+    case SPECIES_CATERPIE: case SPECIES_PIKACHU: case SPECIES_VULPIX:
+    case SPECIES_VENONAT: case SPECIES_ABRA: case SPECIES_TENTACOOL:
+    case SPECIES_GASTLY: case SPECIES_VOLTORB: case SPECIES_STARYU:
+    case SPECIES_MR_MIME: case SPECIES_JYNX: case SPECIES_ELECTABUZZ:
+    case SPECIES_MEW:
+        return NATURE_TIMID;
+    case SPECIES_PIDGEY: case SPECIES_RATTATA: case SPECIES_SPEAROW:
+    case SPECIES_ZUBAT: case SPECIES_DIGLETT: case SPECIES_MEOWTH:
+    case SPECIES_MANKEY: case SPECIES_DODUO: case SPECIES_HITMONLEE:
+    case SPECIES_KANGASKHAN: case SPECIES_SCYTHER: case SPECIES_PINSIR:
+    case SPECIES_TAUROS: case SPECIES_AERODACTYL:
+        return NATURE_JOLLY;
+    case SPECIES_SQUIRTLE: case SPECIES_CLEFAIRY: case SPECIES_JIGGLYPUFF:
+    case SPECIES_SLOWPOKE: case SPECIES_SHELLDER: case SPECIES_CHANSEY:
+        return NATURE_BOLD;
+    case SPECIES_DROWZEE: case SPECIES_SEEL: case SPECIES_DITTO:
+        return NATURE_CALM;
+    case SPECIES_ONIX: case SPECIES_KOFFING:
+        return NATURE_IMPISH;
+    case SPECIES_CHARMANDER: case SPECIES_NIDORAN_M: case SPECIES_GROWLITHE:
+    case SPECIES_PONYTA: case SPECIES_DRATINI:
+        return NATURE_NAIVE;
+    case SPECIES_NIDORAN_F: case SPECIES_POLIWAG: case SPECIES_BELLSPROUT:
+    case SPECIES_GOLDEEN:
+        return NATURE_BRAVE;
+    case SPECIES_BULBASAUR: case SPECIES_ODDISH: case SPECIES_PSYDUCK:
+    case SPECIES_MAGNEMITE: case SPECIES_EXEGGCUTE: case SPECIES_TANGELA:
+    case SPECIES_HORSEA: case SPECIES_MAGMAR: case SPECIES_LAPRAS:
+    case SPECIES_PORYGON: case SPECIES_OMANYTE:
+        return NATURE_MODEST;
+    default:
+        return NATURE_ADAMANT;
+    }
+}
+
 static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player, bool32 strong, const struct OakPartner *oak)
 {
     u32 shiny = Roll(512) == 0;
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
-    if (shiny)
+    if (player && (RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT))
+    {
+        u32 nature = WildNature(species);
+        ModifyPersonalityForNature(&pid, nature);
+        // The helper can wrap at the ends of the 32-bit personality range.
+        if (GetNatureFromPersonality(pid) != nature)
+            pid = nature;
+    }
+    else if (shiny)
     {
         // Weight each offensive stat by whether the species gets Gen 3 STAB.
         u32 physical = GetSpeciesBaseStat(species, STAT_ATK);
@@ -674,16 +730,15 @@ void RunGenerateOffers(void)
     }
     if (wild)
     {
-        // The first normal recruitment draw supplies the species, PID, shiny
-        // roll and moves. Rebuild it from the checkpoint after battle as well.
+        // Fold the original five-bit roll into 16..31, then keep the better
+        // of two independent rolls. A shiny's perfect 31 can never decrease.
         struct Pokemon *mon = &gRunOffers[0];
         for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
         {
-            if (GetMonData(mon, field) < 10)
-            {
-                u32 iv = 10 + UniformRoll(22);
-                SetMonData(mon, field, &iv);
-            }
+            u32 first = GetMonData(mon, field) | 16;
+            u32 second = 16 + Roll(16);
+            u32 iv = max(first, second);
+            SetMonData(mon, field, &iv);
         }
         CalculateMonStats(mon);
         u32 hp = GetMonData(mon, MON_DATA_MAX_HP);

@@ -1145,6 +1145,47 @@ TEST("Kanto run: only evolving Goldie grants Intimidate and both stages grow fas
     EXPECT_EQ(gSpeciesInfo[SPECIES_GYARADOS].growthRate, GROWTH_SLOW);
 }
 
+TEST("Kanto run: every enabled special matches its saved recruit and fixed slot")
+{
+    u32 id = 0;
+    for (u32 i = 1; i < SPECIAL_COUNT; i++)
+        if (gRunSpecials[i].species)
+            PARAMETRIZE { id = i; }
+    RunStart();
+    RUN.special = id;
+    RUN.floor = RunSpecialFloor(id);
+    RUN.phase = RUN_WILD;
+    const struct RunSpecialData *data = &gRunSpecials[id];
+    RunGenerateWild();
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    EXPECT(count && count <= PARTY_SIZE);
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    struct Pokemon *foe = &party[count - (id == SPECIAL_GOLDIE ? 2 : 1)];
+    EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), data->species);
+    EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(RUN.floor) + data->extraLevels);
+    EXPECT_EQ(GetNature(foe), data->nature);
+    EXPECT_EQ(GetMonData(foe, MON_DATA_IVS), 0x3FFFFFFF);
+    if (data->shiny)
+        EXPECT(GetMonData(foe, MON_DATA_IS_SHINY));
+    if (id == SPECIAL_GOLDIE)
+    {
+        EXPECT_EQ(count, 5);
+        EXPECT_EQ(GetMonData(&party[4], MON_DATA_SPECIES), SPECIES_GYARADOS);
+        EXPECT_EQ(GetMonAbility(foe), ABILITY_SWIFT_SWIM);
+    }
+    RUN.phase = RUN_WILD_RECRUIT;
+    RunGenerateOffers();
+    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_LEVEL), RunLevel(RUN.floor));
+    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_PERSONALITY), GetMonData(foe, MON_DATA_PERSONALITY));
+    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_HELD_ITEM), data->item);
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_MOVE1 + i), data->moves[i]);
+    RunRecordDeclined(3);
+    EXPECT_EQ(RUN.declinedCount, 0);
+    RUN.floor++;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
+}
+
 // The battle DSL redefines PARAMETRIZE for battle scenarios.
 #include "test/battle.h"
 

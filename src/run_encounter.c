@@ -86,6 +86,38 @@ static u32 OakEvolution(u32 species)
 const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
 {
     [SPECIAL_NONE] = {0},
+    [SPECIAL_GOLDIE] = {
+        .species = SPECIES_MAGIKARP_GOLD, .nickname = COMPOUND_STRING("Goldie"),
+        .nature = NATURE_ADAMANT, .shiny = TRUE, .item = ITEM_MYSTIC_WATER,
+        .moves = {MOVE_DRAGON_DANCE, MOVE_THRASH, MOVE_SPLASH},
+        .trainer = COMPOUND_STRING("Salesman"), .portrait = TRAINER_PIC_FISHERMAN_FRLG,
+        .support = {SPECIES_MAGIKARP, SPECIES_MAGIKARP, SPECIES_MAGIKARP, SPECIES_GYARADOS},
+    },
+    [SPECIAL_PINKY] = {
+        .species = SPECIES_BUTTERFREE_PINK, .nickname = COMPOUND_STRING("Pinky"),
+        .nature = NATURE_TIMID, .shiny = TRUE, .item = ITEM_SILVER_POWDER,
+        .moves = {MOVE_PSYCHIC, MOVE_SLEEP_POWDER, MOVE_STUN_SPORE, MOVE_GUST},
+        .trainer = COMPOUND_STRING("Butterfree"), .portrait = TRAINER_PIC_RUN_BUTTERFREE,
+        .support = {SPECIES_BUTTERFREE},
+    },
+    [SPECIAL_PUKA] = {
+        .species = SPECIES_PIKACHU_PUKA, .nickname = COMPOUND_STRING("Puka"),
+        .nature = NATURE_TIMID, .item = ITEM_MAGNET,
+        .moves = {MOVE_SURF, MOVE_THUNDERBOLT, MOVE_AGILITY, MOVE_QUICK_ATTACK},
+        .trainer = COMPOUND_STRING("Victor"), .portrait = TRAINER_PIC_SWIMMER_M_FRLG,
+    },
+    [SPECIAL_PRIMORDIAL] = {
+        .species = SPECIES_AERODACTYL_ANCIENT, .nickname = COMPOUND_STRING("Primordial"),
+        .nature = NATURE_JOLLY, .item = ITEM_HARD_STONE,
+        .moves = {MOVE_ANCIENT_POWER, MOVE_BITE, MOVE_SECRET_POWER, MOVE_WING_ATTACK},
+        .trainer = COMPOUND_STRING("Aerodactyl"), .portrait = TRAINER_PIC_RUN_AERODACTYL,
+        .support = {SPECIES_OMASTAR, SPECIES_KABUTOPS},
+    },
+    [SPECIAL_HOTHEAD] = {
+        .species = SPECIES_CHARIZARD_LAZY, .nickname = COMPOUND_STRING("Hothead"),
+        .nature = NATURE_NAIVE, .item = ITEM_CHARCOAL, .extraLevels = 5,
+        .moves = {MOVE_FIRE_BLAST, MOVE_EARTHQUAKE, MOVE_WING_ATTACK, MOVE_SLASH},
+    },
 };
 
 // The saved floor is already one ahead of the trainer just defeated.
@@ -813,7 +845,15 @@ void RunGenerateWild(void)
         Generate(&party[count], data->support[count], level, FALSE, FALSE, NULL);
         count++;
     }
+    // Goldie is the fourth Magikarp. The salesman saves Gyarados for last.
     struct Pokemon *mon = &party[count];
+    if (RunCurrentSpecial() == SPECIAL_GOLDIE)
+    {
+        party[count] = party[count - 1];
+        for (u32 i = 0; i < MAX_MON_MOVES; i++)
+            SetMonMoveSlot(&party[count], i == 0 ? MOVE_TACKLE : MOVE_NONE, i);
+        mon--;
+    }
     *mon = gRunOffers[0];
     if (data->extraLevels)
     {

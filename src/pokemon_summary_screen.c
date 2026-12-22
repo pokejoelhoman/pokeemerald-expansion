@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run.h"
 #include "main.h"
 #include "battle.h"
 #include "battle_anim.h"
@@ -2683,7 +2684,8 @@ static bool8 CanReplaceMove(void)
 {
     if (sMonSummaryScreen->firstMoveIndex == MAX_MON_MOVES
         || sMonSummaryScreen->newMove == MOVE_NONE
-        || !CannotForgetMove(sMonSummaryScreen->summary.moves[sMonSummaryScreen->firstMoveIndex]))
+        || (!RunLockedMove(sMonSummaryScreen->summary.species, sMonSummaryScreen->summary.moves[sMonSummaryScreen->firstMoveIndex])
+            && !CannotForgetMove(sMonSummaryScreen->summary.moves[sMonSummaryScreen->firstMoveIndex])))
         return TRUE;
     else
         return FALSE;

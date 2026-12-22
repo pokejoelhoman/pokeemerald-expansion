@@ -80,6 +80,10 @@ struct RunSpecialData
 extern const struct RunSpecialData gRunSpecials[SPECIAL_COUNT];
 u32 RunSpecialFloor(u32 id);
 u32 RunCurrentSpecial(void);
+static inline bool32 RunLockedMove(u32 species, u32 move)
+{
+    return move == MOVE_SURF && (species == SPECIES_PIKACHU_PUKA || species == SPECIES_RAICHU_PUKA);
+}
 void RunSeedWild(void);
 bool32 RunHasWildEncounter(u32 nextFloor);
 void RunGenerateWild(void);

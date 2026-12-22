@@ -839,7 +839,8 @@ static void DrawLearn(void)
     }
 
     PrintFitted(4, 0, 70, PartnerName(mon));
-    PrintFitted(78, 0, 58, UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
+    bool32 locked = UI.cursor && RunLockedMove(GetMonData(mon, MON_DATA_SPECIES), move);
+    PrintFitted(78, 0, 58, locked ? T("{COLOR RED}Locked") : UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
     Print(141, 0, UI.stats ? T("B Back") : T("B Skip"));
     Print(182, 0, UI.stats ? T("{COLOR BLUE}R Info") : T("{COLOR BLUE}R Stats"));
     for (u32 i = 0; i <= MAX_MON_MOVES; i++)
@@ -1327,6 +1328,8 @@ static void SelectRow(u32 row)
         }
         else
         {
+            if (RunLockedMove(GetMonData(&TEAM[UI.slot], MON_DATA_SPECIES), GetMonData(&TEAM[UI.slot], MON_DATA_MOVE1 + row - 1)))
+                return;
             UI.pick = row - 1;
             Go(CONFIRM_MOVE);
         }

@@ -739,12 +739,14 @@ TEST("Kanto run: gauntlet moves stay legal for all Champion variants and rotatin
 
 TEST("Kanto run: twenty-four recruits and fourteen choices include one before Oak")
 {
-    u32 recruits = 0, choices = 0;
+    RunStart();
+    u32 recruits = 0, choices = 0, wild = 0;
     for (u32 next = 2; next <= RUN_END; next++)
     {
         u32 phase = RunNextPhase(next, FALSE);
-        if (phase == RUN_RECRUIT)
+        if (phase == RUN_RECRUIT || phase == RUN_WILD)
         {
+            wild += phase == RUN_WILD;
             EXPECT(next <= 25);
             recruits++;
             phase = RunNextPhase(next, TRUE);
@@ -752,8 +754,78 @@ TEST("Kanto run: twenty-four recruits and fourteen choices include one before Oa
         EXPECT_EQ(phase, next >= 25 || next % 3 == 0 ? RUN_REWARD : RUN_PREP);
         choices += phase == RUN_REWARD;
     }
+    EXPECT_EQ(wild, 3);
     EXPECT_EQ(recruits, 24);
     EXPECT_EQ(choices, 14);
+}
+
+TEST("Kanto run: exactly three distinct trainer slots are seeded for wild encounters")
+{
+    u32 seen = 0;
+    for (u32 seed = 0; seed < 128; seed++)
+    {
+        RUN.seed = seed;
+        RunSeedWild();
+        u32 slots = RUN.wildSlots, count = 0;
+        RunSeedWild();
+        EXPECT_EQ(RUN.wildSlots, slots);
+        for (u32 next = 1; next <= RUN_END; next++)
+        {
+            if (!RunHasWildEncounter(next))
+                continue;
+            EXPECT(next >= 2 && next < RUN_GAUNTLET && (next - 1) % RUN_STAGE_SIZE != 0);
+            count++;
+        }
+        EXPECT_EQ(count, 3);
+        seen |= slots;
+    }
+    EXPECT_EQ(seen, 0xFFFF);
+}
+
+TEST("Kanto run: a wild opponent becomes the same boosted recruit and never joins Oak")
+{
+    u32 seed = 0;
+    for (u32 i = 0; i < 48; i++)
+        PARAMETRIZE { seed = i; }
+    PARAMETRIZE { seed = 434; } // Shiny
+    PARAMETRIZE { seed = 441; } // Mew
+    RunStart();
+    RUN.seed = seed;
+    RUN.floor = seed >= 434 ? 24 : 2 + seed % 8 * 3 + seed / 8 % 2;
+    RUN.draft = 3;
+    RUN.phase = RUN_RECRUIT;
+    RunGenerateOffers();
+    struct Pokemon original = gRunOffers[0];
+    RUN.phase = RUN_WILD;
+    RunGenerateWild();
+    EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 1);
+    struct Pokemon *foe = &gParties[B_TRAINER_OPPONENT_A][0];
+    u32 species = GetMonData(foe, MON_DATA_SPECIES);
+    u32 item = GetMonData(foe, MON_DATA_HELD_ITEM);
+    EXPECT_EQ(species, GetMonData(&original, MON_DATA_SPECIES));
+    EXPECT_EQ(GetMonData(foe, MON_DATA_PERSONALITY), GetMonData(&original, MON_DATA_PERSONALITY));
+    EXPECT_EQ(GetMonData(foe, MON_DATA_IS_SHINY), GetMonData(&original, MON_DATA_IS_SHINY));
+    if (seed == 434)
+        EXPECT(GetMonData(foe, MON_DATA_IS_SHINY));
+    if (seed == 441)
+        EXPECT_EQ(species, SPECIES_MEW);
+    EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(RUN.floor));
+    EXPECT_EQ(RunStageAtLevel(species, RunLevel(RUN.floor)), species);
+    EXPECT_EQ(GetItemHoldEffect(item), HOLD_EFFECT_TYPE_POWER);
+    EXPECT_EQ(GetItemSecondaryId(item), GetSpeciesType(species, 0));
+    EXPECT_EQ(GetMonData(foe, MON_DATA_HP), GetMonData(foe, MON_DATA_MAX_HP));
+    for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
+        EXPECT(GetMonData(foe, field) >= (GetMonData(foe, MON_DATA_IS_SHINY) ? 31 : 10));
+
+    RUN.phase = RUN_WILD_RECRUIT;
+    RunGenerateOffers();
+    const u32 fields[] = {MON_DATA_SPECIES, MON_DATA_PERSONALITY, MON_DATA_IVS, MON_DATA_HELD_ITEM,
+                          MON_DATA_MOVE1, MON_DATA_MOVE2, MON_DATA_MOVE3, MON_DATA_MOVE4, MON_DATA_IS_SHINY};
+    for (u32 i = 0; i < ARRAY_COUNT(fields); i++)
+        EXPECT_EQ(GetMonData(foe, fields[i]), GetMonData(&gRunOffers[0], fields[i]));
+    RunRecordDeclined(ARRAY_COUNT(gRunOffers));
+    RunRecordDeclined(0);
+    EXPECT_EQ(RUN.declinedCount, 0);
 }
 
 TEST("Kanto run: five independent global boosts are awarded at five-win intervals")

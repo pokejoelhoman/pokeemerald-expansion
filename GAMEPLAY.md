@@ -6,7 +6,7 @@ Open the GBA file in an emulator with battery saves enabled. Start a fresh run f
 
 Use Up and Down to move the cursor, A to select and B to back out where offered. In the lab, press L to compare the offers with your current team and levels. Press L again to return. Press R to switch between moves and stats. Red marks a stat raised by nature and blue marks a lowered stat. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
 
-- Win by clearing 30 battles. Fight two trainers and a boss eight times, then take on the six final opponents. A whiteout or confirmed forfeit ends the run.
+- Win by clearing 30 numbered battles and three extra wild battles. Fight two trainers and a boss eight times, then take on the six final opponents. A whiteout or confirmed forfeit ends the run.
 - Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. The preview shows the battle number of the upcoming boss. Choose **Face trainer → Save and battle** for a regular fight. When **BOSS BATTLE NEXT!** appears in red, choose **Face boss → Save and fight boss**.
 - The game saves your opening picks, the start of each battle, and each victory after move learning, evolutions and payouts finish. Continue during a battle restarts that fight. After a saved win, Continue opens preparation or the pending reward. Wait for the saving message to disappear before quitting. Changes made during preparation are saved at the next checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, badges, bag, money and EV bank.
 - Battle style is locked to Set. Switch during your turn or after a faint. Damage category follows the move’s type under Gen 3 rules. For example, Shadow Ball is physical and Bite is special. Mega Evolution, Z-Moves, Dynamax and Terastallization are unavailable.
@@ -36,9 +36,12 @@ The reference level starts at 5 and rises by one to three levels per win. The ei
 
 ## Recruiting after a win
 
-After each of the first 24 wins, choose one of three recruits. Press **B** or choose **Keep team** and confirm to leave. The lab shows your upcoming boss. With six partners, confirm a permanent replacement to recruit. The outgoing partner’s held item returns to your Bag. If there is no room, the Pokémon keeps the item and stays with you.
+After each of the first 24 numbered wins, you can recruit one Pokémon. Press **B** or choose **Keep team** and confirm to leave. The lab shows your upcoming boss. With six partners, confirm a permanent replacement to recruit. The outgoing partner’s held item returns to your Bag. If there is no room, the Pokémon keeps the item and stays with you.
 
-- Regular trainers give three random offers.
+- Thirteen regular trainers give three random offers each.
+- At the start of each run, the game picks three of the 16 regular trainer wins for wild encounters. After healing, level-ups and the trainer payout, select **Wild battle!** to fight. You must defeat the wild Pokémon. You cannot flee or catch it, and a whiteout ends the run.
+- A wild Pokémon uses the level and evolution rules of a normal recruit, with the same Mew and shiny odds as a single offer. Every IV is at least 10. It holds a damage-boosting item for its primary type.
+- After a wild win, your team heals and the game saves. Recruit the Pokémon you fought or keep your team. Wild wins do not advance the battle number or give extra EXP, money or EVs.
 - Bosses offer their ace, a different family from their actual team and a third family from their roster. If there is no distinct teammate, the roster supplies both alternatives.
 - Snorlax gives three independently rolled Snorlax, each holding Leftovers. Recruit one to get the item.
 - Marowak Ghost gives Cubone or Marowak holding Thick Club, plus two Gastly-family offers. Below level 25 both are Gastly. From level 25 one is Gengar and the other is Gastly or Haunter. Marowak becomes eligible at 28.
@@ -116,11 +119,11 @@ Recruitment ends after battle 24. The six remaining fights have randomized moves
 | 29 · Champion Blue | His starter determines the team variant | Full Restore |
 | 30 · Mewtwo | Psychic and three distinct coverage attacks | Master Ball and victory |
 
-Oak raises six Pokémon to level 61. Every individual you passed over after a trainer or boss has an equal chance to join his team. If you skipped an offer, all three count. Starter offers and former teammates you released are excluded. Oak can have two of the same species if you passed over separate individuals. His Pokémon keep their personalities, IVs, shiny status and held items. They use natural level-up moves from their evolution lines. Eevee evolves into a random Kanto evolution.
+Oak raises six Pokémon to level 61. Every individual you passed over after a trainer or boss has an equal chance to join his team. If you skipped an offer, all three count. Wild Pokémon, starter offers and former teammates you released are excluded. Oak can have two of the same species if you passed over separate individuals. His Pokémon keep their personalities, IVs, shiny status and held items. They use natural level-up moves from their evolution lines. Eevee evolves into a random Kanto evolution.
 
 ## Region blueprint
 
-Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, boss recruitment offers, Oak’s team and EV bank. The native save stores the actual party, money, bag and badge flags.
+Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, wild encounter slots, boss recruitment offers, Oak’s team and EV bank. The native save stores the actual party, money, bag and badge flags.
 
 - `src/data/run/kanto.h` pairs each opponent with a presentation, EV stat, prize and pool of Kanto numbers. The stage table walks each family back to a legal level.
 - `tools/kanto_data.py` reads local FireRed move compatibility and named trainer records. `src/run_encounter.c` uses separate seeded rolls for offers and fights, scales team strength and implements the reference curve.

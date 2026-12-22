@@ -1130,6 +1130,7 @@ struct RunSave
     u8 phase, floor, draft, region;
     u8 bosses[8], recruits[3], evs[6];
     u8 declinedCount;
+    u16 wildSlots; // Uses the previous padding before oakTeam.
     struct OakPartner oakTeam[PARTY_SIZE];
 };
 _Static_assert(sizeof(struct RunSave) <= 212, "Run exceeds freed chat space");

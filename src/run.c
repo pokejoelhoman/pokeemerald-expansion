@@ -201,8 +201,12 @@ void RunContinue(void)
         Go(INVALID);
         return;
     }
+    // Older 30-battle saves have no schedule. Derive it from their original seed.
+    if (!RUN.wildSlots)
+        RunSeedWild();
     switch (RUN.phase)
     {
+    case RUN_WILD: Go(LAUNCH); break;
     case RUN_DRAFT:
         RunGenerateOffers();
         Go(PICK);
@@ -211,7 +215,7 @@ void RunContinue(void)
     case RUN_WON: case RUN_LOST: Go(REGION); break;
     case RUN_PREP: Go(PREP); break;
     case RUN_REWARD: Go(REWARD); break;
-    case RUN_RECRUIT: case RUN_ITEM: case RUN_BOOST: case RUN_MART:
+    case RUN_RECRUIT: case RUN_WILD_RECRUIT: case RUN_ITEM: case RUN_BOOST: case RUN_MART:
         Go(OPEN_CHOICE);
         break;
     }
@@ -283,6 +287,19 @@ static bool32 Save(void)
 
 void RunBattleReturn(void)
 {
+    if (RUN.phase == RUN_WILD)
+    {
+        FlagClear(WE_FLAG_NO_RUNNING);
+        FlagClear(WE_FLAG_NO_CATCHING);
+        if (gBattleOutcome == B_OUTCOME_WON)
+        {
+            HealPlayerParty();
+            RUN.phase = RUN_WILD_RECRUIT;
+            Go(SAVE_CHOICE);
+            SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
+            return;
+        }
+    }
     Go(gBattleOutcome == B_OUTCOME_WON ? SETTLE : FINISH);
     if (UI.screen == FINISH)
         RUN.phase = RUN_LOST;
@@ -462,7 +479,7 @@ static void Progress(void)
 u32 RunNextPhase(u32 nextFloor, bool32 recruited)
 {
     if (!recruited && nextFloor <= RUN_GAUNTLET)
-        return RUN_RECRUIT;
+        return RunHasWildEncounter(nextFloor) ? RUN_WILD : RUN_RECRUIT;
     return nextFloor >= RUN_GAUNTLET || nextFloor % RUN_STAGE_SIZE == 0 ? RUN_REWARD : RUN_PREP;
 }
 
@@ -647,6 +664,11 @@ static void DrawMonStats(struct Pokemon *mon)
 
 static void PrintFitted(u32 x, u32 y, u32 width, const u8 *text);
 
+static u32 OfferCount(void)
+{
+    return RUN.phase == RUN_WILD_RECRUIT ? 1 : ARRAY_COUNT(gRunOffers);
+}
+
 static void DrawDraft(void)
 {
     if (RUN.phase == RUN_DRAFT)
@@ -661,27 +683,29 @@ static void DrawDraft(void)
         PrintFitted(25, 0, 70, boss >= VIRIDIAN && boss <= SILPH ? T("Giovanni")
                     : boss == ANNE || boss == BLUE_SILPH ? T("Blue") : gRunOpponents[boss].name);
     }
-    if (UI.cursor < 3)
+    if (UI.cursor < OfferCount())
     {
         if (TEAM_SIZE)
             Print(98, 0, UI.team ? T("{COLOR BLUE}L  Back") : T("L  Team"));
         Print(161, 0, UI.stats && !UI.team ? T("R  Moves") : T("R  Stats"));
     }
-    for (u32 i = 0; i < 3; i++)
+    for (u32 i = 0; i < OfferCount(); i++)
     {
         Row(20 + 17 * i, GetSpeciesName(GetMonData(&gRunOffers[i], MON_DATA_SPECIES)));
         if (GetMonData(&gRunOffers[i], MON_DATA_IS_SHINY))
             Print(97, 20 + 17 * i, T("{COLOR RED}Shiny"));
     }
-    if (RUN.phase == RUN_RECRUIT)
+    if (RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT)
         Row(71, T("Keep team"));
-    if (UI.cursor < 3)
+    if (RUN.phase == RUN_WILD_RECRUIT)
+        Print(4, 42, T("{COLOR BLUE}Wild Pokémon defeated!"));
+    if (UI.cursor < OfferCount())
     {
         u32 held = GetMonData(&gRunOffers[UI.cursor], MON_DATA_HELD_ITEM);
         if (held)
             PrintFitted(83, 71, 68, GetItemName(held));
     }
-    if (UI.cursor >= 3)
+    if (UI.cursor >= OfferCount())
     {
         DrawDraftTeam();
         return;
@@ -893,6 +917,7 @@ static void Draw(void)
         Print(4, 40, T("In this roguelike, you must win"));
         Print(4, 60, T("all 30 battles across the"));
         Print(4, 80, T("Kanto region!"));
+        Print(4, 98, T("Watch for 3 wild battles, too!"));
         Row(120, T("Choose your team"));
         break;
     case OVERWRITE:
@@ -953,7 +978,7 @@ static void Draw(void)
     {
         static const u8 stats[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
         const struct RunRewards *r = &UI.rewards;
-        Row(120, T("Continue"));
+        Row(120, RUN.phase == RUN_WILD ? T("Wild battle!") : T("Continue"));
         Print(126, 120, UI.stats ? T("R  Rewards") : T("R  Party EXP"));
         if (UI.stats)
         {
@@ -1117,7 +1142,7 @@ static void Draw(void)
         Row(68, T("Retry"));
         break;
     case FULL_BAG:
-        if (RUN.phase == RUN_RECRUIT)
+        if (RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT)
         {
             Print(4, 12, T("No room for the held item."));
             Print(4, 36, T("Your team is unchanged."));
@@ -1240,7 +1265,7 @@ static void OpenChoice(void)
     // The checkpoint is in the tower, before any warp or offer is shown.
     switch (RUN.phase)
     {
-    case RUN_RECRUIT:
+    case RUN_RECRUIT: case RUN_WILD_RECRUIT:
         RunGenerateOffers();
         Lab(PICK);
         break;
@@ -1264,7 +1289,7 @@ static void SelectRow(u32 row)
     case INTRO: Go(DRAFT_SAVE); break;
     case OAK_INTRO: Go(LAUNCH); break;
     case PICK:
-        if (row == 3) ConfirmSkip();
+        if (row == OfferCount()) ConfirmSkip();
         else
         {
             UI.pick = row;
@@ -1325,6 +1350,7 @@ static void SelectRow(u32 row)
         if (UI.reportSound == REPORT_EXP)
             m4aSongNumStop(SE_EXP);
         if (RUN.phase == RUN_WON) Go(RESULT);
+        else if (RUN.phase == RUN_WILD) Go(LAUNCH);
         else
         {
             // Pay advanced the floor without a map load. Let any fanfare finish.
@@ -1429,7 +1455,7 @@ void RunField(void)
         return;
     case OPEN_CHOICE:
         // A map change or battle launch resets the sound players.
-        if ((RUN.phase == RUN_RECRUIT || RUN.phase == RUN_MART) && IsSEPlaying())
+        if ((RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT || RUN.phase == RUN_MART) && IsSEPlaying())
             return;
         OpenChoice();
         return;
@@ -1498,13 +1524,13 @@ void RunField(void)
         MenuSound(SE_DEX_PAGE);
         Draw();
     }
-    else if (UI.screen == PICK && UI.cursor < 3 && TEAM_SIZE && (JOY_NEW(L_BUTTON) || (UI.team && JOY_NEW(B_BUTTON))))
+    else if (UI.screen == PICK && UI.cursor < OfferCount() && TEAM_SIZE && (JOY_NEW(L_BUTTON) || (UI.team && JOY_NEW(B_BUTTON))))
     {
         UI.team ^= 1;
         MenuSound(SE_DEX_PAGE);
         Draw();
     }
-    else if (UI.screen == PICK && UI.cursor < 3 && JOY_NEW(R_BUTTON))
+    else if (UI.screen == PICK && UI.cursor < OfferCount() && JOY_NEW(R_BUTTON))
     {
         UI.stats = UI.team || !UI.stats;
         UI.team = FALSE;

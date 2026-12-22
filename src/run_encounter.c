@@ -31,8 +31,8 @@ static u32 Roll(u32 count)
     return (value * count) >> 16;
 }
 
-// Reject the incomplete last bucket so every declined offer has equal odds.
-static u32 OakRoll(u32 count)
+// Reject the incomplete last bucket for equally likely indices.
+static u32 UniformRoll(u32 count)
 {
     u32 value;
     do
@@ -55,7 +55,7 @@ void RunRecordDeclined(u32 chosen)
             continue;
         u32 slot = RUN.declinedCount++;
         if (slot >= PARTY_SIZE)
-            slot = OakRoll(RUN.declinedCount);
+            slot = UniformRoll(RUN.declinedCount);
         if (slot < PARTY_SIZE)
         {
             struct Pokemon *mon = &gRunOffers[i];
@@ -74,13 +74,42 @@ static u32 OakEvolution(u32 species)
 {
     static const u8 eeveelutions[] = {SPECIES_VAPOREON, SPECIES_JOLTEON, SPECIES_FLAREON};
     if (species == SPECIES_EEVEE)
-        return eeveelutions[OakRoll(ARRAY_COUNT(eeveelutions))];
+        return eeveelutions[UniformRoll(ARRAY_COUNT(eeveelutions))];
 
     // In the Kanto stage table each evolution follows its predecessor in Dex order.
     for (u32 next = species + 1; next <= SPECIES_MEW; next++)
         if (sStage[next].previous == species)
             species = next;
     return species;
+}
+
+// One bit per regular trainer, two per stage. A separate stream keeps the
+// boss order and the species rolls independent of encounter placement.
+void RunSeedWild(void)
+{
+    sRandom = LocalRandomSeed(RUN.seed ^ 0xB9AC51ED);
+    RUN.wildSlots = 0;
+    u32 left = 3;
+    for (u32 i = 0; left && i < 16; i++)
+    {
+        if (UniformRoll(16 - i) < left)
+        {
+            RUN.wildSlots |= 1u << i;
+            left--;
+        }
+    }
+}
+
+bool32 RunHasWildEncounter(u32 nextFloor)
+{
+    // The victory checkpoint has already advanced the numbered battle.
+    if (nextFloor < 2 || nextFloor >= RUN_GAUNTLET)
+        return FALSE;
+    u32 won = nextFloor - 1;
+    if (won % RUN_STAGE_SIZE == 0)
+        return FALSE;
+    u32 trainer = won - 1 - won / RUN_STAGE_SIZE;
+    return (RUN.wildSlots & (1u << trainer)) != 0;
 }
 
 void RunShuffle(void)
@@ -102,6 +131,7 @@ void RunShuffle(void)
             id = BLUE_SILPH;
         RUN.bosses[i] = id;
     }
+    RunSeedWild();
 }
 
 u32 RunBoss(u32 floor)
@@ -482,7 +512,8 @@ void RunGenerateOffers(void)
         gRunItems[2] = utility[wildcard + (wildcard >= other)];
     }
     bool32 allowMew = TRUE;
-    for (u32 i = 0; i < 3; i++)
+    bool32 wild = RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT;
+    for (u32 i = 0; i < (wild ? 1 : ARRAY_COUNT(gRunOffers)); i++)
     {
         u32 j = Roll(count + allowMew);
         u32 species = SPECIES_MEW;
@@ -496,6 +527,33 @@ void RunGenerateOffers(void)
             choices[j] = choices[--count];
         }
         Generate(&gRunOffers[i], species, level, TRUE, FALSE, NULL);
+    }
+    if (wild)
+    {
+        // The first normal recruitment draw supplies the species, PID, shiny
+        // roll and moves. Rebuild it from the checkpoint after battle as well.
+        struct Pokemon *mon = &gRunOffers[0];
+        for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
+        {
+            if (GetMonData(mon, field) < 10)
+            {
+                u32 iv = 10 + UniformRoll(22);
+                SetMonData(mon, field, &iv);
+            }
+        }
+        CalculateMonStats(mon);
+        u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
+        SetMonData(mon, MON_DATA_HP, &hp);
+        enum Type type = GetSpeciesType(GetMonData(mon, MON_DATA_SPECIES), 0);
+        for (u32 i = 0; i < ARRAY_COUNT(boosts); i++)
+        {
+            if (GetItemSecondaryId(boosts[i]) == type)
+            {
+                SetMonData(mon, MON_DATA_HELD_ITEM, &boosts[i]);
+                break;
+            }
+        }
+        return;
     }
     gRunBerry = berries[Roll(ARRAY_COUNT(berries))];
 }
@@ -671,6 +729,19 @@ static void PlanRecruitment(u32 id, const struct EnemyPick *team, u32 count, con
     }
 }
 
+void RunGenerateWild(void)
+{
+    RunGenerateOffers();
+    ZeroEnemyPartyMons();
+    struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][0];
+    *mon = gRunOffers[0];
+    u32 blocked = BLOCK_AI_DYNAMAX;
+    SetMonData(mon, MON_DATA_DYNAMAX_LEVEL, &blocked);
+    blocked = TYPE_MYSTERY;
+    SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
+    gPartiesCount[B_TRAINER_OPPONENT_A] = 1;
+}
+
 void RunGenerateEnemy(void)
 {
     static const u8 finale[] = {5,5,3,6,1};
@@ -695,7 +766,7 @@ void RunGenerateEnemy(void)
             order[i] = i;
         for (u32 i = 0; i < PARTY_SIZE; i++)
         {
-            u32 j = i + OakRoll(PARTY_SIZE - i);
+            u32 j = i + UniformRoll(PARTY_SIZE - i);
             const struct OakPartner *oak = &RUN.oakTeam[order[j]];
             order[j] = order[i];
             Generate(&gParties[B_TRAINER_OPPONENT_A][i], OakEvolution(oak->species), level, FALSE, TRUE, oak);

@@ -697,11 +697,23 @@ static void Task_DoTrainerTowerBattle(u8 taskId)
 
 void RunLaunch(void)
 {
-    RunGenerateEnemy();
     memset(&gTrainerBattleParameter, 0, sizeof(gTrainerBattleParameter));
     TRAINER_BATTLE_PARAM.opponentA = TRAINER_NONE;
-    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
     CreateTask(Task_DoTrainerTowerBattle, 1);
+    if (RUN.phase == RUN_WILD)
+    {
+        // Tower rules suppress native EXP and theft. Omitting the trainer
+        // flag gives this encounter the standard wild intro and battle UI.
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER_TOWER;
+        FlagSet(WE_FLAG_NO_RUNNING);
+        FlagSet(WE_FLAG_NO_CATCHING);
+        RunGenerateWild();
+        PlayMapChosenOrBattleBGM(MUS_RG_VS_WILD);
+        BattleTransition_StartOnField(GetWildBattleTransition());
+        return;
+    }
+    RunGenerateEnemy();
+    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
     PlayMapChosenOrBattleBGM(RunBattleMusic(gRunOpponent));
     BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL));
 }

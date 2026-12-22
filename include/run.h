@@ -12,7 +12,7 @@ _Static_assert(!P_MEGA_EVOLUTIONS && !P_GIGANTAMAX_FORMS && !P_TERA_FORMS && !P_
 // Checkpoints for the 30-battle circuit.
 enum RunPhase {
     RUN_DRAFT = 1, RUN_READY, RUN_WON, RUN_LOST, RUN_PREP, RUN_REWARD,
-    RUN_RECRUIT, RUN_ITEM, RUN_BOOST, RUN_MART, RUN_PHASE_COUNT
+    RUN_RECRUIT, RUN_ITEM, RUN_BOOST, RUN_MART, RUN_WILD, RUN_WILD_RECRUIT, RUN_PHASE_COUNT
 };
 enum Opponent {
     BUG_CATCHER, HIKER, LASS, SCIENTIST, TEAM_ROCKET, COOLTRAINER, BIKER,
@@ -66,6 +66,9 @@ void RunGenerateOffers(void);
 void RunRecordDeclined(u32 chosen);
 bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit);
 void RunShuffle(void);
+void RunSeedWild(void);
+bool32 RunHasWildEncounter(u32 nextFloor);
+void RunGenerateWild(void);
 u32 RunNextPhase(u32 nextFloor, bool32 recruited);
 void RunAwardMilestone(u32 floor);
 void RunApplyBank(struct Pokemon *mon);

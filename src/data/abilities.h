@@ -2557,6 +2557,25 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Halves damage from contact."),
     },
 
+    [ABILITY_NEVER_GIVE_UP] =
+    {
+        .name = _("Never Give Up"),
+        .description = COMPOUND_STRING("Endures once at full HP."),
+        .aiRating = 8,
+        .breakable = TRUE,
+    },
+    [ABILITY_LULLABY] =
+    {
+        .name = _("Lullaby"),
+        .description = COMPOUND_STRING("Sing 100. Hurts sleeping foes."),
+        .aiRating = 8,
+    },
+    [ABILITY_JOKESTER] =
+    {
+        .name = _("Jokester"),
+        .description = COMPOUND_STRING("Fast status moves may flinch."),
+        .aiRating = 8,
+    },
     [ABILITY_SQUAD] =
     {
         .name = _("Squirtle Squad"),

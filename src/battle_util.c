@@ -3607,6 +3607,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                     effect++;
                 }
                 break;
+            case ABILITY_LULLABY:
             case ABILITY_BAD_DREAMS:
                 BattleScriptCall(BattleScript_BadDreamsActivates);
                 effect++;
@@ -4398,6 +4399,20 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
     case ABILITYEFFECT_MOVE_END_FOES_FAINTED:
         switch (ability)
         {
+        case ABILITY_JOKESTER:
+        {
+            // Once per completed status move, including moves that deal no damage.
+            enum BattlerId foe = GetBattlerLeftFoe(battler);
+            if (IsBattleMoveStatus(move) && !gBattleStruct->unableToUseMove
+             && IsBattlerAlive(foe) && !HasBattlerActedThisTurn(foe)
+             && !IsBattlerUnaffectedByMove(foe) && !IsBattlerUnaffectedByMove(battler)
+             && RandomChance(RNG_STENCH, 3, 10))
+            {
+                SetMoveEffectHelper(battler, foe, MOVE_EFFECT_FLINCH, gBattlescriptCurrInstr, NO_FLAGS);
+                effect++;
+            }
+            break;
+        }
         case ABILITY_MAGICIAN:
             if (GetMoveEffect(move) != EFFECT_FLING
              && GetMoveEffect(move) != EFFECT_NATURAL_GIFT
@@ -8190,6 +8205,16 @@ s32 GetAdjustedDamage(struct DamageContext *ctx, s32 damage)
     {
         enduredHit = TRUE;
     }
+    else if (ctx->abilities[ctx->battlerDef] == ABILITY_NEVER_GIVE_UP
+          && IsBattlerAtMaxHp(ctx->battlerDef)
+          && !GetBattlerPartyState(ctx->battlerDef)->neverGiveUpUsed)
+    {
+        GetBattlerPartyState(ctx->battlerDef)->neverGiveUpUsed = TRUE;
+        enduredHit = TRUE;
+        RecordAbilityBattle(ctx->battlerDef, ABILITY_NEVER_GIVE_UP);
+        gLastUsedAbility = ABILITY_NEVER_GIVE_UP;
+        AddBattlerMoveResultFlag(ctx->battlerDef, MOVE_RESULT_STURDIED);
+    }
     else if (GetConfig(B_STURDY) >= GEN_5 && ctx->abilities[ctx->battlerDef] == ABILITY_STURDY && IsBattlerAtMaxHp(ctx->battlerDef))
     {
         enduredHit = TRUE;
@@ -10718,6 +10743,8 @@ u32 GetTotalAccuracy(struct BattleCalcValues *cv, u32 weather)
         buff = MAX_STAT_STAGE;
 
     u32 moveAcc = GetMoveAccuracy(cv->move);
+    if (cv->abilities[battlerAtk] == ABILITY_LULLABY && cv->move == MOVE_SING)
+        moveAcc = 100; // Base accuracy only. Apply normal accuracy and evasion stages below.
     u32 attackerWeather = GetAttackerWeather(cv->holdEffects[battlerAtk], cv->abilities[battlerAtk], weather);
 
     // Check Thunder and Hurricane on sunny weather.

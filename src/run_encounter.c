@@ -86,12 +86,23 @@ static u32 OakEvolution(u32 species)
 const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
 {
     [SPECIAL_NONE] = {0},
+    [SPECIAL_PIKA] = {
+        .species = SPECIES_PIKACHU_ASH, .nickname = COMPOUND_STRING("Pika!"),
+        .nature = NATURE_TIMID, .item = ITEM_LIGHT_BALL,
+        .moves = {MOVE_THUNDERBOLT, MOVE_QUICK_ATTACK, MOVE_GROWL, MOVE_TAIL_WHIP},
+        .trainer = COMPOUND_STRING("Ash"), .portrait = TRAINER_PIC_RED,
+    },
     [SPECIAL_GOLDIE] = {
         .species = SPECIES_MAGIKARP_GOLD, .nickname = COMPOUND_STRING("Goldie"),
         .nature = NATURE_ADAMANT, .shiny = TRUE, .item = ITEM_MYSTIC_WATER,
         .moves = {MOVE_DRAGON_DANCE, MOVE_THRASH, MOVE_SPLASH},
         .trainer = COMPOUND_STRING("Salesman"), .portrait = TRAINER_PIC_FISHERMAN_FRLG,
         .support = {SPECIES_MAGIKARP, SPECIES_MAGIKARP, SPECIES_MAGIKARP, SPECIES_GYARADOS},
+    },
+    [SPECIAL_DOODLES] = {
+        .species = SPECIES_JIGGLYPUFF_MARKER, .nickname = COMPOUND_STRING("Doodles"),
+        .nature = NATURE_BOLD, .item = ITEM_SILK_SCARF,
+        .moves = {MOVE_SING, MOVE_DOUBLE_SLAP},
     },
     [SPECIAL_PINKY] = {
         .species = SPECIES_BUTTERFREE_PINK, .nickname = COMPOUND_STRING("Pinky"),
@@ -112,6 +123,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_TIMID, .item = ITEM_MAGNET,
         .moves = {MOVE_SURF, MOVE_THUNDERBOLT, MOVE_AGILITY, MOVE_QUICK_ATTACK},
         .trainer = COMPOUND_STRING("Victor"), .portrait = TRAINER_PIC_SWIMMER_M_FRLG,
+    },
+    [SPECIAL_JOKESTER] = {
+        .species = SPECIES_HAUNTER_JOKER, .nickname = COMPOUND_STRING("Jokester"),
+        .nature = NATURE_TIMID, .item = ITEM_SPELL_TAG,
+        .moves = {MOVE_NIGHT_SHADE, MOVE_CONFUSE_RAY, MOVE_CURSE, MOVE_HYPNOSIS},
     },
     [SPECIAL_CHAMP] = {
         .species = SPECIES_PRIMEAPE_CHAMP, .nickname = COMPOUND_STRING("Champ"),

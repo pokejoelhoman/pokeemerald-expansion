@@ -1351,6 +1351,7 @@ static bool32 HandleEndTurnThirdEventBlock(struct BattleCalcValues *cv, enum Bat
             break;
         case ABILITY_CUD_CHEW:
         case ABILITY_SLOW_START:
+        case ABILITY_LULLABY:
         case ABILITY_BAD_DREAMS:
         case ABILITY_BALL_FETCH:
         case ABILITY_HARVEST:

@@ -1258,3 +1258,52 @@ SINGLE_BATTLE_TEST("Kanto run: Bubble Power boosts only the three signature atta
         EXPECT_EQ(results[6].damage, results[7].damage);
     }
 }
+
+SINGLE_BATTLE_TEST("Kanto run: Never Give Up works once even after full recovery")
+{
+    GIVEN {
+        PLAYER(SPECIES_PIKACHU_ASH) { MaxHP(100); HP(100); }
+        PLAYER(SPECIES_RAICHU);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(opponent, MOVE_SEISMIC_TOSS); }
+        TURN { MOVE(player, MOVE_RECOVER); }
+        TURN { MOVE(player, MOVE_RECOVER); }
+        TURN { MOVE(opponent, MOVE_SEISMIC_TOSS); SEND_OUT(player, 1); }
+    } SCENE {
+        HP_BAR(player, hp: 1);
+        ABILITY_POPUP(player, ABILITY_NEVER_GIVE_UP);
+        HP_BAR(player, hp: 100);
+        HP_BAR(player, hp: 0);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Lullaby uses 100 base accuracy and drains sleeping foes")
+{
+    PASSES_RANDOMLY(100, 100, RNG_ACCURACY);
+    GIVEN {
+        PLAYER(SPECIES_JIGGLYPUFF_MARKER);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_SING); }
+    } SCENE {
+        ABILITY_POPUP(player, ABILITY_LULLABY);
+        HP_BAR(opponent);
+    } THEN {
+        EXPECT_EQ(opponent->hp, opponent->maxHP - opponent->maxHP / 8);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Jokester gives status priority and a 30 percent flinch")
+{
+    PASSES_RANDOMLY(3, 10, RNG_STENCH);
+    GIVEN {
+        PLAYER(SPECIES_HAUNTER_JOKER) { Speed(10); }
+        OPPONENT(SPECIES_RATTATA) { Speed(100); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_GROWL); MOVE(opponent, MOVE_TAIL_WHIP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_GROWL, player);
+        MESSAGE("The opposing Rattata flinched and couldn't move!");
+    }
+}

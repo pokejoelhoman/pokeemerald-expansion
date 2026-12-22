@@ -1186,6 +1186,65 @@ TEST("Kanto run: every enabled special matches its saved recruit and fixed slot"
     EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
 }
 
+TEST("Kanto run: one quarter of seeds schedule a single special among three wild slots")
+{
+    u32 hits[SPECIAL_COUNT] = {};
+    for (u32 seed = 1; seed <= 2048; seed++)
+    {
+        RUN.seed = seed;
+        RUN.phase = RUN_WILD;
+        RunSeedWild();
+        u32 id = RUN.special;
+        EXPECT(id < SPECIAL_COUNT);
+        hits[id]++;
+        u32 slots = RUN.wildSlots;
+        RunSeedWild();
+        EXPECT_EQ(RUN.special, id);
+        EXPECT_EQ(RUN.wildSlots, slots);
+        EXPECT_EQ(__builtin_popcount(slots), 3);
+        u32 count = 0;
+        for (RUN.floor = 2; RUN.floor <= RUN_END; RUN.floor++)
+        {
+            if (!RunCurrentSpecial())
+                continue;
+            EXPECT(RunHasWildEncounter(RUN.floor));
+            EXPECT_EQ(RUN.floor, RunSpecialFloor(id));
+            count++;
+        }
+        EXPECT_EQ(count, id != SPECIAL_NONE);
+    }
+    // Broad distribution checks over fixed seeds catch bias and unreachable slots.
+    EXPECT(hits[SPECIAL_NONE] > 1450 && hits[SPECIAL_NONE] < 1620);
+    for (u32 i = 1; i < SPECIAL_COUNT; i++)
+        EXPECT(hits[i] >= 15 && hits[i] <= 75);
+}
+
+TEST("Kanto run: special evolutions retain their identity and locked Surf stays exclusive to Puka")
+{
+    const u16 paths[][3] = {
+        {SPECIES_PIKACHU_ASH, ITEM_THUNDER_STONE, SPECIES_RAICHU_ASH},
+        {SPECIES_PIKACHU_PUKA, ITEM_THUNDER_STONE, SPECIES_RAICHU_PUKA},
+        {SPECIES_JIGGLYPUFF_MARKER, ITEM_MOON_STONE, SPECIES_WIGGLYTUFF_MARKER},
+        {SPECIES_HAUNTER_JOKER, ITEM_LINKING_CORD, SPECIES_GENGAR_JOKER},
+        {SPECIES_SQUIRTLE_SQUAD, ITEM_NONE, SPECIES_WARTORTLE_SQUAD},
+        {SPECIES_WARTORTLE_SQUAD, ITEM_NONE, SPECIES_BLASTOISE_SQUAD},
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(paths); i++)
+    {
+        bool32 cancel = TRUE;
+        struct Pokemon mon;
+        CreateMon(&mon, paths[i][0], 40, 1, OTID_STRUCT_PLAYER_ID);
+        u32 to = GetEvolutionTargetSpecies(&mon, paths[i][1] ? EVO_MODE_ITEM_USE : EVO_MODE_NORMAL,
+                                           paths[i][1], NULL, &cancel, CHECK_EVO);
+        EXPECT_EQ(to, paths[i][2]);
+        EXPECT_EQ(GetMonAbility(&mon), GetSpeciesAbility(to, 0));
+    }
+    EXPECT(RunLockedMove(SPECIES_PIKACHU_PUKA, MOVE_SURF));
+    EXPECT(RunLockedMove(SPECIES_RAICHU_PUKA, MOVE_SURF));
+    EXPECT(!RunLockedMove(SPECIES_PIKACHU_ASH, MOVE_SURF));
+    EXPECT(!RunLockedMove(SPECIES_PIKACHU_PUKA, MOVE_AGILITY));
+}
+
 // The battle DSL redefines PARAMETRIZE for battle scenarios.
 #include "test/battle.h"
 
@@ -1305,5 +1364,97 @@ SINGLE_BATTLE_TEST("Kanto run: Jokester gives status priority and a 30 percent f
     } SCENE {
         ANIMATION(ANIM_TYPE_MOVE, MOVE_GROWL, player);
         MESSAGE("The opposing Rattata flinched and couldn't move!");
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Squirtle Squad boosts Water and Dark but leaves Normal alone", s16 damage)
+{
+    enum Species species = SPECIES_NONE;
+    enum Move move = MOVE_NONE;
+    const u16 moves[] = {MOVE_SURF, MOVE_BITE, MOVE_TACKLE};
+    for (u32 j = 0; j < ARRAY_COUNT(moves); j++)
+    {
+        PARAMETRIZE { species = SPECIES_SQUIRTLE; move = moves[j]; }
+        PARAMETRIZE { species = SPECIES_SQUIRTLE_SQUAD; move = moves[j]; }
+    }
+    GIVEN {
+        PLAYER(species);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_GT(results[1].damage, results[0].damage);
+        EXPECT_GT(results[3].damage, results[2].damage);
+        EXPECT_EQ(results[4].damage, results[5].damage);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Titanic reduces neutral attack damage by a quarter", s16 damage)
+{
+    enum Species species;
+    PARAMETRIZE { species = SPECIES_TENTACRUEL; }
+    PARAMETRIZE { species = SPECIES_TENTACRUEL_GIANT; }
+    GIVEN {
+        PLAYER(SPECIES_SNORLAX);
+        OPPONENT(species);
+    } WHEN {
+        TURN { MOVE(player, MOVE_BODY_SLAM); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_MUL_EQ(results[0].damage, Q_4_12(0.75), results[1].damage);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Lullaby Sing still checks accuracy stages")
+{
+    PASSES_RANDOMLY(75, 100, RNG_ACCURACY);
+    GIVEN {
+        PLAYER(SPECIES_JIGGLYPUFF_MARKER);
+        OPPONENT(SPECIES_RATTATA);
+    } WHEN {
+        TURN { MOVE(opponent, MOVE_SAND_ATTACK); }
+        TURN { MOVE(player, MOVE_SING); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_SING, player);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Soundproof still blocks Lullaby Sing")
+{
+    GIVEN {
+        PLAYER(SPECIES_JIGGLYPUFF_MARKER);
+        OPPONENT(SPECIES_VOLTORB) { Ability(ABILITY_SOUNDPROOF); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SING); }
+    } THEN {
+        EXPECT_EQ(opponent->hp, opponent->maxHP);
+        EXPECT_EQ(opponent->status1, STATUS1_NONE);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Jokester respects Inner Focus")
+{
+    GIVEN {
+        PLAYER(SPECIES_HAUNTER_JOKER);
+        OPPONENT(SPECIES_DRAGONITE) { Ability(ABILITY_INNER_FOCUS); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_GROWL, WITH_RNG(RNG_STENCH, TRUE)); MOVE(opponent, MOVE_TAIL_WHIP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_TAIL_WHIP, opponent);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Jokester cannot flinch a foe after missing Hypnosis")
+{
+    GIVEN {
+        PLAYER(SPECIES_HAUNTER_JOKER);
+        OPPONENT(SPECIES_RATTATA);
+    } WHEN {
+        TURN { MOVE(player, MOVE_HYPNOSIS, hit: FALSE); MOVE(opponent, MOVE_TAIL_WHIP); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_TAIL_WHIP, opponent);
     }
 }

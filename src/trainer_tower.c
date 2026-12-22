@@ -364,8 +364,15 @@ void CallTrainerTowerFunc(void)
 
 u8 GetTrainerTowerOpponentClass(void)
 {
-    if (RunCurrentSpecial())
-        return TRAINER_CLASS_BOSS_FRLG;
+    switch (RunCurrentSpecial())
+    {
+    case SPECIAL_PIKA: return TRAINER_CLASS_PKMN_TRAINER_1;
+    case SPECIAL_GOLDIE: return TRAINER_CLASS_FISHERMAN_FRLG;
+    case SPECIAL_PUKA: return TRAINER_CLASS_SWIMMER_M_FRLG;
+    case SPECIAL_CHAMP: return TRAINER_CLASS_BLACK_BELT_FRLG;
+    case SPECIAL_NONE: break;
+    default: return TRAINER_CLASS_BOSS_FRLG;
+    }
     if (gRunOpponent == SLEEPER || gRunOpponent == GHOST_BOSS || gRunOpponent == BIRDS || gRunOpponent == FINAL_BOSS)
         return TRAINER_CLASS_BOSS_FRLG;
     return gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerClass;

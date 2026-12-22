@@ -893,3 +893,50 @@ TEST("Kanto run: gauntlet anchors stay fixed while partners and attacks rotate")
     EXPECT(changed & 64);
     if (floor <= 26) EXPECT_EQ(changed & 63, 24);
 }
+
+TEST("Kanto run: all 151 species roll only usable FireRed abilities, including on old saves")
+{
+    u32 pairs = 0;
+    for (u32 species = SPECIES_BULBASAUR; species <= SPECIES_MEW; species++)
+    {
+        u32 first = GetSpeciesAbility(species, 0);
+        u32 second = GetSpeciesAbility(species, 1);
+        EXPECT(first != ABILITY_NONE && first < ABILITIES_COUNT_GEN3);
+        EXPECT(second < ABILITIES_COUNT_GEN3 && second != first);
+        EXPECT_EQ(GetSpeciesAbility(species, 2), ABILITY_NONE);
+        pairs += second != ABILITY_NONE;
+        for (u32 slot = 0; slot < NUM_ABILITY_SLOTS; slot++)
+        {
+            u32 ability = GetAbilityBySpecies(species, slot);
+            EXPECT_EQ(ability, slot == 1 && second ? second : first);
+            EXPECT_EQ(ability == ABILITY_RUN_AWAY, species == SPECIES_EEVEE);
+            EXPECT(ability != ABILITY_ILLUMINATE && ability != ABILITY_STENCH && ability != ABILITY_LIGHTNING_ROD);
+        }
+    }
+    EXPECT_EQ(pairs, 40);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_KANGASKHAN, 1), ABILITY_EARLY_BIRD);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_MR_MIME, 1), ABILITY_SOUNDPROOF);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_RATTATA, 0), ABILITY_GUTS);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_RATICATE, 1), ABILITY_GUTS);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_PONYTA, 0), ABILITY_FLASH_FIRE);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_DODUO, 0), ABILITY_EARLY_BIRD);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_MUK, 0), ABILITY_STICKY_HOLD);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_STARMIE, 0), ABILITY_NATURAL_CURE);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_MAROWAK, 1), ABILITY_ROCK_HEAD);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_RHYHORN, 0), ABILITY_ROCK_HEAD);
+    EXPECT_EQ(GetAbilityBySpecies(SPECIES_MEOWTH, 0), ABILITY_PICKUP);
+}
+
+TEST("Kanto run: both useful Growlithe abilities remain available through evolution")
+{
+    struct Pokemon mon;
+    for (u32 pid = 2; pid <= 3; pid++)
+    {
+        CreateMon(&mon, SPECIES_GROWLITHE, 15, pid, OTID_STRUCT_PLAYER_ID);
+        u32 ability = pid & 1 ? ABILITY_FLASH_FIRE : ABILITY_INTIMIDATE;
+        EXPECT_EQ(GetMonAbility(&mon), ability);
+        u16 evolved = SPECIES_ARCANINE;
+        SetMonData(&mon, MON_DATA_SPECIES, &evolved);
+        EXPECT_EQ(GetMonAbility(&mon), ability);
+    }
+}

@@ -3212,9 +3212,30 @@ enum Type GetSpeciesType(enum Species species, u8 slot)
     return gSpeciesInfo[SanitizeSpeciesId(species)].types[slot];
 }
 
+static bool32 IsKantoRunAbility(enum Ability ability)
+{
+    // No wild encounters, fleeing or doubles. Lightning Rod only redirects in Gen 3.
+    return ability != ABILITY_NONE && ability < ABILITIES_COUNT_GEN3
+        && ability != ABILITY_RUN_AWAY && ability != ABILITY_ILLUMINATE
+        && ability != ABILITY_STENCH && ability != ABILITY_LIGHTNING_ROD;
+}
+
 enum Ability GetSpeciesAbility(enum Species species, u8 slot)
 {
-    return gSpeciesInfo[SanitizeSpeciesId(species)].abilities[slot];
+    species = SanitizeSpeciesId(species);
+    const enum Ability *abilities = gSpeciesInfo[species].abilities;
+    if (species > SPECIES_MEW)
+        return abilities[slot];
+
+    // Expose a single valid choice in slot zero. GetAbilityBySpecies also
+    // falls back to it for existing partners saved with a now-empty slot.
+    if (slot >= NUM_NORMAL_ABILITY_SLOTS)
+        return ABILITY_NONE;
+    if (!IsKantoRunAbility(abilities[1]) || abilities[0] == abilities[1])
+        return slot == 0 ? abilities[0] : ABILITY_NONE; // Includes Eevee's sole Run Away.
+    if (!IsKantoRunAbility(abilities[0]))
+        return slot == 0 ? abilities[1] : ABILITY_NONE;
+    return abilities[slot];
 }
 
 u32 GetSpeciesBaseHP(enum Species species)

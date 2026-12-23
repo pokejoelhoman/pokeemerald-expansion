@@ -361,7 +361,7 @@ TEST("Kanto run: offers, trainers and bosses use the same 1 in 512 shiny cutoff"
             EXPECT_EQ(GetMonData(mon, field), 31);
 }
 
-TEST("Kanto run: held reward bonuses include reserves and count each item once")
+TEST("Kanto run: held reward bonuses stack additively across the whole party")
 {
     RunStart();
     TEAM_SIZE = PARTY_SIZE;
@@ -371,16 +371,17 @@ TEST("Kanto run: held reward bonuses include reserves and count each item once")
         CreateMon(&TEAM[i], SPECIES_PIKACHU, 10, i, OTID_STRUCT_PLAYER_ID);
         SetMonData(&TEAM[i], MON_DATA_HELD_ITEM, &items[i]);
     }
-    EXPECT_EQ(RunHeldBonuses(), RUN_AMULET_COIN | RUN_EXP_SHARE | RUN_MACHO_BRACE);
+    struct RunBonuses bonuses = RunHeldBonuses();
+    bonuses.payDay = TRUE;
     gRunOpponent = HIKER;
     RUN.floor = 12;
-    struct RunRewards rewards = RunCalculateRewards(RunHeldBonuses() | RUN_PAY_DAY);
+    struct RunRewards rewards = RunCalculateRewards(bonuses);
     EXPECT_EQ(rewards.baseMoney, 1440);
-    EXPECT_EQ(rewards.moneyPercent, 30);
-    EXPECT_EQ(rewards.money, 1872);
-    EXPECT_EQ(rewards.xpPercent, 10);
+    EXPECT_EQ(rewards.moneyPercent, 45);
+    EXPECT_EQ(rewards.money, 2088);
+    EXPECT_EQ(rewards.xpPercent, 20);
     EXPECT_EQ(rewards.baseXp, RunXP(13) - RunXP(12));
-    EXPECT_EQ(rewards.xp, rewards.baseXp + rewards.baseXp / 10);
+    EXPECT_EQ(rewards.xp, rewards.baseXp * 120 / 100);
     EXPECT_EQ(rewards.evGain, 28);
     EXPECT_EQ(rewards.stat, STAT_DEF);
     RUN.evs[rewards.stat] += rewards.evGain;
@@ -388,26 +389,50 @@ TEST("Kanto run: held reward bonuses include reserves and count each item once")
     EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_DEF_EV), 28);
 }
 
+TEST("Kanto run: each additional holder adds the same base bonus up to six copies")
+{
+    RunStart();
+    RUN.floor = 10;
+    gRunOpponent = BROCK;
+    const u16 items[] = {ITEM_EXP_SHARE, ITEM_AMULET_COIN, ITEM_MACHO_BRACE};
+    for (u32 i = 0; i < PARTY_SIZE; i++)
+        CreateMon(&TEAM[i], SPECIES_PIKACHU, 20, i, OTID_STRUCT_PLAYER_ID);
+    for (u32 item = 0; item < ARRAY_COUNT(items); item++)
+    {
+        for (u32 i = 0; i < PARTY_SIZE; i++)
+        {
+            TEAM_SIZE = i + 1;
+            SetMonData(&TEAM[i], MON_DATA_HELD_ITEM, &items[item]);
+            struct RunBonuses bonuses = RunHeldBonuses();
+            bonuses.payDay = TRUE;
+            struct RunRewards r = RunCalculateRewards(bonuses);
+            EXPECT_EQ(r.xpPercent, items[item] == ITEM_EXP_SHARE ? 10 * TEAM_SIZE : 0);
+            EXPECT_EQ(r.moneyPercent, 15 + (items[item] == ITEM_AMULET_COIN ? 15 * TEAM_SIZE : 0));
+            EXPECT_EQ(r.evGain, items[item] == ITEM_MACHO_BRACE ? 20 * (1 + TEAM_SIZE) : 20);
+        }
+    }
+}
+
 TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both bank caps")
 {
     RunStart();
     RUN.floor = 10;
     gRunOpponent = BROCK;
-    struct RunRewards normal = RunCalculateRewards(0);
+    struct RunRewards normal = RunCalculateRewards((struct RunBonuses){});
     EXPECT_EQ(normal.money, 2600);
     EXPECT_EQ(normal.xp, normal.baseXp);
     EXPECT_EQ(normal.evGain, 20);
-    EXPECT_EQ(RunCalculateRewards(RUN_AMULET_COIN).money, 2990);
-    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY).money, 2990);
-    EXPECT_EQ(RunCalculateRewards(RUN_PAY_DAY | RUN_AMULET_COIN).money, 3380);
-    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 40);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.amuletCoins = 1}).money, 2990);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.payDay = TRUE}).money, 2990);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.payDay = TRUE, .amuletCoins = 1}).money, 3380);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.machoBraces = 1}).evGain, 40);
     RUN.evs[STAT_DEF] = 250;
-    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 5);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.machoBraces = 1}).evGain, 5);
     RUN.evs[STAT_HP] = 255;
     RUN.evs[STAT_ATK] = 3;
-    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 2);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.machoBraces = 1}).evGain, 2);
     RUN.evs[STAT_ATK] = 5;
-    EXPECT_EQ(RunCalculateRewards(RUN_MACHO_BRACE).evGain, 0);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.machoBraces = 1}).evGain, 0);
 }
 
 TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
@@ -420,7 +445,7 @@ TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
     for (u32 i = 0; i < TEAM_SIZE; i++)
         CreateMon(&TEAM[i], SPECIES_PIKACHU, 20, i, OTID_STRUCT_PLAYER_ID);
     SetMonData(&TEAM[1], MON_DATA_HELD_ITEM, &item);
-    u32 bonuses = RunHeldBonuses();
+    struct RunBonuses bonuses = RunHeldBonuses();
     struct RunRewards rewards = RunCalculateRewards(bonuses);
     EXPECT_EQ(RunSlotXp(&rewards, bonuses, 0), rewards.baseXp);
     EXPECT_EQ(RunSlotXp(&rewards, bonuses, 1), rewards.baseXp * 120 / 100);
@@ -438,10 +463,10 @@ TEST("Kanto run: Pickup requires an empty slot and gives reproducible consumable
     RunStart();
     TEAM_SIZE = 1;
     CreateMon(&TEAM[0], SPECIES_MEOWTH, 10, 0, OTID_STRUCT_PLAYER_ID);
-    EXPECT(RunHeldBonuses() & RUN_PICKUP);
+    EXPECT(RunHeldBonuses().pickup);
     u16 item = ITEM_ORAN_BERRY;
     SetMonData(&TEAM[0], MON_DATA_HELD_ITEM, &item);
-    EXPECT_EQ(RunHeldBonuses() & RUN_PICKUP, 0);
+    EXPECT_EQ(RunHeldBonuses().pickup, 0);
     RUN.seed = 123;
     u32 finds = 0;
     for (u32 i = 1; i <= 30; i++)

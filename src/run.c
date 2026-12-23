@@ -43,7 +43,8 @@ enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
     u16 pic, newMove, prize;
-    u32 bonuses, target[PARTY_SIZE];
+    struct RunBonuses bonuses;
+    u32 target[PARTY_SIZE];
     struct RunRewards rewards;
     u32 earned[PARTY_SIZE];
     bool8 stats, team, dirty;
@@ -345,21 +346,21 @@ static const u32 *Growth(struct Pokemon *mon)
 
 // Snapshot equipment before battle so switching, fainting and item changes
 // cannot remove a bonus or grant a second copy of it.
-u32 RunHeldBonuses(void)
+struct RunBonuses RunHeldBonuses(void)
 {
-    u32 bonuses = 0;
+    struct RunBonuses bonuses = {};
     for (u32 i = 0; i < TEAM_SIZE; i++)
     {
         switch (GetMonData(&TEAM[i], MON_DATA_HELD_ITEM))
         {
         case ITEM_NONE:
             if (GetMonAbility(&TEAM[i]) == ABILITY_PICKUP)
-                bonuses |= RUN_PICKUP;
+                bonuses.pickup = TRUE;
             break;
-        case ITEM_LUCKY_EGG: bonuses |= RUN_LUCKY_EGG_0 << i; break;
-        case ITEM_AMULET_COIN: bonuses |= RUN_AMULET_COIN; break;
-        case ITEM_EXP_SHARE: bonuses |= RUN_EXP_SHARE; break;
-        case ITEM_MACHO_BRACE: bonuses |= RUN_MACHO_BRACE; break;
+        case ITEM_LUCKY_EGG: bonuses.luckyEggMask |= 1u << i; break;
+        case ITEM_AMULET_COIN: bonuses.amuletCoins++; break;
+        case ITEM_EXP_SHARE: bonuses.expShares++; break;
+        case ITEM_MACHO_BRACE: bonuses.machoBraces++; break;
         }
     }
     return bonuses;
@@ -367,29 +368,27 @@ u32 RunHeldBonuses(void)
 
 #define LUCKY_EGG_PERCENT 20
 
-u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot)
+u32 RunSlotXp(const struct RunRewards *rewards, struct RunBonuses bonuses, u32 slot)
 {
-    if (bonuses & (RUN_LUCKY_EGG_0 << slot))
+    if (bonuses.luckyEggMask & (1u << slot))
         return rewards->baseXp * (100 + rewards->xpPercent + LUCKY_EGG_PERCENT) / 100;
     return rewards->xp;
 }
 
 void RunRecordPayDay(void)
 {
-    UI.bonuses |= RUN_PAY_DAY;
+    UI.bonuses.payDay = TRUE;
 }
 
-struct RunRewards RunCalculateRewards(u32 bonuses)
+struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
 {
     struct RunRewards rewards = {};
     bool32 boss = gRunOpponent >= BROCK;
     rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
     rewards.baseMoney = (600 + RUN.floor * 70) * (boss ? 2 : 1);
-    if (bonuses & RUN_EXP_SHARE)
-        rewards.xpPercent = 10;
-    if (bonuses & RUN_AMULET_COIN)
-        rewards.moneyPercent += 15;
-    if (bonuses & RUN_PAY_DAY)
+    rewards.xpPercent = 10 * bonuses.expShares;
+    rewards.moneyPercent = 15 * bonuses.amuletCoins;
+    if (bonuses.payDay)
         rewards.moneyPercent += 15;
     rewards.xp = rewards.baseXp * (100 + rewards.xpPercent) / 100;
     rewards.money = rewards.baseMoney * (100 + rewards.moneyPercent) / 100;
@@ -398,9 +397,7 @@ struct RunRewards RunCalculateRewards(u32 bonuses)
     for (u32 i = 0; i < NUM_STATS; i++)
         total += RUN.evs[i];
     rewards.stat = gRunOpponents[gRunOpponent].stat;
-    u32 gain = boss ? 20 : 14;
-    if (bonuses & RUN_MACHO_BRACE)
-        gain *= 2;
+    u32 gain = (boss ? 20 : 14) * (1 + bonuses.machoBraces);
     if (total < 510)
         rewards.evGain = min(gain, min(510 - total, 255u - RUN.evs[rewards.stat]));
     return rewards;
@@ -497,7 +494,7 @@ static void Pay(void)
     UI.prize = gRunOpponents[id].item;
     if (UI.prize)
         AddBagItem(UI.prize, 1);
-    UI.pickup = (UI.bonuses & RUN_PICKUP) ? RunPickupItem() : ITEM_NONE;
+    UI.pickup = UI.bonuses.pickup ? RunPickupItem() : ITEM_NONE;
     if (UI.pickup != ITEM_NONE && !AddBagItem(UI.pickup, 1))
         UI.pickup = ITEM_NONE;
     if (RUN.floor == RUN_END)
@@ -781,10 +778,10 @@ static const u8 *ItemEffect(u32 item)
     case ITEM_BRIGHT_POWDER: return T("Reduces the accuracy of\nincoming moves by 10%.");
     case ITEM_WHITE_HERB: return T("Clears the holder's lowered\nstats once.");
     case ITEM_MENTAL_HERB: return T("Cures the holder's\ninfatuation once.");
-    case ITEM_AMULET_COIN: return T("+15% prize money, even if\nthe holder stays on the bench.");
+    case ITEM_AMULET_COIN: return T("+15% prize money per holder,\neven on the bench.");
     case ITEM_LUCKY_EGG: return T("+20% battle EXP for the\nholder only.");
-    case ITEM_EXP_SHARE: return T("+10% battle EXP for the\nentire party.");
-    case ITEM_MACHO_BRACE: return T("Doubles shared EV gains.\nHalves the holder's Speed.");
+    case ITEM_EXP_SHARE: return T("+10% party EXP per holder,\neven on the bench.");
+    case ITEM_MACHO_BRACE: return T("+100% team EVs per holder.\nHalves the holder's Speed.");
     default:
         StringCopy(gStringVar1, gTypesInfo[GetItemSecondaryId(item)].name);
         StringAppend(gStringVar1, T("-type moves gain 10% power."));
@@ -1111,7 +1108,7 @@ static void Draw(void)
                 Number(100, y, UI.earned[i]);
                 if (UI.earned[i] < RunSlotXp(r, UI.bonuses, i))
                     Print(155, y, T("Lv. 100"));
-                else if (UI.bonuses & (RUN_LUCKY_EGG_0 << i))
+                else if (UI.bonuses.luckyEggMask & (1u << i))
                     Print(155, y, T("{COLOR BLUE}Lucky Egg"));
             }
             break;
@@ -1125,7 +1122,7 @@ static void Draw(void)
         DrawRewardLine(y, T("Party EXP"), r->baseXp, r->xpPercent, r->xp, FALSE);
         for (u32 i = 0; i < TEAM_SIZE; i++)
         {
-            if (UI.bonuses & (RUN_LUCKY_EGG_0 << i))
+            if (UI.bonuses.luckyEggMask & (1u << i))
             {
                 y += 17;
                 DrawRewardLine(y, T("Egg EXP"), r->baseXp, r->xpPercent + LUCKY_EGG_PERCENT, RunSlotXp(r, UI.bonuses, i), FALSE);
@@ -1139,8 +1136,11 @@ static void Draw(void)
         Print(66, y, stats[r->stat]);
         Print(111, y, T("+"));
         Number(119, y, r->evGain);
-        if (UI.bonuses & RUN_MACHO_BRACE)
-            Print(144, y, T("Macho Brace"));
+        if (UI.bonuses.machoBraces)
+        {
+            Print(144, y, T("Brace x"));
+            Number(190, y, UI.bonuses.machoBraces);
+        }
         if (UI.prize)
         {
             y += 17;

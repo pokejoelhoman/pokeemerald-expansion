@@ -93,16 +93,16 @@ Use **Up/Down** to scroll, **Left/Right** to jump five moves, **R** to compare s
 
 ## Victory bonuses
 
-Equip reward items before battle. Party-wide bonuses count once even if several partners hold the same item. The holder can stay on the bench or faint.
+Equip reward items before battle. Each equipped copy adds its bonus to the base reward. The holder can stay on the bench or faint.
 
 | Bonus | Effect on a win |
 | --- | --- |
-| Amulet Coin | Adds 15% to prize money. |
-| Pay Day | Adds 15% to prize money if either side uses it, once per fight. With Amulet Coin the total bonus is 30%. |
-| Exp. Share | Adds 10% to each party member’s battle EXP. Rare Candies are unaffected. |
+| Amulet Coin | Adds 15% to prize money per holder. |
+| Pay Day | Adds 15% to prize money if either side uses it, once per fight. With two Amulet Coins the total bonus is 45%. |
+| Exp. Share | Adds 10% to party EXP per holder. Three copies give everyone +30%. Rare Candies are unaffected. |
 | Lucky Egg | Adds 20% battle EXP for the holder only. With Exp. Share on another partner the holder gets +30% and everyone else gets +10%. |
 | Pickup | If at least one partner with Pickup starts empty-handed, the team has a 10% chance per win to find a healing item or berry for the bag. |
-| Macho Brace | Doubles the shared EV deposit to 28 for a normal fight or 40 for a boss, subject to the usual caps. The holder’s Speed is halved in battle. |
+| Macho Brace | Each holder adds another 14 EVs for a normal fight or 20 for a boss. Three copies give 56 or 80 EVs total, subject to the usual caps. The holder’s Speed is halved in battle. |
 
 Percentages apply to the base award, including the higher boss payout. The game rounds down once. The victory screen shows the calculation and the actual EV deposit. Press **R** to see each partner’s EXP gain after the level 100 cap.
 

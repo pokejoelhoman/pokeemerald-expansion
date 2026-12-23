@@ -37,19 +37,16 @@ void RunStart(void);
 void RunContinue(void);
 void RunField(void);
 void RunBattleReturn(void);
-enum RunBonus {
-    RUN_AMULET_COIN = 1 << 0,
-    RUN_EXP_SHARE = 1 << 1,
-    RUN_MACHO_BRACE = 1 << 2,
-    RUN_PAY_DAY = 1 << 3,
-    RUN_PICKUP = 1 << 4,
-    RUN_LUCKY_EGG_0 = 1 << 5, // One bit per party slot from here up.
+struct RunBonuses {
+    u8 amuletCoins, expShares, machoBraces;
+    u8 luckyEggMask;
+    bool8 payDay, pickup;
 };
 struct RunRewards {
     u32 baseXp, xp, baseMoney, money;
     u8 xpPercent, moneyPercent, evGain, stat;
 };
-u32 RunHeldBonuses(void);
+struct RunBonuses RunHeldBonuses(void);
 #define RUN_TUTOR_CAPACITY 96
 enum TutorSource { TUTOR_LEVEL, TUTOR_EGG, TUTOR_NPC, TUTOR_SPECIAL };
 struct RunTutorList
@@ -61,9 +58,9 @@ struct RunTutorList
 void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list);
 bool32 RunTeachMove(u32 slot, u32 move, u32 moveSlot);
 u32 RunPickupItem(void);
-u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot);
+u32 RunSlotXp(const struct RunRewards *rewards, struct RunBonuses bonuses, u32 slot);
 void RunRecordPayDay(void);
-struct RunRewards RunCalculateRewards(u32 bonuses);
+struct RunRewards RunCalculateRewards(struct RunBonuses bonuses);
 u16 RunSetupMusic(void);
 u16 RunBattleMusic(u32 opponent);
 void RunLaunch(void);

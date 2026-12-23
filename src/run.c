@@ -113,6 +113,23 @@ u16 RunSetupMusic(void)
     return Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(map), MAP_NUM(map))->music;
 }
 
+// PREP stays active while the native party, summary and bag menus take over.
+u16 RunMenuMusic(void)
+{
+    switch (UI.screen)
+    {
+    case PREP:
+    case CONFIRM:
+    case REWARD:
+    case ITEM_PICK:
+    case ITEM_RECEIPT:
+    case RETURNED_ITEM:
+        return RunSetupMusic();
+    default:
+        return MUS_NONE;
+    }
+}
+
 u16 RunBattleMusic(u32 opponent)
 {
     if ((opponent >= BROCK && opponent <= VIRIDIAN) || (opponent >= LORELEI && opponent <= LANCE))

@@ -571,6 +571,32 @@ TEST("Kanto run: setup follows the shuffled preview and battle music follows the
     }
 }
 
+TEST("Kanto run: setup music follows each boss only during preparation")
+{
+    RunStart();
+    EXPECT_EQ(RunMenuMusic(), MUS_NONE);
+    RUN.phase = RUN_PREP;
+    RunContinue();
+    for (u32 boss = BROCK; boss <= GHOST_BOSS; boss++)
+    {
+        RUN.bosses[0] = boss;
+        EXPECT_EQ(RunMenuMusic(), RunSetupMusic());
+    }
+    RUN.phase = RUN_REWARD;
+    RunContinue();
+    for (u32 floor = RUN_GAUNTLET; floor <= RUN_END; floor++)
+    {
+        RUN.floor = floor;
+        EXPECT_EQ(RunMenuMusic(), RunSetupMusic());
+    }
+    RUN.phase = RUN_READY;
+    RunContinue();
+    EXPECT_EQ(RunMenuMusic(), MUS_NONE);
+    RUN.phase = RUN_WILD;
+    RunContinue();
+    EXPECT_EQ(RunMenuMusic(), MUS_NONE);
+}
+
 TEST("Kanto run: lab and Mart themes give way to the boss theme on the return warp")
 {
     struct WarpData lab = {.mapGroup = MAP_GROUP(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB), .mapNum = MAP_NUM(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB)};

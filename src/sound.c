@@ -5,6 +5,7 @@
 #include "m4a.h"
 #include "main.h"
 #include "overworld.h"
+#include "run.h"
 #include "pokemon.h"
 #include "constants/cries.h"
 #include "constants/songs.h"
@@ -70,12 +71,24 @@ void MapMusicMain(void)
     switch (sMapMusicState)
     {
     case 0:
+    case 2:
+    {
+        // Check the actual player even when the cached map song is still correct.
+        // StartOrChange leaves a playing track at its current position.
+        u16 music = RunMenuMusic();
+        if (music != MUS_NONE && !gDisableMusic && !gMain.inBattle
+            && !sFanfareCounter && IsFanfareTaskInactive())
+        {
+            sCurrentMapMusic = music;
+            sMapMusicState = 2;
+            m4aSongNumStartOrChange(music);
+        }
         break;
+    }
     case 1:
         sMapMusicState = 2;
         PlayBGM(sCurrentMapMusic);
         break;
-    case 2:
     case 3:
     case 4:
         break;

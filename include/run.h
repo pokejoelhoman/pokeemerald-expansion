@@ -62,6 +62,7 @@ u32 RunSlotXp(const struct RunRewards *rewards, struct RunBonuses bonuses, u32 s
 void RunRecordPayDay(void);
 struct RunRewards RunCalculateRewards(struct RunBonuses bonuses);
 u16 RunSetupMusic(void);
+u16 RunMenuMusic(void);
 u16 RunBattleMusic(u32 opponent);
 void RunLaunch(void);
 u8 RunPortrait(u32 opponent, u32 trainer);

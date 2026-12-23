@@ -1,11 +1,13 @@
 #include "global.h"
 #include "battle.h"
 #include "battle_main.h"
+#include "credits_frlg.h"
 #include "data.h"
 #include "event_data.h"
 #include "event_object_movement.h"
 #include "evolution_scene.h"
 #include "field_screen_effect.h"
+#include "hall_of_fame_frlg.h"
 #include "item.h"
 #include "item_menu.h"
 #include "main_menu.h"
@@ -28,6 +30,7 @@
 #include "trainer_pokemon_sprites.h"
 #include "constants/abilities.h"
 #include "constants/characters.h"
+#include "constants/game_stat.h"
 #include "constants/items.h"
 #include "constants/maps.h"
 #include "constants/songs.h"
@@ -330,6 +333,8 @@ static bool32 Save(void)
     return TRUE;
 }
 
+static void Pay(void);
+
 void RunBattleReturn(void)
 {
     if (RUN.phase == RUN_WILD)
@@ -345,9 +350,25 @@ void RunBattleReturn(void)
             return;
         }
     }
-    Go(gBattleOutcome == B_OUTCOME_WON ? SETTLE : FINISH);
-    if (UI.screen == FINISH)
+    if (gBattleOutcome != B_OUTCOME_WON)
+    {
         RUN.phase = RUN_LOST;
+        Go(FINISH);
+    }
+    else if (RUN.floor == RUN_END)
+    {
+        // Preserve the winning lineup at its battle levels. Pay and save once.
+        UI.rewards = RunCalculateRewards(UI.bonuses);
+        Pay();
+        // The native ceremony saves both the completed run and its team.
+        gHasHallOfFameRecords = GetGameStat(GAME_STAT_ENTERED_HOF) != 0;
+        Go(RESULT);
+        ResetMapMusic();
+        SetMainCallback2(CB2_DoHallOfFameScreenFrlg);
+        return;
+    }
+    else
+        Go(SETTLE);
     SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
 }
 
@@ -401,7 +422,8 @@ struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
 {
     struct RunRewards rewards = {};
     bool32 boss = gRunOpponent >= BROCK;
-    rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
+    if (RUN.floor < RUN_END)
+        rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
     rewards.baseMoney = (600 + RUN.floor * 70) * (boss ? 2 : 1);
     rewards.xpPercent = 10 * bonuses.expShares;
     rewards.moneyPercent = 15 * bonuses.amuletCoins;
@@ -415,7 +437,7 @@ struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
         total += RUN.evs[i];
     rewards.stat = gRunOpponents[gRunOpponent].stat;
     u32 gain = (boss ? 20 : 14) * (1 + bonuses.machoBraces);
-    if (total < 510)
+    if (RUN.floor < RUN_END && total < 510)
         rewards.evGain = min(gain, min(510 - total, 255u - RUN.evs[rewards.stat]));
     return rewards;
 }
@@ -517,13 +539,11 @@ static void Pay(void)
     if (RUN.floor == RUN_END)
     {
         RUN.phase = RUN_WON;
+        return;
     }
-    else
-    {
-        // Advance once before saving. Retrying a save must never repeat Pay.
-        RUN.floor++;
-        RUN.phase = RunNextPhase(RUN.floor, FALSE);
-    }
+    // Advance once before saving. Retrying a save must never repeat Pay.
+    RUN.floor++;
+    RUN.phase = RunNextPhase(RUN.floor, FALSE);
     UI.reportSound = REPORT_SAVED;
     Go(SAVE_WIN);
 }
@@ -1130,7 +1150,7 @@ static void Draw(void)
             }
             break;
         }
-        const u8 *milestone = MilestoneText(RUN.phase == RUN_WON ? RUN.floor : RUN.floor - 1);
+        const u8 *milestone = MilestoneText(RUN.floor - 1);
         if (milestone != NULL)
             Print(4, 0, milestone);
         else
@@ -1264,12 +1284,23 @@ static void Draw(void)
         break;
     }
     case RESULT:
-        Print(4, 6, RUN.phase == RUN_WON ? T("{COLOR BLUE}Kanto complete!") : T("Your team has fainted."));
-        Print(4, 32, T("Battles won"));
-        Number(105, 32, RUN.floor - (RUN.phase == RUN_LOST));
         if (RUN.phase == RUN_WON)
-            Print(4, 60, T("Received the Master Ball!"));
-        Row(110, T("Continue"));
+        {
+            Print(4, 2, T("{COLOR BLUE}Congratulations, Champion!"));
+            Print(4, 24, T("And so, with 30 victories,"));
+            Print(4, 41, T("our heroes conquer Kanto!"));
+            Print(4, 61, T("Mewtwo may be Psychic,"));
+            Print(4, 78, T("but it never saw THAT coming!"));
+            Print(4, 99, T("{COLOR BLUE}You received the Master Ball!"));
+            Row(122, T("Continue"));
+        }
+        else
+        {
+            Print(4, 6, T("Your team has fainted."));
+            Print(4, 32, T("Battles won"));
+            Number(105, 32, RUN.floor - 1);
+            Row(110, T("Continue"));
+        }
         break;
     case REGION:
         Print(4, 10, T("Choose a region"));
@@ -1478,8 +1509,7 @@ static void SelectRow(u32 row)
         // The EXP bar sound loops until explicitly stopped, even after leaving.
         if (UI.reportSound == REPORT_EXP)
             m4aSongNumStop(SE_EXP);
-        if (RUN.phase == RUN_WON) Go(RESULT);
-        else if (RUN.phase == RUN_WILD) Go(LAUNCH);
+        if (RUN.phase == RUN_WILD) Go(LAUNCH);
         else
         {
             // Pay advanced the floor without a map load. Let any fanfare finish.

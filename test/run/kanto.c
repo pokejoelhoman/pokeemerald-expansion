@@ -435,6 +435,26 @@ TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both
     EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.machoBraces = 1}).evGain, 0);
 }
 
+TEST("Kanto run: Mewtwo awards the Master Ball without postgame training")
+{
+    RunStart();
+    RUN.floor = RUN_END;
+    RunGenerateEnemy();
+    EXPECT_EQ(gRunOpponent, FINAL_BOSS);
+    EXPECT_EQ(gRunOpponents[gRunOpponent].item, ITEM_MASTER_BALL);
+    struct RunBonuses bonuses = {.expShares = 3, .luckyEggMask = 1, .machoBraces = 2};
+    struct RunRewards rewards = RunCalculateRewards(bonuses);
+    EXPECT_EQ(rewards.baseXp, 0);
+    EXPECT_EQ(rewards.xp, 0);
+    EXPECT_EQ(RunSlotXp(&rewards, bonuses, 0), 0);
+    EXPECT_EQ(rewards.evGain, 0);
+    RUN.floor--;
+    RunGenerateEnemy();
+    rewards = RunCalculateRewards(bonuses);
+    EXPECT(rewards.xp > 0);
+    EXPECT(rewards.evGain > 0);
+}
+
 TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
 {
     RunStart();

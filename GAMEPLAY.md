@@ -148,7 +148,9 @@ Recruitment ends after battle 24. The six remaining fights have randomized moves
 | 27 · Mary | Alakazam, Lapras and Jolteon with one of Exeggutor, Venusaur or Starmie and one of Gengar, Ninetales or Jynx | Revive |
 | 28 · Legendary birds | Each knows its reliable and high-power elemental attacks, a Flying attack and a utility move | Full Restore |
 | 29 · Champion Blue | His starter determines the team variant | Full Restore |
-| 30 · Mewtwo | Psychic and three distinct coverage attacks | Master Ball and victory |
+| 30 · Mewtwo | Psychic and three distinct coverage attacks | Master Ball and Hall of Fame |
+
+Defeating Mewtwo sends your winning team straight to the Hall of Fame at their battle levels. The ceremony saves your victory. Press **A** on the Trainer portrait screen to see the final message and Master Ball reward.
 
 Oak raises six Pokémon to level 61. Every individual you passed over after a trainer or boss has an equal chance to join his team. If you skipped an offer, all three count. Wild Pokémon, starter offers and former teammates you released are excluded. Oak can have two of the same species if you passed over separate individuals. His Pokémon keep their personalities, IVs, shiny status and held items. They use natural level-up moves from their evolution lines. Eevee evolves into a random Kanto evolution.
 

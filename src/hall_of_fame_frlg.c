@@ -18,6 +18,7 @@
 #include "palette.h"
 #include "pc_screen_effect.h"
 #include "random.h"
+#include "run.h"
 #include "save.h"
 #include "scanline_effect.h"
 #include "sound.h"
@@ -341,7 +342,7 @@ static bool8 InitHallOfFameScreen(void)
         if (!gPaletteFade.active)
         {
             SetMainCallback2(CB2_HofIdle);
-            PlayBGM(MUS_HALL_OF_FAME);
+            PlayBGM(MUS_RG_HALL_OF_FAME);
             return FALSE;
         }
         break;
@@ -693,7 +694,10 @@ static void Task_Hof_HandleExit(u8 taskId)
         DestroyTask(taskId);
         FreeAllHoFMem();
 
-        SetWarpsToRollCredits();
+        if (RUN.version == RUN_VERSION && RUN.phase == RUN_WON)
+            SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
+        else
+            SetWarpsToRollCredits();
     }
 }
 

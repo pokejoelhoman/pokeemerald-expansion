@@ -61,7 +61,7 @@ Each featured partner has six perfect IVs, a nickname and a fixed nature. Specia
 | 4 | 14 | Doodles · Jigglypuff | Bold | Lullaby gives Sing 100 base accuracy and drains 1/8 of a sleeping foe’s max HP each turn. Learns Dream Eater at level 18 and Nightmare at 25. |
 | 5 | 17 | Pinky · Butterfree | Timid | Compound Eyes, Psychic, Sleep Powder and Stun Spore. |
 | 7 | 21 | Shades · Squirtle | Modest | Black Glasses and Hydro Pump. Squirtle Squad adds 25% to Water and Dark move power. |
-| 8 | 24 | Puka · Pikachu | Timid | Torrent and permanent Surf. |
+| 8 | 24 | Puka · Pikachu | Timid | Torrent and Surf. Only the Move Deleter can remove Surf. |
 | 11 | 31 | Jokester · Haunter | Timid | Status moves get +1 priority and a 30% chance to flinch a foe that hasn’t acted. |
 | 13 | 35 | Champ · Primeape | Jolly | Champion activates Focus Energy on entry. |
 | 14 | 38 | Colossus · Tentacruel | Bold | Barrier and Giga Drain. Titanic reduces normal attack damage by 25%. |
@@ -78,10 +78,18 @@ Selecting a category saves it immediately. Continue reopens that category with t
 | Choice | Effect |
 | --- | --- |
 | Item | Choose from a type booster, a battle or progression item, and a random third item from either group. All three are distinct. Highlight an item to see its effect. Every pick also gives you a random Berry. |
-| Level up | Give one partner one full level and carry over the exact EXP already earned toward the next level. EXP caps at level 100. |
+| Move Tutor / Deleter | Travel to Fuchsia City for one lesson and as many move deletions as you want. |
 | Poké Mart | Buy supplies or any of the 50 FireRed TMs. Select **Leave the Mart** or press B at the Mart menu, then confirm to end the visit. |
 
 Ordinary wins pay 600 plus 70 times the battle number. Major fights pay double. For example, the first two wins pay 1,410 total. TMs cost 2,000, 3,500 or 6,000 and are single-use. HMs can be reused and forgotten. Evolution stones and the Linking Cord cost 2,500 each. Use the cord on Kadabra, Machoke, Graveler or Haunter. Rare Candy costs 4,000. The six medicines are Full Heal, Hyper Potion, Max Potion, Full Restore, Revive and Max Revive.
+
+### Visiting the Move Tutor and Move Deleter
+
+**Move Tutor** lets you browse any party member before spending your lesson. The list includes compatible FireRed tutor and egg moves, level-up moves available by the current level from this Pokémon and its earlier stages, and special partners’ original moves. Known moves are hidden. Moves available only from TMs or HMs still require the machine.
+
+Use **Up/Down** to scroll, **Left/Right** to jump five moves, **R** to compare stats and **B** to go back. Press **A** to select a move. With four moves, choose which one to forget. Confirming a lesson saves the game and spends this visit’s lesson. The same Pokémon can learn another move on a later visit.
+
+**Move Deleter** works before and after tutoring. He can remove any move, including Puka’s Surf, as long as the Pokémon keeps at least one. Choose **Save and leave** or press **B** at the house menu and confirm to save your deletions and return to boss preparation.
 
 ## Victory bonuses
 
@@ -91,7 +99,7 @@ Equip reward items before battle. Party-wide bonuses count once even if several 
 | --- | --- |
 | Amulet Coin | Adds 15% to prize money. |
 | Pay Day | Adds 15% to prize money if either side uses it, once per fight. With Amulet Coin the total bonus is 30%. |
-| Exp. Share | Adds 10% to each party member’s battle EXP. It does not change the one-level reward or Rare Candies. |
+| Exp. Share | Adds 10% to each party member’s battle EXP. Rare Candies are unaffected. |
 | Lucky Egg | Adds 20% battle EXP for the holder only. With Exp. Share on another partner the holder gets +30% and everyone else gets +10%. |
 | Pickup | If at least one partner with Pickup starts empty-handed, the team has a 10% chance per win to find a healing item or berry for the bag. |
 | Macho Brace | Doubles the shared EV deposit to 28 for a normal fight or 40 for a boss, subject to the usual caps. The holder’s Speed is halved in battle. |

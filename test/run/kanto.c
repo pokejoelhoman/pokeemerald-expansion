@@ -7,6 +7,7 @@
 #include "item.h"
 #include "move.h"
 #include "overworld.h"
+#include "party_menu.h"
 #include "constants/maps.h"
 #include "run.h"
 #include "test/test.h"
@@ -597,32 +598,123 @@ TEST("Kanto run: a full bag leaves the outgoing partner and held item intact")
     EXPECT_EQ(CountTotalItemQuantityInBag(held), 0);
 }
 
-TEST("Kanto run: one level carries exact EXP progress across every Kanto growth curve")
+static bool32 TutorOffers(const struct RunTutorList *list, u32 move)
+{
+    for (u32 i = 0; i < list->count; i++)
+        if (list->moves[i] == move)
+            return TRUE;
+    return FALSE;
+}
+
+TEST("Kanto run: tutor includes FireRed tutors, eggs and level-eligible pre-evolution moves")
+{
+    struct RunTutorList list;
+    struct Pokemon mon;
+    CreateMon(&mon, SPECIES_CHARIZARD, 36, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(TutorOffers(&list, MOVE_BLAST_BURN));
+    EXPECT(TutorOffers(&list, MOVE_DRAGON_DANCE));
+    EXPECT(!TutorOffers(&list, MOVE_FIRE_BLAST)); // TM only
+    EXPECT(!TutorOffers(&list, MOVE_FIRE_SPIN)); // Too early even as Charmander.
+    EXPECT(!TutorOffers(&list, MOVE_HYDRO_CANNON));
+    CreateMon(&mon, SPECIES_ARCANINE, 30, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(TutorOffers(&list, MOVE_TAKE_DOWN));
+    EXPECT(!TutorOffers(&list, MOVE_FLAME_WHEEL));
+    CreateMon(&mon, SPECIES_ARCANINE, 31, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(TutorOffers(&list, MOVE_FLAME_WHEEL));
+    CreateMon(&mon, SPECIES_DITTO, 50, 1, OTID_STRUCT_PLAYER_ID);
+    SetMonMoveSlot(&mon, MOVE_TRANSFORM, 0);
+    RunTutorMoves(&mon, &list);
+    EXPECT_EQ(list.count, 0);
+}
+
+TEST("Kanto run: tutoring preserves special moves and keeps unrelated forms separate")
+{
+    struct RunTutorList list;
+    struct Pokemon mon;
+    CreateMon(&mon, SPECIES_RAICHU_PUKA, 40, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(TutorOffers(&list, MOVE_SURF));
+    EXPECT(TutorOffers(&list, MOVE_SWEET_KISS));
+    CreateMon(&mon, SPECIES_RAICHU_ASH, 40, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(!TutorOffers(&list, MOVE_SURF));
+    CreateMon(&mon, SPECIES_GYARADOS_GOLD, 20, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(TutorOffers(&list, MOVE_DRAGON_DANCE));
+    CreateMon(&mon, SPECIES_JOLTEON, 45, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(!TutorOffers(&list, MOVE_WATER_GUN));
+}
+
+TEST("Kanto run: tutor lists fit, exclude known moves and have no duplicates")
 {
     u32 species = SPECIES_NONE;
-    PARAMETRIZE { species = SPECIES_PIKACHU; }
-    PARAMETRIZE { species = SPECIES_BULBASAUR; }
-    PARAMETRIZE { species = SPECIES_CLEFAIRY; }
-    PARAMETRIZE { species = SPECIES_DRATINI; }
-    const u32 *curve = gExperienceTables[gSpeciesInfo[species].growthRate];
+    for (u32 i = 1; i <= SPECIES_MEW; i++)
+        PARAMETRIZE { species = i; }
+    for (u32 i = SPECIES_PIKACHU_ASH; i <= SPECIES_CHARIZARD_LAZY; i++)
+        PARAMETRIZE { species = i; }
     struct Pokemon mon;
-    CreateMon(&mon, species, 5, 1, OTID_STRUCT_PLAYER_ID);
-    for (u32 level = 5; level < MAX_LEVEL; level++)
+    struct RunTutorList list;
+    CreateMon(&mon, species, MAX_LEVEL, 1, OTID_STRUCT_PLAYER_ID);
+    GiveMonInitialMoveset(&mon);
+    RunTutorMoves(&mon, &list);
+    EXPECT(list.count < RUN_TUTOR_CAPACITY);
+    for (u32 i = 0; i < list.count; i++)
+        EXPECT(!MonKnowsMove(&mon, list.moves[i]));
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        SetMonMoveSlot(&mon, MOVE_NONE, i);
+    RunTutorMoves(&mon, &list);
+    EXPECT(list.count < RUN_TUTOR_CAPACITY);
+    for (u32 i = 0; i < list.count; i++)
     {
-        u32 target = min(level + 1, MAX_LEVEL);
-        SetMonData(&mon, MON_DATA_EXP, &curve[level]);
-        CalculateMonStats(&mon);
-        EXPECT_EQ(RunBoostTargetExp(&mon), curve[target]);
-
-        // Even one point short of leveling, the reward must never grant a second level.
-        u32 exp = curve[level + 1] - 1;
-        SetMonData(&mon, MON_DATA_EXP, &exp);
-        u32 boosted = RunBoostTargetExp(&mon);
-        EXPECT_EQ(boosted, min(curve[target] + exp - curve[level], curve[MAX_LEVEL]));
-        SetMonData(&mon, MON_DATA_EXP, &boosted);
-        CalculateMonStats(&mon);
-        EXPECT_EQ(GetMonData(&mon, MON_DATA_LEVEL), target);
+        EXPECT(list.moves[i] > MOVE_NONE && list.moves[i] < MOVES_COUNT_GEN3);
+        for (u32 j = 0; j < i; j++)
+            EXPECT(list.moves[i] != list.moves[j]);
     }
+}
+
+TEST("Kanto run: the original Move Deleter can remove Surf from Puka without using a lesson")
+{
+    RunStart();
+    RUN.phase = RUN_TUTOR;
+    TEAM_SIZE = 1;
+    CreateMon(&TEAM[0], SPECIES_PIKACHU_PUKA, 24, 1, OTID_STRUCT_PLAYER_ID);
+    SetMonMoveSlot(&TEAM[0], MOVE_SURF, 0);
+    SetMonMoveSlot(&TEAM[0], MOVE_AGILITY, 1);
+    gSpecialVar_0x8004 = 0;
+    gSpecialVar_0x8005 = 0;
+    MoveDeleterForgetMove();
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_MOVE1), MOVE_AGILITY);
+    EXPECT(!MonKnowsMove(&TEAM[0], MOVE_SURF));
+    EXPECT_EQ(RUN.phase, RUN_TUTOR);
+    EXPECT(RunTeachMove(0, MOVE_SURF, 1));
+}
+
+TEST("Kanto run: a lesson belongs to the visit and can be used on the same partner next time")
+{
+    RunStart();
+    TEAM_SIZE = 2;
+    CreateMon(&TEAM[0], SPECIES_BULBASAUR, 5, 1, OTID_STRUCT_PLAYER_ID);
+    CreateMon(&TEAM[1], SPECIES_CHARMANDER, 5, 1, OTID_STRUCT_PLAYER_ID);
+    GiveMonInitialMoveset(&TEAM[0]);
+    GiveMonInitialMoveset(&TEAM[1]);
+    RUN.phase = RUN_TUTOR;
+    EXPECT(!RunTeachMove(0, MOVE_FLAMETHROWER, 2));
+    EXPECT_EQ(RUN.phase, RUN_TUTOR);
+    EXPECT(RunTeachMove(0, MOVE_PETAL_DANCE, 2));
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_PP3), GetMovePP(MOVE_PETAL_DANCE));
+    EXPECT_EQ(RUN.phase, RUN_TUTORED);
+    RunContinue();
+    EXPECT(!RunTeachMove(1, MOVE_DRAGON_DANCE, 2));
+    EXPECT(!RunTeachMove(0, MOVE_SUBSTITUTE, 3));
+    RUN.phase = RUN_TUTOR;
+    SetMonMoveSlot(&TEAM[0], MOVE_LEECH_SEED, 3);
+    EXPECT(RunTeachMove(0, MOVE_SUBSTITUTE, 0));
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_MOVE1), MOVE_SUBSTITUTE);
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_MOVE3), MOVE_PETAL_DANCE);
 }
 
 static bool32 LevelMoveAt(u32 species, u32 level, u32 move)

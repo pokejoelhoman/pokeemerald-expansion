@@ -29,6 +29,28 @@ for name in ('JIGGLYPUFF', 'WIGGLYTUFF'):
     tables.append('    {LEVEL_UP_MOVE_END, 0},\n};')
 (out / 'learnsets.inc').write_text('\n'.join(tables) + '\n')
 
+# PreEvoMoves has no levels and includes event gifts. Look up levels from
+# the actual line instead. Only the baby stages are outside the Kanto table.
+babies = {
+    'PIKACHU': 'PICHU', 'CLEFAIRY': 'CLEFFA', 'JIGGLYPUFF': 'IGGLYBUFF',
+    'HITMONLEE': 'TYROGUE', 'HITMONCHAN': 'TYROGUE', 'JYNX': 'SMOOCHUM',
+    'ELECTABUZZ': 'ELEKID', 'MAGMAR': 'MAGBY',
+}
+extras = ['static const struct TutorEntry *const sTutorExtras[SPECIES_MEW + 1] = {']
+for name in species:
+    entries = []
+    if name in babies:
+        for m in data[babies[name]]['LevelMoves']:
+            entries.append(f"{{{m['Move']}, TUTOR_LEVEL, {m['Level']}}}")
+    for field, source in [('TutorMoves', 'TUTOR_NPC'), ('EggMoves', 'TUTOR_EGG')]:
+        entries.extend(f'{{{move}, {source}, 0}}' for move in data[name][field])
+    if entries:
+        extras.append(f'    [SPECIES_{name}] = (const struct TutorEntry[]){{')
+        extras.extend('        ' + entry + ',' for entry in entries)
+        extras.append('        {MOVE_NONE},\n    },')
+extras.append('};')
+(out / 'tutors.inc').write_text('\n'.join(extras) + '\n')
+
 classes = ['BUG_CATCHER','HIKER','LASS','SCIENTIST','TEAM_ROCKET','COOLTRAINER','BIKER',
            'SWIMMER','PSYCHIC','BIRD_KEEPER','BLACK_BELT','FISHERMAN']
 parties = (root / 'src/data/trainers_frlg.party').read_text()

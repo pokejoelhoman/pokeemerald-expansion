@@ -12,7 +12,7 @@ _Static_assert(!P_MEGA_EVOLUTIONS && !P_GIGANTAMAX_FORMS && !P_TERA_FORMS && !P_
 // Checkpoints for the 30-battle circuit.
 enum RunPhase {
     RUN_DRAFT = 1, RUN_READY, RUN_WON, RUN_LOST, RUN_PREP, RUN_REWARD,
-    RUN_RECRUIT, RUN_ITEM, RUN_BOOST, RUN_MART, RUN_WILD, RUN_WILD_RECRUIT, RUN_PHASE_COUNT
+    RUN_RECRUIT, RUN_ITEM, RUN_TUTOR, RUN_MART, RUN_WILD, RUN_WILD_RECRUIT, RUN_TUTORED, RUN_PHASE_COUNT
 };
 enum Opponent {
     BUG_CATCHER, HIKER, LASS, SCIENTIST, TEAM_ROCKET, COOLTRAINER, BIKER,
@@ -50,7 +50,16 @@ struct RunRewards {
     u8 xpPercent, moneyPercent, evGain, stat;
 };
 u32 RunHeldBonuses(void);
-u32 RunBoostTargetExp(struct Pokemon *mon);
+#define RUN_TUTOR_CAPACITY 96
+enum TutorSource { TUTOR_LEVEL, TUTOR_EGG, TUTOR_NPC, TUTOR_SPECIAL };
+struct RunTutorList
+{
+    u16 moves[RUN_TUTOR_CAPACITY];
+    u8 sources[RUN_TUTOR_CAPACITY];
+    u8 count;
+};
+void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list);
+bool32 RunTeachMove(u32 slot, u32 move, u32 moveSlot);
 u32 RunPickupItem(void);
 u32 RunSlotXp(const struct RunRewards *rewards, u32 bonuses, u32 slot);
 void RunRecordPayDay(void);

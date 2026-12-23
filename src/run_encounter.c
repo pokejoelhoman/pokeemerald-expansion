@@ -4,6 +4,7 @@
 #include "data.h"
 #include "move.h"
 #include "item.h"
+#include "party_menu.h"
 #include "random.h"
 #include "trainer_util.h"
 #include "run.h"
@@ -161,6 +162,67 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .moves = {MOVE_FIRE_BLAST, MOVE_EARTHQUAKE, MOVE_WING_ATTACK, MOVE_SLASH},
     },
 };
+
+struct TutorEntry
+{
+    u16 move;
+    u8 source, level;
+};
+#include "data/run/tutors.inc"
+
+static void AddTutorMove(struct Pokemon *mon, struct RunTutorList *list, u32 move, u32 source)
+{
+    if (!move || move >= MOVES_COUNT_GEN3 || list->count >= ARRAY_COUNT(list->moves) || MonKnowsMove(mon, move))
+        return;
+    for (u32 i = 0; i < list->count; i++)
+        if (list->moves[i] == move)
+            return;
+    list->moves[list->count] = move;
+    list->sources[list->count++] = source;
+}
+
+void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
+{
+    u32 species = GetMonData(mon, MON_DATA_SPECIES);
+    u32 level = GetMonData(mon, MON_DATA_LEVEL);
+    u32 base = GetBaseSpecies(species);
+    list->count = 0;
+    if (!base || base > SPECIES_MEW)
+        return;
+
+    // Use the actual form for Doodles' extra level-up moves, then walk only
+    // its own ancestry (so Eevee's branches never share their attacks).
+    for (u32 stage = base; stage; stage = sStage[stage].previous)
+    {
+        const struct LevelUpMove *moves = GetSpeciesLevelUpLearnset(stage == base ? species : stage);
+        for (; moves->move != LEVEL_UP_MOVE_END && moves->level <= level; moves++)
+            AddTutorMove(mon, list, moves->move, TUTOR_LEVEL);
+    }
+    for (u32 stage = base; stage; stage = sStage[stage].previous)
+    {
+        for (const struct TutorEntry *entry = sTutorExtras[stage]; entry && entry->move; entry++)
+            if (level >= entry->level)
+                AddTutorMove(mon, list, entry->move, entry->source);
+    }
+
+    // A special recruit can recover its own starting moves even after evolution.
+    if (species != base)
+    {
+        for (u32 id = 1; id < SPECIAL_COUNT; id++)
+        {
+            const struct RunSpecialData *special = &gRunSpecials[id];
+            u32 form = special->species;
+            while (form && form != species)
+            {
+                const struct Evolution *next = GetSpeciesEvolutions(form);
+                form = next && next->method != EVOLUTIONS_END ? next->targetSpecies : SPECIES_NONE;
+            }
+            if (form == species)
+                for (u32 i = 0; i < MAX_MON_MOVES; i++)
+                    AddTutorMove(mon, list, special->moves[i], TUTOR_SPECIAL);
+        }
+    }
+}
 
 // The saved floor is already one ahead of the trainer just defeated.
 u32 RunSpecialFloor(u32 id)

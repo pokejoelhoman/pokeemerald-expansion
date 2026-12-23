@@ -3,6 +3,7 @@
 #include "battle_main.h"
 #include "data.h"
 #include "event_data.h"
+#include "event_object_movement.h"
 #include "evolution_scene.h"
 #include "field_screen_effect.h"
 #include "item.h"
@@ -33,10 +34,10 @@
 
 enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
-    LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, BOOST,
+    LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, MOVE_HOUSE,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
-    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, UNAVAILABLE, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, BOOST_SAVED, BOOST_EXP,
-    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO
+    SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, TUTOR_PARTY, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, TUTOR_LIST, TUTOR_CONFIRM,
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_USED, TUTOR_EMPTY
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -45,7 +46,10 @@ struct RunUi {
     u32 bonuses, target[PARTY_SIZE];
     struct RunRewards rewards;
     u32 earned[PARTY_SIZE];
-    bool8 bonus, stats, team, dirty;
+    bool8 stats, team, dirty;
+    u8 tutorCursor;
+    u16 taughtMove;
+    struct RunTutorList tutor;
     u8 learnIndex;
     u16 pickup, returnedItem;
     MainCallback next;
@@ -215,7 +219,8 @@ void RunContinue(void)
     case RUN_WON: case RUN_LOST: Go(REGION); break;
     case RUN_PREP: Go(PREP); break;
     case RUN_REWARD: Go(REWARD); break;
-    case RUN_RECRUIT: case RUN_WILD_RECRUIT: case RUN_ITEM: case RUN_BOOST: case RUN_MART:
+    case RUN_TUTORED: Go(MOVE_HOUSE); break; // Saved inside the house after teaching.
+    case RUN_RECRUIT: case RUN_WILD_RECRUIT: case RUN_ITEM: case RUN_TUTOR: case RUN_MART:
         Go(OPEN_CHOICE);
         break;
     }
@@ -379,45 +384,22 @@ struct RunRewards RunCalculateRewards(u32 bonuses)
     return rewards;
 }
 
-u32 RunBoostTargetExp(struct Pokemon *mon)
+static void StartLevels(void)
 {
-    const u32 *curve = Growth(mon);
-    u32 level = GetMonData(mon, MON_DATA_LEVEL);
-    if (level + 1 >= MAX_LEVEL)
-        return curve[MAX_LEVEL];
-
-    // Carry the exact EXP earned since the last level into the new level.
-    u32 progress = GetMonData(mon, MON_DATA_EXP) - curve[level];
-    return curve[level + 1] + progress;
-}
-
-static void StartLevels(bool32 bonus, u32 slot)
-{
-    UI.bonus = bonus;
     UI.gainedLevel = UI.gainedExp = FALSE;
     UI.slot = UI.learnIndex = 0;
-    if (!bonus)
-    {
-        HealPlayerParty();
-        UI.rewards = RunCalculateRewards(UI.bonuses);
-        RUN.evs[UI.rewards.stat] += UI.rewards.evGain;
-    }
+    HealPlayerParty();
+    UI.rewards = RunCalculateRewards(UI.bonuses);
+    RUN.evs[UI.rewards.stat] += UI.rewards.evGain;
     for (u32 i = 0; i < TEAM_SIZE; i++)
     {
         struct Pokemon *mon = &TEAM[i];
         RunApplyBank(mon);
         u32 exp = GetMonData(mon, MON_DATA_EXP);
-        if (!bonus)
-        {
-            const u32 *curve = Growth(mon);
-            u32 award = RunSlotXp(&UI.rewards, UI.bonuses, i);
-            UI.earned[i] = min(award, curve[MAX_LEVEL] - exp);
-            exp += UI.earned[i];
-            UI.gainedExp |= UI.earned[i] != 0;
-        }
-        else if (slot == i)
-            exp = RunBoostTargetExp(mon);
-        UI.target[i] = exp;
+        u32 award = RunSlotXp(&UI.rewards, UI.bonuses, i);
+        UI.earned[i] = min(award, Growth(mon)[MAX_LEVEL] - exp);
+        UI.target[i] = exp + UI.earned[i];
+        UI.gainedExp |= UI.earned[i] != 0;
     }
     Go(LEVELS);
 }
@@ -428,7 +410,7 @@ static void Progress(void)
     if (UI.slot >= TEAM_SIZE)
     {
         HealPlayerParty();
-        Go(UI.bonus ? SAVE_PREP : PAY);
+        Go(PAY);
         return;
     }
     struct Pokemon *mon = &TEAM[UI.slot];
@@ -818,11 +800,8 @@ static const u8 *MoveEffectText(enum Move move)
     }
 }
 
-static void DrawLearn(void)
+static void DrawMoveDetails(struct Pokemon *mon, enum Move move)
 {
-    struct Pokemon *mon = &TEAM[UI.slot];
-    // Cursor zero previews the incoming move. Only rows 1-4 map to party moves.
-    enum Move move = UI.cursor ? GetMonData(mon, MON_DATA_MOVE1 + UI.cursor - 1) : UI.newMove;
     enum Type type = GetMoveType(move);
     u32 power = GetMovePower(move);
     u32 accuracy = GetMoveAccuracy(move);
@@ -837,21 +816,6 @@ static void DrawLearn(void)
             bits |= ((GetMonData(mon, MON_DATA_HP_IV + i) >> 1) & 1) << i;
         power = 30 + 40 * bits / 63;
     }
-
-    PrintFitted(4, 0, 70, PartnerName(mon));
-    bool32 locked = UI.cursor && RunLockedMove(GetMonData(mon, MON_DATA_SPECIES), move);
-    PrintFitted(78, 0, 58, locked ? T("{COLOR RED}Locked") : UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
-    Print(141, 0, UI.stats ? T("B Back") : T("B Skip"));
-    Print(182, 0, UI.stats ? T("{COLOR BLUE}R Info") : T("{COLOR BLUE}R Stats"));
-    for (u32 i = 0; i <= MAX_MON_MOVES; i++)
-    {
-        u32 y = 21 + 16 * i;
-        u32 id = i ? GetMonData(mon, MON_DATA_MOVE1 + i - 1) : UI.newMove;
-        if (UI.cursor == UI.count++)
-            Print(3, y, T("{COLOR RED}{RIGHT_ARROW}"));
-        PrintFitted(16, y, i ? 118 : 91, GetMoveName(id));
-    }
-    Print(110, 21, T("{COLOR BLUE}NEW"));
 
     Print(148, 21, gTypesInfo[type].name);
     if (status)
@@ -891,6 +855,103 @@ static void DrawLearn(void)
         PrintFitted(4, 105, 216, MoveEffectText(move));
 }
 
+static void DrawLearn(void)
+{
+    struct Pokemon *mon = &TEAM[UI.slot];
+    // Cursor zero previews the incoming move. Only rows 1-4 map to party moves.
+    enum Move move = UI.cursor ? GetMonData(mon, MON_DATA_MOVE1 + UI.cursor - 1) : UI.newMove;
+    PrintFitted(4, 0, 70, PartnerName(mon));
+    bool32 locked = UI.cursor && RunLockedMove(GetMonData(mon, MON_DATA_SPECIES), move);
+    PrintFitted(78, 0, 58, locked ? T("{COLOR RED}Locked") : UI.cursor ? T("{COLOR BLUE}A Replace") : T("{COLOR BLUE}A Compare"));
+    Print(141, 0, UI.stats || RUN.phase == RUN_TUTOR ? T("B Back") : T("B Skip"));
+    Print(182, 0, UI.stats ? T("{COLOR BLUE}R Info") : T("{COLOR BLUE}R Stats"));
+    for (u32 i = 0; i <= MAX_MON_MOVES; i++)
+    {
+        u32 y = 21 + 16 * i;
+        u32 id = i ? GetMonData(mon, MON_DATA_MOVE1 + i - 1) : UI.newMove;
+        if (UI.cursor == UI.count++)
+            Print(3, y, T("{COLOR RED}{RIGHT_ARROW}"));
+        PrintFitted(16, y, i ? 118 : 91, GetMoveName(id));
+    }
+    Print(110, 21, T("{COLOR BLUE}NEW"));
+
+    DrawMoveDetails(mon, move);
+}
+
+#define TUTOR_ROWS 5
+
+static void DrawTutorList(void)
+{
+    static const u8 sources[][10] = {_("Level"), _("Egg"), _("Tutor"), _("Special")};
+    struct Pokemon *mon = &TEAM[UI.slot];
+    UI.count = UI.tutor.count;
+    u32 first = UI.cursor / TUTOR_ROWS * TUTOR_ROWS;
+    PrintFitted(4, 0, 69, PartnerName(mon));
+    Number(77, 0, UI.cursor + 1);
+    Print(94, 0, T("/"));
+    Number(102, 0, UI.count);
+    Print(125, 0, sources[UI.tutor.sources[UI.cursor]]);
+    Print(175, 0, UI.stats ? T("R Info") : T("R Stats"));
+    for (u32 i = first; i < first + TUTOR_ROWS && i < UI.count; i++)
+    {
+        u32 y = 21 + 16 * (i - first);
+        if (i == UI.cursor)
+            Print(3, y, T("{COLOR RED}{RIGHT_ARROW}"));
+        PrintFitted(16, y, 123, GetMoveName(UI.tutor.moves[i]));
+    }
+    DrawMoveDetails(mon, UI.tutor.moves[UI.cursor]);
+}
+
+static void BackToTutor(void)
+{
+    Go(TUTOR_LIST);
+    UI.cursor = UI.tutorCursor;
+}
+
+bool32 RunTeachMove(u32 slot, u32 move, u32 moveSlot)
+{
+    if (RUN.phase != RUN_TUTOR || slot >= TEAM_SIZE || moveSlot >= MAX_MON_MOVES)
+        return FALSE;
+    struct Pokemon *mon = &TEAM[slot];
+    struct RunTutorList available;
+    RunTutorMoves(mon, &available);
+    for (u32 i = 0; i < available.count; i++)
+    {
+        if (available.moves[i] != move)
+            continue;
+        if (RunLockedMove(GetMonData(mon, MON_DATA_SPECIES), GetMonData(mon, MON_DATA_MOVE1 + moveSlot)))
+            return FALSE;
+        RemoveMonPPBonus(mon, moveSlot);
+        SetMonMoveSlot(mon, move, moveSlot);
+        RUN.phase = RUN_TUTORED;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void TeachSelectedMove(u32 moveSlot)
+{
+    if (RunTeachMove(UI.slot, UI.newMove, moveSlot))
+    {
+        UI.taughtMove = UI.newMove;
+        Go(SAVE_TUTOR);
+    }
+    else
+        BackToTutor();
+}
+
+static void VisitDeleter(void)
+{
+    extern const u8 FuchsiaCity_House3_EventScript_MoveDeleter[];
+    Close();
+    Go(MOVE_HOUSE);
+    // Hand control to the original NPC, including its party and summary menus.
+    gSelectedObjectEvent = GetObjectEventIdByLocalIdAndMap(1, MAP_NUM(MAP_FUCHSIA_CITY_HOUSE3), MAP_GROUP(MAP_FUCHSIA_CITY_HOUSE3));
+    gSpecialVar_LastTalked = 1;
+    gSpecialVar_Facing = DIR_WEST;
+    ScriptContext_SetupScript(FuchsiaCity_House3_EventScript_MoveDeleter);
+}
+
 static void FinishLearning(void)
 {
     Close();
@@ -917,7 +978,7 @@ static void Draw(void)
     UI.count = 0;
     switch (UI.screen)
     {
-    case DRAFT_SAVE: case SAVE_FIGHT: case SAVE_WIN: case SAVE_CHOICE:
+    case DRAFT_SAVE: case SAVE_FIGHT: case SAVE_WIN: case SAVE_CHOICE: case SAVE_TUTOR:
     case SAVE_RECRUIT: case SAVE_PREP: case SAVE_ITEM: case FINISH:
         Print(4, 42, T("{COLOR BLUE}Saving your run..."));
         Print(4, 66, T("Please don't turn off the power."));
@@ -953,14 +1014,53 @@ static void Draw(void)
         if (UI.screen == ACCEPT)
             Row(120, T("Go back"));
         break;
-    case BOOST: case REPLACE:
-        Print(4, 0, UI.screen == BOOST ? T("Gain one level") : T("Choose a partner to release"));
+    case MOVE_HOUSE:
+        Print(4, 0, T("{COLOR BLUE}Fuchsia City"));
+        Print(4, 21, RUN.phase == RUN_TUTORED ? T("Tutor used this visit.") : T("Learn one move this visit."));
+        if (RUN.phase == RUN_TUTORED && UI.taughtMove)
+        {
+            Print(4, 38, T("Learned"));
+            PrintFitted(58, 38, 160, GetMoveName(UI.taughtMove));
+        }
+        else
+            Print(4, 38, T("Forget moves as often as you like."));
+        Row(66, T("Move Tutor"));
+        Row(88, T("Move Deleter"));
+        Row(110, T("Save and leave"));
+        break;
+    case TUTOR_USED:
+        Print(4, 12, T("Only one move per visit!"));
+        Print(4, 34, T("You can still delete moves."));
+        Row(92, T("Go back"));
+        break;
+    case TUTOR_EMPTY:
+        Print(4, 12, T("No new moves available."));
+        Row(72, T("Choose another Pokémon"));
+        break;
+    case TUTOR_LIST: DrawTutorList(); break;
+    case TUTOR_CONFIRM:
+        Print(4, 4, T("{COLOR BLUE}Teach this move?"));
+        Print(16, 28, PartnerName(&TEAM[UI.slot]));
+        Print(16, 47, GetMoveName(UI.newMove));
+        Print(4, 70, T("One move per visit."));
+        Row(98, T("Teach move"));
+        Row(118, T("Go back"));
+        break;
+    case TUTOR_PARTY: case REPLACE:
+        Print(4, 0, UI.screen == TUTOR_PARTY ? T("Who should learn a move?    B Back") : T("Choose a partner to release"));
         for (u32 i = 0; i < TEAM_SIZE; i++)
             PartyRow(i);
         break;
     case LEARN: DrawLearn(); break;
     case CONFIRM_SKIP:
-        if (UI.returnScreen == LEARN)
+        if (UI.returnScreen == MOVE_HOUSE)
+        {
+            Print(4, 8, T("{COLOR BLUE}Save and leave?"));
+            Print(4, 32, RUN.phase == RUN_TUTOR ? T("You still have a lesson left!") : T("This will end your visit."));
+            Row(82, T("Go back"));
+            Row(104, T("Save and leave"));
+        }
+        else if (UI.returnScreen == LEARN)
         {
             Print(4, 8, T("{COLOR BLUE}Skip learning this move?"));
             Print(16, 32, GetMoveName(UI.newMove));
@@ -1051,7 +1151,7 @@ static void Draw(void)
         Print(4, 37, T("Boss"));
         Print(44, 37, gRunOpponents[RunBoss(RUN.floor)].name);
         Row(60, T("Choose an item"));
-        Row(80, T("Gain one level"));
+        Row(80, T("Move Tutor / Deleter"));
         Row(100, T("Visit Poké Mart"));
         Row(120, T("Back to party and bag (B)"));
         break;
@@ -1161,10 +1261,6 @@ static void Draw(void)
             Print(4, 12, T("No room for this item."));
         Row(68, T("Go back"));
         break;
-    case UNAVAILABLE:
-        Print(4, 12, T("No eligible party member."));
-        Row(68, T("Go back"));
-        break;
     case INVALID:
         Print(4, 12, T("Incompatible save. Start anew."));
         Row(68, T("Return to title"));
@@ -1236,23 +1332,11 @@ static void TakeOffer(void)
 
 static void ChooseReward(u32 row)
 {
-    static const u8 choices[] = {RUN_ITEM, RUN_BOOST, RUN_MART};
+    static const u8 choices[] = {RUN_ITEM, RUN_TUTOR, RUN_MART};
     if (row >= ARRAY_COUNT(choices))
     {
         Go(PREP);
         return;
-    }
-    // Do not lock the player into an impossible reward.
-    if (choices[row] == RUN_BOOST)
-    {
-        u32 i = 0;
-        while (i < TEAM_SIZE && GetMonData(&TEAM[i], MON_DATA_LEVEL) >= MAX_LEVEL)
-            i++;
-        if (i == TEAM_SIZE)
-        {
-            Go(UNAVAILABLE);
-            return;
-        }
     }
     if (choices[row] == RUN_ITEM)
     {
@@ -1283,7 +1367,10 @@ static void OpenChoice(void)
         RunGenerateOffers();
         Go(ITEM_PICK);
         break;
-    case RUN_BOOST: Go(BOOST); break;
+    case RUN_TUTOR:
+        UI.taughtMove = MOVE_NONE;
+        Warp(MAP_FUCHSIA_CITY_HOUSE3, 5, 4, MOVE_HOUSE);
+        break;
     case RUN_MART: Warp(MAP_CERULEAN_CITY_MART, 3, 5, MART); break;
     }
 }
@@ -1350,6 +1437,8 @@ static void SelectRow(u32 row)
     case CONFIRM_MOVE:
         if (row)
             BackToMoves();
+        else if (RUN.phase == RUN_TUTOR)
+            TeachSelectedMove(UI.pick);
         else
         {
             RemoveMonPPBonus(&TEAM[UI.slot], UI.pick);
@@ -1394,11 +1483,35 @@ static void SelectRow(u32 row)
     case ITEM_RECEIPT:
         Go(PREP);
         break;
-    case BOOST:
-        if (GetMonData(&TEAM[row], MON_DATA_LEVEL) < MAX_LEVEL)
+    case MOVE_HOUSE:
+        UI.taughtMove = MOVE_NONE;
+        if (row == 0) Go(RUN.phase == RUN_TUTORED ? TUTOR_USED : TUTOR_PARTY);
+        else if (row == 1) VisitDeleter();
+        else ConfirmSkip();
+        break;
+    case TUTOR_USED: Go(MOVE_HOUSE); break;
+    case TUTOR_PARTY:
+        UI.slot = row;
+        RunTutorMoves(&TEAM[row], &UI.tutor);
+        Go(UI.tutor.count ? TUTOR_LIST : TUTOR_EMPTY);
+        break;
+    case TUTOR_EMPTY:
+        Go(TUTOR_PARTY);
+        UI.cursor = UI.slot;
+        break;
+    case TUTOR_LIST:
+        UI.tutorCursor = row;
+        UI.newMove = UI.tutor.moves[row];
+        Go(GetMonData(&TEAM[UI.slot], MON_DATA_MOVE4) ? LEARN : TUTOR_CONFIRM);
+        break;
+    case TUTOR_CONFIRM:
+        if (row) BackToTutor();
+        else
         {
-            Close();
-            StartLevels(TRUE, row);
+            u32 i = 0;
+            while (i < MAX_MON_MOVES && GetMonData(&TEAM[UI.slot], MON_DATA_MOVE1 + i))
+                i++;
+            TeachSelectedMove(i);
         }
         break;
     case MART:
@@ -1425,7 +1538,6 @@ static void SelectRow(u32 row)
         Lab(INTRO);
         break;
     case SAVE_ERROR: Go(UI.retry); break;
-    case UNAVAILABLE: Go(REWARD); break;
     case FULL_BAG:
         Go(RUN.phase == RUN_REWARD ? REWARD : RUN.phase == RUN_ITEM ? ITEM_PICK : PICK);
         break;
@@ -1459,6 +1571,9 @@ void RunField(void)
             Go(PICK);
         }
         return;
+    case SAVE_TUTOR:
+        if (Save()) Go(MOVE_HOUSE);
+        return;
     case SAVE_WIN:
         if (Save()) Go(REPORT);
         return;
@@ -1467,7 +1582,7 @@ void RunField(void)
         return;
     case OPEN_CHOICE:
         // A map change or battle launch resets the sound players.
-        if ((RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT || RUN.phase == RUN_MART) && IsSEPlaying())
+        if ((RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT || RUN.phase == RUN_MART || RUN.phase == RUN_TUTOR) && IsSEPlaying())
             return;
         OpenChoice();
         return;
@@ -1477,11 +1592,8 @@ void RunField(void)
         {
             if (UI.returnedItem != ITEM_NONE)
                 Go(RETURNED_ITEM);
-            else if (UI.bonus && UI.gainedLevel)
-                Go(BOOST_SAVED);
             else
                 Go(UI.screen == SAVE_ITEM ? ITEM_SAVED : RUN.phase == RUN_REWARD ? REWARD : PREP);
-            UI.bonus = FALSE;
         }
         return;
     case ITEM_SAVED:
@@ -1490,17 +1602,6 @@ void RunField(void)
             PlayFanfare(MUS_OBTAIN_ITEM);
             Go(ITEM_RECEIPT);
         }
-        return;
-    case BOOST_SAVED:
-        if (!IsSEPlaying() && IsFanfareTaskInactive())
-        {
-            StartExpSound();
-            Go(BOOST_EXP);
-        }
-        return;
-    case BOOST_EXP:
-        if (ExpSoundFinished())
-            Go(PREP);
         return;
     case SAVE_FIGHT:
         RUN.phase = RUN_READY;
@@ -1515,7 +1616,7 @@ void RunField(void)
         RunLaunch();
         return;
     case BUSY: case SHOP: return;
-    case SETTLE: StartLevels(FALSE, 0); return;
+    case SETTLE: StartLevels(); return;
     case LEVELS: Progress(); return;
     case PAY: Pay(); return;
     case FINISH:
@@ -1529,7 +1630,7 @@ void RunField(void)
     }
     if (UI.screen == REPORT)
         UpdateReportSound();
-    if ((UI.screen == REPORT || UI.screen == LEARN)
+    if ((UI.screen == REPORT || UI.screen == LEARN || UI.screen == TUTOR_LIST)
         && (JOY_NEW(R_BUTTON) || (UI.stats && JOY_NEW(B_BUTTON))))
     {
         UI.stats ^= 1;
@@ -1547,6 +1648,17 @@ void RunField(void)
         UI.stats = UI.team || !UI.stats;
         UI.team = FALSE;
         MenuSound(SE_DEX_PAGE);
+        Draw();
+    }
+    else if (UI.screen == TUTOR_LIST && JOY_REPEAT(DPAD_UP | DPAD_DOWN | DPAD_LEFT | DPAD_RIGHT))
+    {
+        if (JOY_REPEAT(DPAD_LEFT))
+            UI.cursor = UI.cursor >= TUTOR_ROWS ? UI.cursor - TUTOR_ROWS : 0;
+        else if (JOY_REPEAT(DPAD_RIGHT))
+            UI.cursor = min(UI.count - 1, UI.cursor + TUTOR_ROWS);
+        else
+            UI.cursor = (UI.cursor + (JOY_REPEAT(DPAD_UP) ? UI.count - 1 : 1)) % UI.count;
+        MenuSound(SE_RG_BAG_CURSOR);
         Draw();
     }
     else if (UI.count > 1 && JOY_NEW(DPAD_UP | DPAD_DOWN))
@@ -1575,7 +1687,14 @@ void RunField(void)
             if (RUN.phase != RUN_REWARD) return;
             Go(REWARD);
             break;
-        case LEARN: case MART: ConfirmSkip(); break;
+        case TUTOR_PARTY: case TUTOR_USED: Go(MOVE_HOUSE); break;
+        case TUTOR_EMPTY: case TUTOR_LIST: Go(TUTOR_PARTY); UI.cursor = UI.slot; break;
+        case TUTOR_CONFIRM: BackToTutor(); break;
+        case LEARN:
+            if (RUN.phase == RUN_TUTOR) BackToTutor();
+            else ConfirmSkip();
+            break;
+        case MOVE_HOUSE: case MART: ConfirmSkip(); break;
         case CONFIRM_SKIP: CancelSkip(); break;
         case CONFIRM_MOVE: BackToMoves(); break;
         default: return;

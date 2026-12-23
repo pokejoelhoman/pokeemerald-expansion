@@ -178,6 +178,28 @@ static void InitUi(void)
     gSaveBlock2Ptr->optionsBattleStyle = OPTIONS_BATTLE_STYLE_SET;
 }
 
+static const u16 sMilestoneFlags[] = {
+    B_FLAG_BADGE_BOOST_ATTACK, B_FLAG_BADGE_BOOST_DEFENSE, B_FLAG_BADGE_BOOST_SPATK,
+    B_FLAG_BADGE_BOOST_SPDEF, B_FLAG_BADGE_BOOST_SPEED,
+};
+
+void RunAwardMilestone(u32 floor)
+{
+    if (floor && floor % 5 == 0 && floor / 5 <= ARRAY_COUNT(sMilestoneFlags))
+        FlagSet(sMilestoneFlags[floor / 5 - 1]);
+}
+
+static void RestoreMilestones(u32 wins)
+{
+    // Older runs stored these boosts as badges. Rebuild them from completed fights.
+    for (u32 i = 0; i < NUM_BADGES; i++)
+        FlagClear(FLAG_BADGE01_GET + i);
+    for (u32 i = 0; i < ARRAY_COUNT(sMilestoneFlags); i++)
+        FlagClear(sMilestoneFlags[i]);
+    for (u32 floor = 5; floor <= wins; floor += 5)
+        RunAwardMilestone(floor);
+}
+
 void RunStart(void)
 {
     InitUi();
@@ -189,8 +211,7 @@ void RunStart(void)
     ZeroPlayerPartyMons();
     ClearBag();
     SetMoney(&gSaveBlock1Ptr->money, 0);
-    for (u32 i = 0; i < NUM_BADGES; i++)
-        FlagClear(FLAG_BADGE01_GET + i);
+    RestoreMilestones(0);
     FlagSet(FLAG_SYS_POKEMON_GET);
 
     Go(gDifferentSaveFile && gSaveFileStatus == SAVE_STATUS_OK ? OVERWRITE : INTRO);
@@ -205,6 +226,7 @@ void RunContinue(void)
         Go(INVALID);
         return;
     }
+    RestoreMilestones(RUN.floor - 1);
     // Older 30-battle saves have no schedule. Derive it from their original seed.
     if (!RUN.wildSlots)
         RunSeedWild();
@@ -463,17 +485,6 @@ u32 RunNextPhase(u32 nextFloor, bool32 recruited)
     if (!recruited && nextFloor <= RUN_GAUNTLET)
         return RunHasWildEncounter(nextFloor) ? RUN_WILD : RUN_RECRUIT;
     return nextFloor >= RUN_GAUNTLET || nextFloor % RUN_STAGE_SIZE == 0 ? RUN_REWARD : RUN_PREP;
-}
-
-static const u16 sMilestoneFlags[] = {
-    B_FLAG_BADGE_BOOST_ATTACK, B_FLAG_BADGE_BOOST_DEFENSE, B_FLAG_BADGE_BOOST_SPATK,
-    B_FLAG_BADGE_BOOST_SPDEF, B_FLAG_BADGE_BOOST_SPEED,
-};
-
-void RunAwardMilestone(u32 floor)
-{
-    if (floor && floor % 5 == 0 && floor / 5 <= ARRAY_COUNT(sMilestoneFlags))
-        FlagSet(sMilestoneFlags[floor / 5 - 1]);
 }
 
 static void Pay(void)
@@ -1105,9 +1116,9 @@ static void Draw(void)
             }
             break;
         }
-        const u8 *badge = MilestoneText(RUN.phase == RUN_WON ? RUN.floor : RUN.floor - 1);
-        if (badge != NULL)
-            Print(4, 0, badge);
+        const u8 *milestone = MilestoneText(RUN.phase == RUN_WON ? RUN.floor : RUN.floor - 1);
+        if (milestone != NULL)
+            Print(4, 0, milestone);
         else
             Print(4, 0, T("{COLOR BLUE}Victory!  Team restored."));
         u32 y = 17;

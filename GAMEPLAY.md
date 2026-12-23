@@ -8,7 +8,7 @@ Use Up and Down to move the cursor, A to select and B to back out where offered.
 
 - Win by clearing 30 numbered battles and three extra wild battles. Fight two trainers and a boss eight times, then take on the six final opponents. A whiteout or confirmed forfeit ends the run.
 - Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. The preview shows the battle number of the upcoming boss. Choose **Face trainer → Save and battle** for a regular fight. When **BOSS BATTLE NEXT!** appears in red, choose **Face boss → Save and fight boss**.
-- The game saves your opening picks, the start of each battle, and each victory after move learning, evolutions and payouts finish. Continue during a battle restarts that fight. After a saved win, Continue opens preparation or the pending reward. Wait for the saving message to disappear before quitting. Changes made during preparation are saved at the next checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, badges, bag, money and EV bank.
+- The game saves your opening picks, the start of each battle, and each victory after move learning, evolutions and payouts finish. Continue during a battle restarts that fight. After a saved win, Continue opens preparation or the pending reward. Wait for the saving message to disappear before quitting. Changes made during preparation are saved at the next checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, stat boosts, bag, money and EV bank.
 - Battle style is locked to Set. Switch during your turn or after a faint. Damage category follows the move’s type under Gen 3 rules. For example, Shadow Ball is physical and Bite is special. Mega Evolution, Z-Moves, Dynamax and Terastallization are unavailable.
 
 ## Recruiting and training
@@ -135,7 +135,7 @@ A run draws eight of 16 bosses without repeats or category quotas. Each boss has
 | Snorlax | Poké Flute | — |
 | Marowak Ghost | Max Revive | — |
 
-Win battles 5, 10, 15, 20 and 25 to boost Attack, Defense, Special Attack, Special Defense and Speed respectively. Each boost adds 10% in battle for your entire party, including future recruits. The victory screen announces each boost.
+Win battles 5, 10, 15, 20 and 25 to boost Attack, Defense, Special Attack, Special Defense and Speed respectively. Each boost adds 10% in battle for your entire party, including future recruits. The victory screen announces each boost. Gym Leaders give their listed rewards without awarding badges.
 
 ## Final gauntlet
 
@@ -154,7 +154,7 @@ Oak raises six Pokémon to level 61. Every individual you passed over after a tr
 
 ## Region blueprint
 
-Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, wild encounter slots, special encounter ID, boss recruitment offers, Oak’s team and EV bank. The native save stores the actual party, money, bag and badge flags.
+Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, wild encounter slots, special encounter ID, boss recruitment offers, Oak’s team and EV bank. The native save stores the actual party, money, bag and milestone flags.
 
 - `src/data/run/kanto.h` pairs each opponent with a presentation, EV stat, prize and pool of Kanto numbers. The stage table walks each family back to a legal level.
 - `tools/kanto_data.py` reads local FireRed move compatibility and named trainer records. `src/run_encounter.c` uses separate seeded rolls for offers and fights, scales team strength and implements the reference curve.

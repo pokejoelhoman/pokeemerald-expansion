@@ -928,14 +928,44 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
 TEST("Kanto run: five independent global boosts are awarded at five-win intervals")
 {
     RunStart();
+    u32 battleFlags = gBattleTypeFlags;
+    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
     const u16 flags[] = {B_FLAG_BADGE_BOOST_ATTACK, B_FLAG_BADGE_BOOST_DEFENSE,
                          B_FLAG_BADGE_BOOST_SPATK, B_FLAG_BADGE_BOOST_SPDEF, B_FLAG_BADGE_BOOST_SPEED};
     for (u32 floor = 1; floor <= RUN_END; floor++)
     {
         RunAwardMilestone(floor);
+        for (u32 i = 0; i < NUM_BADGES; i++)
+            EXPECT(!FlagGet(FLAG_BADGE01_GET + i));
         for (u32 i = 0; i < ARRAY_COUNT(flags); i++)
+        {
             EXPECT_EQ(FlagGet(flags[i]), floor >= (i + 1) * 5);
+            EXPECT_EQ(ShouldGetStatBadgeBoost(flags[i], B_BATTLER_0), floor >= (i + 1) * 5);
+        }
     }
+    gBattleTypeFlags = battleFlags;
+}
+
+TEST("Kanto run: continuing an old run preserves earned boosts without badges")
+{
+    RunStart();
+    RUN.floor = 16;
+    RUN.phase = RUN_PREP;
+    FlagSet(FLAG_BADGE01_GET);
+    FlagSet(FLAG_BADGE05_GET);
+    FlagSet(FLAG_BADGE07_GET);
+    RunContinue();
+    for (u32 i = 0; i < NUM_BADGES; i++)
+        EXPECT(!FlagGet(FLAG_BADGE01_GET + i));
+    EXPECT(FlagGet(B_FLAG_BADGE_BOOST_ATTACK));
+    EXPECT(FlagGet(B_FLAG_BADGE_BOOST_DEFENSE));
+    EXPECT(FlagGet(B_FLAG_BADGE_BOOST_SPATK));
+    EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_SPDEF));
+    EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_SPEED));
+    RunStart();
+    EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_ATTACK));
+    EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_DEFENSE));
+    EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_SPATK));
 }
 
 TEST("Kanto run: every stage offers the ace, an actual partner and a different family")

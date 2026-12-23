@@ -716,22 +716,22 @@ void RunLaunch(void)
     CreateTask(Task_DoTrainerTowerBattle, 1);
     if (RUN.phase == RUN_WILD)
     {
-        // Tower rules suppress native EXP and theft. Omitting the trainer
-        // flag gives this encounter the standard wild intro and battle UI.
+        u32 special = RunCurrentSpecial();
+        bool32 trainer = gRunSpecials[special].trainer != NULL;
+        // Tower rules suppress native EXP and theft for both battle formats.
         gBattleTypeFlags = BATTLE_TYPE_TRAINER_TOWER;
-        if (gRunSpecials[RunCurrentSpecial()].trainer)
-        {
+        if (trainer)
             gBattleTypeFlags |= BATTLE_TYPE_TRAINER;
-            RunGenerateWild();
-            PlayMapChosenOrBattleBGM(MUS_RG_VS_TRAINER);
-            BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL));
-            return;
+        else
+        {
+            FlagSet(WE_FLAG_NO_RUNNING);
+            FlagSet(WE_FLAG_NO_CATCHING);
         }
-        FlagSet(WE_FLAG_NO_RUNNING);
-        FlagSet(WE_FLAG_NO_CATCHING);
         RunGenerateWild();
-        PlayMapChosenOrBattleBGM(MUS_RG_VS_WILD);
-        BattleTransition_StartOnField(GetWildBattleTransition());
+        // The music is the first cue, even when a trainer leads the encounter.
+        PlayMapChosenOrBattleBGM(special ? MUS_RG_VS_LEGEND : MUS_RG_VS_WILD);
+        BattleTransition_StartOnField(trainer ? GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL)
+                                              : GetWildBattleTransition());
         return;
     }
     RunGenerateEnemy();

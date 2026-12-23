@@ -39,7 +39,7 @@ The reference level starts at 5 and rises by one to three levels per win. The ei
 After each of the first 24 numbered wins, you can recruit one Pokémon. Press **B** or choose **Keep team** and confirm to leave. The lab shows your upcoming boss. With six partners, confirm a permanent replacement to recruit. The outgoing partner’s held item returns to your Bag. If there is no room, the Pokémon keeps the item and stays with you.
 
 - Thirteen regular trainers give three random offers each.
-- At the start of each run, the game picks three of the 16 regular trainer wins for wild encounters. After healing, level-ups and the trainer payout, select **Wild battle!** to fight. You must defeat the wild Pokémon. You cannot flee or catch it, and a whiteout ends the run.
+- At the start of each run, the game picks three of the 16 regular trainer wins for wild encounters. The victory screen always says **Continue**. If a wild encounter is waiting, the wild battle theme starts as the screen changes. You must defeat the wild Pokémon. You cannot flee or catch it, and a whiteout ends the run.
 - An ordinary wild Pokémon uses the level and evolution rules of a normal recruit, with the same Mew and shiny odds as a single offer. Its nature suits its evolution line and battle role. Each IV keeps the better of two rolls from 16 to 31. Shinies still have six perfect IVs. It holds a damage-boosting item for its primary type.
 - After a wild win, your team heals and the game saves. Recruit the Pokémon you fought or keep your team. Wild wins do not advance the battle number or give extra EXP, money or EVs.
 - Bosses offer their ace, a different family from their actual team and a third family from their roster. If there is no distinct teammate, the roster supplies both alternatives.
@@ -50,7 +50,7 @@ After each of the first 24 numbered wins, you can recruit one Pokémon. Press **
 
 When a run starts, there’s a **25% chance** that one of the three wild battles becomes a special encounter. All 12 are equally likely. Each has a fixed spot after a regular trainer victory. The other two wild encounters stay random. A run can only have one special encounter.
 
-Select **Special battle!** after the trainer payout. Defeat the entire opposing team to get the featured Pokémon as your only offer. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
+Special encounters also begin after **Continue**. The legendary battle theme plays during the transition, even when a trainer leads the encounter. Defeat the entire opposing team to get the featured Pokémon as your only offer. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
 
 Each featured partner has six perfect IVs, a nickname and a fixed nature. Special partners keep their original level-up moves and TM compatibility. Doodles learns two extra moves as either Jigglypuff or Wigglytuff. Special traits carry through evolution, including both Pikachu variants. Goldie changes abilities when it evolves. Goldie, Pinky and Bubbles are always shiny. The others have the usual 1 in 512 shiny chance.
 

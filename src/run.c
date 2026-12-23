@@ -1088,7 +1088,7 @@ static void Draw(void)
     {
         static const u8 stats[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
         const struct RunRewards *r = &UI.rewards;
-        Row(120, RunCurrentSpecial() ? T("Special battle!") : RUN.phase == RUN_WILD ? T("Wild battle!") : T("Continue"));
+        Row(120, T("Continue"));
         Print(126, 120, UI.stats ? T("R  Rewards") : T("R  Party EXP"));
         if (UI.stats)
         {

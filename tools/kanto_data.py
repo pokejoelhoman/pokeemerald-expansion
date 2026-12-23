@@ -84,6 +84,12 @@ variants = {
     'AERODACTYL_ANCIENT': ('SERENE_GRACE', None),
     'MEW_BUBBLE': ('BUBBLE_POWER', None),
     'CHARIZARD_LAZY': ('TRUANT', None),
+    'DITTO_SMILEY': ('IMPOSTER', None),
+    'MEOWTH_ROCKET': ('PAYDAY', 'EVO_LEVEL, 28, SPECIES_PERSIAN_ROCKET'),
+    'PERSIAN_ROCKET': ('PAYDAY', None),
+    'VENUSAUR_CLONE': ('CLONE', None),
+    'CHARIZARD_CLONE': ('CLONE', None),
+    'BLASTOISE_CLONE': ('CLONE', None),
 }
 kanto = (root / 'src/data/pokemon/species_info/gen_1_families.h').read_text()
 forms = []
@@ -94,6 +100,16 @@ for name, (ability, evolution) in variants.items():
     block = re.sub(r'        \.(abilities|formSpeciesIdTable|formChangeTable) = .*\n', '', block)
     if name.endswith('_GOLD'):
         block = block.replace('GROWTH_SLOW', 'GROWTH_FAST')
+    if name == 'DITTO_SMILEY':
+        block = block.replace('.baseHP        = 48,', '.baseHP        = 255,')
+        assert '.baseHP        = 255,' in block
+        start = block.index('        .description =')
+        end = block.index('        .pokemonScale', start)
+        block = block[:start] + '''        .description = COMPOUND_STRING(
+            "It can copy any Pokémon, but its\\n"
+            "tiny eyes and silly grin always give\\n"
+            "it away. Its stamina is remarkable."),
+''' + block[end:]
     if name == 'CHARIZARD_LAZY':
         stats = dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100)
         for stat, value in stats.items():

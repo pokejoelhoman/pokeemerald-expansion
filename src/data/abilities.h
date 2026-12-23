@@ -2601,6 +2601,18 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Bubbles and Water Pulse +50%."),
         .aiRating = 6,
     },
+    [ABILITY_PAYDAY] =
+    {
+        .name = _("Payday"),
+        .description = COMPOUND_STRING("Triples Pay Day power and cash."),
+        .aiRating = 6,
+    },
+    [ABILITY_CLONE] =
+    {
+        .name = _("Clone"),
+        .description = COMPOUND_STRING("Same-type moves gain 50% power."),
+        .aiRating = 7,
+    },
     [ABILITY_SPECIAL_ORDER] =
     {
         .name = _("Special Order"),

@@ -48,9 +48,9 @@ After each of the first 24 numbered wins, you can recruit one Pokémon. Press **
 
 ## Special encounters
 
-When a run starts, there’s a **25% chance** that one of the three wild battles becomes a special encounter. All 12 are equally likely. Each has a fixed spot after a regular trainer victory. The other two wild encounters stay random. A run can only have one special encounter.
+When a run starts, there’s a **25% chance** that one of the three wild battles becomes a special encounter. All 15 are equally likely (1 in 60 runs each). Each has a fixed spot after a regular trainer victory. The other two wild encounters stay random. A run can only have one special encounter.
 
-Special encounters also begin after **Continue**. The legendary battle theme plays during the transition, even when a trainer leads the encounter. Defeat the entire opposing team to get the featured Pokémon as your only offer. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
+Special encounters also begin after **Continue**. The legendary battle theme plays during the transition, even when a trainer leads the encounter. Defeat the entire opposing team to recruit the featured Pokémon. New Island lets you choose one of the three clones. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
 
 Each featured partner has six perfect IVs, a nickname and a fixed nature. Special partners keep their original level-up moves and TM compatibility. Doodles learns two extra moves as either Jigglypuff or Wigglytuff. Special traits carry through evolution, including both Pikachu variants. Goldie changes abilities when it evolves. Goldie, Pinky and Bubbles are always shiny. The others have the usual 1 in 512 shiny chance.
 
@@ -59,13 +59,16 @@ Each featured partner has six perfect IVs, a nickname and a fixed nature. Specia
 | 1 | 7 | Pika! · Pikachu | Timid | Light Ball and Thunderbolt. Never Give Up lets it survive a lethal hit from full HP once per battle. |
 | 2 | 10 | Goldie · Magikarp | Adamant | Dragon Dance and Thrash. Both stages grow fast. Swift Swim becomes Intimidate at evolution. |
 | 4 | 14 | Doodles · Jigglypuff | Bold | Lullaby gives Sing 100 base accuracy and drains 1/8 of a sleeping foe’s max HP each turn. Learns Dream Eater at level 18 and Nightmare at 25. |
+| 4 | 14 | Dat’s Right! · Meowth | Adamant | Beat Jessie & James’s Ekans, Koffing and Meowth. Payday gives Pay Day 120 power and a 45% money bonus. Its Amulet Coin brings the bonus to 60%. Persian keeps Payday. |
 | 5 | 17 | Pinky · Butterfree | Timid | Compound Eyes, Psychic, Sleep Powder and Stun Spore. |
 | 7 | 21 | Shades · Squirtle | Modest | Black Glasses and Hydro Pump. Squirtle Squad adds 25% to Water and Dark move power. |
 | 8 | 24 | Puka · Pikachu | Timid | Torrent and Surf. Only the Move Deleter can remove Surf. |
+| 10 | 28 | Smiley · Ditto | Relaxed | Imposter copies the opponent on entry. Smiley keeps its own HP (255 base) and holds Leftovers. |
 | 11 | 31 | Jokester · Haunter | Timid | Status moves get +1 priority and a 30% chance to flinch a foe that hasn’t acted. |
 | 13 | 35 | Champ · Primeape | Jolly | Champion activates Focus Energy on entry. |
 | 14 | 38 | Colossus · Tentacruel | Bold | Barrier and Giga Drain. Titanic reduces normal attack damage by 25%. |
 | 16 | 42 | Primordial · Aerodactyl | Jolly | Serene Grace doubles secondary effect chances. |
+| 16 | 42 | New Island · Venusaur2, Charizard2 or Blastoise2 | Modest, Naive, Modest | Beat Mewtwo’s three clones. Each has Clone (+50% power for matching types before STAB), its type booster and Frenzy Plant, Blast Burn or Hydro Cannon respectively. |
 | 17 | 45 | Bubbles · Mew | Modest | Bubble Power boosts only Bubble, Bubble Beam and Water Pulse by 50%. |
 | 19 | 49 | Hothead · Charizard | Naive | Fought at level 54. High base stats and Truant make every other turn count. |
 
@@ -98,7 +101,7 @@ Equip reward items before battle. Each equipped copy adds its bonus to the base 
 | Bonus | Effect on a win |
 | --- | --- |
 | Amulet Coin | Adds 15% to prize money per holder. |
-| Pay Day | Adds 15% to prize money if either side uses it, once per fight. With two Amulet Coins the total bonus is 45%. |
+| Pay Day | Adds 15% to prize money if either side uses it, once per fight. Rocket Meowth or Persian raises the bonus to 45% instead. The highest bonus used counts once, plus 15% per Amulet Coin. |
 | Exp. Share | Adds 10% to party EXP per holder. Three copies give everyone +30%. Rare Candies are unaffected. |
 | Lucky Egg | Adds 20% battle EXP for the holder only. With Exp. Share on another partner the holder gets +30% and everyone else gets +10%. |
 | Pickup | If at least one partner with Pickup starts empty-handed, the team has a 10% chance per win to find a healing item or berry for the bag. |

@@ -350,6 +350,8 @@ enum __attribute__((packed)) Ability
     ABILITY_CHAMPION,
     ABILITY_TITANIC,
     ABILITY_BUBBLE_POWER,
+    ABILITY_PAYDAY,
+    ABILITY_CLONE,
     ABILITIES_COUNT,
 };
 

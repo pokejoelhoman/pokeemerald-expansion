@@ -3306,7 +3306,7 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
         return sJigglypuffMarkerMoves;
     if (species == SPECIES_WIGGLYTUFF_MARKER)
         return sWigglytuffMarkerMoves;
-    if (species >= SPECIES_PIKACHU_ASH && species <= SPECIES_CHARIZARD_LAZY)
+    if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END)
         species = GetBaseSpecies(species);
     if (species <= SPECIES_MEW && sKantoLevelMoves[species])
         return sKantoLevelMoves[species];
@@ -3318,7 +3318,7 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 
 const u16 *GetSpeciesTeachableLearnset(enum Species species)
 {
-    if (species >= SPECIES_PIKACHU_ASH && species <= SPECIES_CHARIZARD_LAZY)
+    if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END)
         species = GetBaseSpecies(species);
     if (species <= SPECIES_MEW && sKantoTMMoves[species])
         return sKantoTMMoves[species];
@@ -4641,8 +4641,8 @@ enum Species GetEvolutionTargetSpecies(struct Pokemon *mon, enum EvolutionMode m
         return SPECIES_NONE;
     }
 
-    if (species >= SPECIES_PIKACHU_ASH && species <= SPECIES_CHARIZARD_LAZY
-        && targetSpecies >= SPECIES_PIKACHU_ASH && targetSpecies <= SPECIES_CHARIZARD_LAZY)
+    if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END
+        && targetSpecies >= SPECIES_PIKACHU_ASH && targetSpecies < SPECIES_CUSTOM_END)
         return targetSpecies;
     return targetSpecies <= SPECIES_MEW ? targetSpecies : SPECIES_NONE;
 }

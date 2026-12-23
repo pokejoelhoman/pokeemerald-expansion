@@ -19,6 +19,7 @@
 #include "palette.h"
 #include "recorded_battle.h"
 #include "run.h"
+#include "battle_util.h"
 #include "string_util.h"
 #include "strings.h"
 #include "test_runner.h"
@@ -2726,7 +2727,7 @@ void BufferStringBattle(enum StringID stringID, enum BattlerId battler)
     case STRINGID_USEDMOVE: // Pokémon used a move msg
         // Observe actual use by either side, including misses and finishing blows.
         if (gBattleMsgDataPtr->currentMove == MOVE_PAY_DAY && HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER))
-            RunRecordPayDay();
+            RunRecordPayDay(GetBattlerAbility(gBattlerAttacker));
         if (gBattleMsgDataPtr->currentMove >= MOVES_COUNT
          && !IsZMove(gBattleMsgDataPtr->currentMove)
          && !IsMaxMove(gBattleMsgDataPtr->currentMove))
@@ -3057,7 +3058,9 @@ static const u8 *BattleStringGetOpponentClassByTrainerId(u16 trainerId)
     else if (HasAnyBattleFlags(BATTLE_TYPE_FRONTIER))
         toCpy = gTrainerClasses[GetFrontierOpponentClass(trainerId)].name;
     else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && gMapHeader.regionMapSectionId == MAPSEC_TRAINER_TOWER_2)
-        toCpy = gTrainerClasses[GetTrainerTowerOpponentClass()].name;
+        // Split the duo across the class and name fields to fit the trainer name limit.
+        toCpy = RunCurrentSpecial() == SPECIAL_ROCKET ? COMPOUND_STRING("Jessie &")
+                                                     : gTrainerClasses[GetTrainerTowerOpponentClass()].name;
     else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL))
         toCpy = gTrainerClasses[GetTrainerHillOpponentClass(trainerId)].name;
     else if (HasAnyBattleFlags(BATTLE_TYPE_EREADER_TRAINER))

@@ -413,9 +413,10 @@ u32 RunSlotXp(const struct RunRewards *rewards, struct RunBonuses bonuses, u32 s
     return rewards->xp;
 }
 
-void RunRecordPayDay(void)
+void RunRecordPayDay(u32 ability)
 {
-    UI.bonuses.payDay = TRUE;
+    u32 multiplier = ability == ABILITY_PAYDAY ? 3 : 1;
+    UI.bonuses.payDayMultiplier = max(UI.bonuses.payDayMultiplier, multiplier);
 }
 
 struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
@@ -426,9 +427,7 @@ struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
         rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
     rewards.baseMoney = (600 + RUN.floor * 70) * (boss ? 2 : 1);
     rewards.xpPercent = 10 * bonuses.expShares;
-    rewards.moneyPercent = 15 * bonuses.amuletCoins;
-    if (bonuses.payDay)
-        rewards.moneyPercent += 15;
+    rewards.moneyPercent = 15 * (bonuses.amuletCoins + bonuses.payDayMultiplier);
     rewards.xp = rewards.baseXp * (100 + rewards.xpPercent) / 100;
     rewards.money = rewards.baseMoney * (100 + rewards.moneyPercent) / 100;
 
@@ -693,7 +692,7 @@ static void PrintFitted(u32 x, u32 y, u32 width, const u8 *text);
 
 static u32 OfferCount(void)
 {
-    return RUN.phase == RUN_WILD_RECRUIT ? 1 : ARRAY_COUNT(gRunOffers);
+    return RUN.phase == RUN_WILD_RECRUIT && RunCurrentSpecial() != SPECIAL_CLONES ? 1 : ARRAY_COUNT(gRunOffers);
 }
 
 static void DrawDraft(void)
@@ -716,17 +715,18 @@ static void DrawDraft(void)
             Print(98, 0, UI.team ? T("{COLOR BLUE}L  Back") : T("L  Team"));
         Print(161, 0, UI.stats && !UI.team ? T("R  Moves") : T("R  Stats"));
     }
+    u32 special = RunCurrentSpecial();
     for (u32 i = 0; i < OfferCount(); i++)
     {
-        Row(20 + 17 * i, GetSpeciesName(GetMonData(&gRunOffers[i], MON_DATA_SPECIES)));
+        Row(20 + 17 * i, special == SPECIAL_CLONES ? PartnerName(&gRunOffers[i])
+                                                   : GetSpeciesName(GetMonData(&gRunOffers[i], MON_DATA_SPECIES)));
         if (GetMonData(&gRunOffers[i], MON_DATA_IS_SHINY))
             Print(97, 20 + 17 * i, T("{COLOR RED}Shiny"));
     }
     if (RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT)
         Row(71, T("Keep team"));
-    if (RUN.phase == RUN_WILD_RECRUIT)
+    if (RUN.phase == RUN_WILD_RECRUIT && special != SPECIAL_CLONES)
     {
-        u32 special = RunCurrentSpecial();
         if (special)
         {
             Print(4, 38, gRunSpecials[special].nickname);
@@ -852,6 +852,9 @@ static void DrawMoveDetails(struct Pokemon *mon, enum Move move)
     u32 accuracy = GetMoveAccuracy(move);
     bool32 status = GetMoveCategory(move) == DAMAGE_CATEGORY_STATUS;
 
+    bool32 payday = move == MOVE_PAY_DAY && GetMonAbility(mon) == ABILITY_PAYDAY;
+    if (payday)
+        power *= 3;
     if (move == MOVE_HIDDEN_POWER)
     {
         type = GetDynamicMoveType(mon, move, 0, ABILITY_NONE, HOLD_EFFECT_NONE, MON_OUTSIDE_BATTLE);
@@ -897,7 +900,7 @@ static void DrawMoveDetails(struct Pokemon *mon, enum Move move)
         PrintFitted(4, 105, 171, MoveEffectText(move));
     }
     else
-        PrintFitted(4, 105, 216, MoveEffectText(move));
+        PrintFitted(4, 105, 216, payday ? T("Payday adds 45% prize money\nonce per battle.") : MoveEffectText(move));
 }
 
 static void DrawLearn(void)

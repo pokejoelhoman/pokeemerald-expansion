@@ -39,6 +39,9 @@
 #include "constants/songs.h"
 #include "constants/trainers.h"
 #include "trainer_hill.h"
+#include "trainer.h"
+#include "trainer_pokemon_sprites.h"
+#include "run.h"
 #include "trainer_tower.h"
 #include "test_runner.h"
 #include "test/battle.h"
@@ -367,6 +370,34 @@ static u32 OpponentGetTrainerPicId(enum BattlerId battlerId)
     return trainerPicId;
 }
 
+// One single battle, with both Rocket portraits following the same slide.
+static void SpriteCB_RocketPartner(struct Sprite *sprite)
+{
+    struct Sprite *james = &gSprites[sprite->data[0]];
+    if (!james->inUse || james->oam.affineParam != TRAINER_PIC_ROCKET_GRUNT_M_FRLG)
+    {
+        FreeAndDestroyTrainerPicSprite(sprite - gSprites);
+        return;
+    }
+    sprite->x = james->x + james->x2 - 44;
+    sprite->y = james->y + james->y2;
+    sprite->invisible = james->invisible;
+    sprite->oam.priority = james->oam.priority;
+}
+
+static void ShowRocketPartner(enum BattlerId battler)
+{
+    u16 pic = TRAINER_PIC_ROCKET_GRUNT_F_FRLG;
+    u16 id = CreateTrainerPicSprite(pic, TRUE, -64, 40, 0, GetTrainerPicTag(pic, TRUE));
+    if (id < MAX_SPRITES)
+    {
+        u8 leader = gBattleStruct->trainerSlideSpriteIds[battler];
+        gSprites[leader].x += 22;
+        gSprites[id].data[0] = leader;
+        gSprites[id].callback = SpriteCB_RocketPartner;
+    }
+}
+
 static void OpponentHandleDrawTrainerPic(enum BattlerId battler)
 {
     s16 xPos;
@@ -407,12 +438,16 @@ static void OpponentHandleDrawTrainerPic(enum BattlerId battler)
     }
 
     BtlController_HandleDrawTrainerPic(battler, trainerPicId, TRUE, xPos, 40, -1);
+    if (trainerPicId == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && RunCurrentSpecial() == SPECIAL_ROCKET)
+        ShowRocketPartner(battler);
 }
 
 void OpponentHandleTrainerSlide(enum BattlerId battler)
 {
     enum TrainerPicID trainerPicId = OpponentGetTrainerPicId(battler);
     BtlController_HandleTrainerSlide(battler, trainerPicId);
+    if (trainerPicId == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && RunCurrentSpecial() == SPECIAL_ROCKET)
+        ShowRocketPartner(battler);
 }
 
 static void OpponentHandleTrainerSlideBack(enum BattlerId battler)

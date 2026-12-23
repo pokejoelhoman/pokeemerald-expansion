@@ -6716,6 +6716,14 @@ static inline u32 CalcMoveBasePowerAfterModifiers(struct DamageContext *ctx)
         if (moveType == TYPE_WATER || moveType == TYPE_DARK)
             modifier = uq4_12_multiply(modifier, UQ_4_12(1.25));
         break;
+    case ABILITY_PAYDAY:
+        if (move == MOVE_PAY_DAY)
+            modifier = uq4_12_multiply(modifier, UQ_4_12(3.0));
+        break;
+    case ABILITY_CLONE:
+        if (IS_BATTLER_OF_TYPE(battlerAtk, moveType))
+            modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));
+        break;
     case ABILITY_BUBBLE_POWER:
         if (move == MOVE_BUBBLE || move == MOVE_BUBBLE_BEAM || move == MOVE_WATER_PULSE)
             modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));

@@ -372,7 +372,7 @@ TEST("Kanto run: held reward bonuses stack additively across the whole party")
         SetMonData(&TEAM[i], MON_DATA_HELD_ITEM, &items[i]);
     }
     struct RunBonuses bonuses = RunHeldBonuses();
-    bonuses.payDay = TRUE;
+    bonuses.payDayMultiplier = 1;
     gRunOpponent = HIKER;
     RUN.floor = 12;
     struct RunRewards rewards = RunCalculateRewards(bonuses);
@@ -404,7 +404,7 @@ TEST("Kanto run: each additional holder adds the same base bonus up to six copie
             TEAM_SIZE = i + 1;
             SetMonData(&TEAM[i], MON_DATA_HELD_ITEM, &items[item]);
             struct RunBonuses bonuses = RunHeldBonuses();
-            bonuses.payDay = TRUE;
+            bonuses.payDayMultiplier = 1;
             struct RunRewards r = RunCalculateRewards(bonuses);
             EXPECT_EQ(r.xpPercent, items[item] == ITEM_EXP_SHARE ? 10 * TEAM_SIZE : 0);
             EXPECT_EQ(r.moneyPercent, 15 + (items[item] == ITEM_AMULET_COIN ? 15 * TEAM_SIZE : 0));
@@ -423,8 +423,8 @@ TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both
     EXPECT_EQ(normal.xp, normal.baseXp);
     EXPECT_EQ(normal.evGain, 20);
     EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.amuletCoins = 1}).money, 2990);
-    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.payDay = TRUE}).money, 2990);
-    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.payDay = TRUE, .amuletCoins = 1}).money, 3380);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.payDayMultiplier = 1}).money, 2990);
+    EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.payDayMultiplier = 1, .amuletCoins = 1}).money, 3380);
     EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.machoBraces = 1}).evGain, 40);
     RUN.evs[STAT_DEF] = 250;
     EXPECT_EQ(RunCalculateRewards((struct RunBonuses){.machoBraces = 1}).evGain, 5);
@@ -725,7 +725,7 @@ TEST("Kanto run: tutor lists fit, exclude known moves and have no duplicates")
     u32 species = SPECIES_NONE;
     for (u32 i = 1; i <= SPECIES_MEW; i++)
         PARAMETRIZE { species = i; }
-    for (u32 i = SPECIES_PIKACHU_ASH; i <= SPECIES_CHARIZARD_LAZY; i++)
+    for (u32 i = SPECIES_PIKACHU_ASH; i < SPECIES_CUSTOM_END; i++)
         PARAMETRIZE { species = i; }
     struct Pokemon mon;
     struct RunTutorList list;
@@ -1315,7 +1315,7 @@ TEST("Kanto run: Oak evolves six actual partners and uses only natural attacks o
 
 TEST("Kanto run: special forms retain Kanto graphics, learnsets and Dex identity")
 {
-    for (u32 form = SPECIES_PIKACHU_ASH; form <= SPECIES_CHARIZARD_LAZY; form++)
+    for (u32 form = SPECIES_PIKACHU_ASH; form < SPECIES_CUSTOM_END; form++)
     {
         u32 base = GetBaseSpecies(form);
         EXPECT(base && base <= SPECIES_MEW);
@@ -1374,13 +1374,23 @@ TEST("Kanto run: every enabled special matches its saved recruit and fixed slot"
     u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
     EXPECT(count && count <= PARTY_SIZE);
     struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
-    struct Pokemon *foe = &party[count - (id == SPECIAL_GOLDIE ? 2 : 1)];
+    struct Pokemon *foe = id == SPECIAL_CLONES ? party : &party[count - (id == SPECIAL_GOLDIE ? 2 : 1)];
     EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), data->species);
     EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(RUN.floor) + data->extraLevels);
     EXPECT_EQ(GetNature(foe), data->nature);
     EXPECT_EQ(GetMonData(foe, MON_DATA_IVS), 0x3FFFFFFF);
     if (data->shiny)
         EXPECT(GetMonData(foe, MON_DATA_IS_SHINY));
+    if (id == SPECIAL_ROCKET)
+    {
+        EXPECT_EQ(count, 3);
+        EXPECT_EQ(GetMonData(&party[0], MON_DATA_SPECIES), SPECIES_EKANS);
+        EXPECT_EQ(GetMonData(&party[1], MON_DATA_SPECIES), SPECIES_KOFFING);
+        EXPECT_EQ(GetMonAbility(foe), ABILITY_PAYDAY);
+        EXPECT_EQ(GetMonData(foe, MON_DATA_HELD_ITEM), ITEM_AMULET_COIN);
+        EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), 14);
+        EXPECT(MonKnowsMove(foe, MOVE_PAY_DAY));
+    }
     if (id == SPECIAL_GOLDIE)
     {
         EXPECT_EQ(count, 5);
@@ -1398,6 +1408,51 @@ TEST("Kanto run: every enabled special matches its saved recruit and fixed slot"
     EXPECT_EQ(RUN.declinedCount, 0);
     RUN.floor++;
     EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
+}
+
+TEST("Kanto run: New Island offers the same three clones after victory and reload")
+{
+    const u16 species[] = {SPECIES_VENUSAUR_CLONE, SPECIES_CHARIZARD_CLONE, SPECIES_BLASTOISE_CLONE};
+    const u16 moves[] = {MOVE_FRENZY_PLANT, MOVE_BLAST_BURN, MOVE_HYDRO_CANNON};
+    const u16 items[] = {ITEM_MIRACLE_SEED, ITEM_CHARCOAL, ITEM_MYSTIC_WATER};
+    RunStart();
+    RUN.special = SPECIAL_CLONES;
+    RUN.floor = RunSpecialFloor(RUN.special);
+    RUN.phase = RUN_WILD;
+    RunGenerateWild();
+    EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 3);
+    RUN.phase = RUN_WILD_RECRUIT;
+    RunGenerateOffers();
+    for (u32 i = 0; i < ARRAY_COUNT(species); i++)
+    {
+        struct Pokemon *mon = &gRunOffers[i];
+        struct Pokemon *foe = &gParties[B_TRAINER_OPPONENT_A][i];
+        EXPECT_EQ(GetMonData(mon, MON_DATA_SPECIES), species[i]);
+        EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), species[i]);
+        EXPECT_EQ(GetMonData(mon, MON_DATA_PERSONALITY), GetMonData(foe, MON_DATA_PERSONALITY));
+        EXPECT_EQ(GetMonData(mon, MON_DATA_IVS), 0x3FFFFFFF);
+        EXPECT_EQ(GetMonAbility(mon), ABILITY_CLONE);
+        EXPECT_EQ(GetMonData(mon, MON_DATA_HELD_ITEM), items[i]);
+        EXPECT(MonKnowsMove(foe, moves[i]));
+        EXPECT_EQ(GetMonData(mon, MON_DATA_MOVE1), moves[i]);
+        SetMonMoveSlot(mon, MOVE_TACKLE, 0);
+        struct RunTutorList list;
+        RunTutorMoves(mon, &list);
+        EXPECT(TutorOffers(&list, moves[i]));
+    }
+}
+
+TEST("Kanto run: Rocket Pay Day adds 45 percent plus 15 per Amulet Coin")
+{
+    RunStart();
+    RUN.floor = 10;
+    gRunOpponent = BROCK;
+    struct RunBonuses bonuses = {.payDayMultiplier = 3};
+    EXPECT_EQ(RunCalculateRewards(bonuses).moneyPercent, 45);
+    bonuses.amuletCoins = 1;
+    EXPECT_EQ(RunCalculateRewards(bonuses).money, 4160);
+    bonuses.amuletCoins = 3;
+    EXPECT_EQ(RunCalculateRewards(bonuses).moneyPercent, 90);
 }
 
 TEST("Kanto run: one quarter of seeds schedule a single special among three wild slots")
@@ -1436,6 +1491,7 @@ TEST("Kanto run: one quarter of seeds schedule a single special among three wild
 TEST("Kanto run: special evolutions retain their identity and locked Surf stays exclusive to Puka")
 {
     const u16 paths[][3] = {
+        {SPECIES_MEOWTH_ROCKET, ITEM_NONE, SPECIES_PERSIAN_ROCKET},
         {SPECIES_PIKACHU_ASH, ITEM_THUNDER_STONE, SPECIES_RAICHU_ASH},
         {SPECIES_PIKACHU_PUKA, ITEM_THUNDER_STONE, SPECIES_RAICHU_PUKA},
         {SPECIES_JIGGLYPUFF_MARKER, ITEM_MOON_STONE, SPECIES_WIGGLYTUFF_MARKER},
@@ -1461,6 +1517,91 @@ TEST("Kanto run: special evolutions retain their identity and locked Surf stays 
 
 // The battle DSL redefines PARAMETRIZE for battle scenarios.
 #include "test/battle.h"
+
+SINGLE_BATTLE_TEST("Kanto run: Smiley copies its target while retaining its own HP")
+{
+    GIVEN {
+        ASSUME(GetSpeciesBaseStat(SPECIES_DITTO_SMILEY, STAT_HP) == 255);
+        ASSUME(GetSpeciesBaseStat(SPECIES_DITTO, STAT_HP) == 48);
+        PLAYER(SPECIES_DITTO_SMILEY) { Moves(MOVE_TRANSFORM); MaxHP(500); HP(500); }
+        OPPONENT(SPECIES_BULBASAUR) { Moves(MOVE_GROWL); }
+    } WHEN {
+        TURN { MOVE(player, moveSlot: 0); MOVE(opponent, MOVE_GROWL); }
+    } SCENE {
+        ABILITY_POPUP(player, ABILITY_IMPOSTER);
+    } THEN {
+        EXPECT_EQ(player->species, SPECIES_BULBASAUR);
+        EXPECT_EQ(player->maxHP, 500);
+        EXPECT_EQ(player->hp, 500);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Rocket Pay Day hits like a 120 power Normal move", s16 damage)
+{
+    enum Species species = SPECIES_MEOWTH;
+    enum Move move = MOVE_PAY_DAY;
+    PARAMETRIZE { species = SPECIES_MEOWTH; move = MOVE_PAY_DAY; }
+    PARAMETRIZE { species = SPECIES_MEOWTH_ROCKET; move = MOVE_PAY_DAY; }
+    PARAMETRIZE { species = SPECIES_MEOWTH_ROCKET; move = MOVE_DOUBLE_EDGE; }
+    PARAMETRIZE { species = SPECIES_MEOWTH; move = MOVE_DOUBLE_EDGE; }
+    GIVEN {
+        ASSUME(GetMovePower(MOVE_DOUBLE_EDGE) == 120);
+        PLAYER(species);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_GT(results[1].damage, results[0].damage);
+        EXPECT_EQ(results[1].damage, results[2].damage);
+        EXPECT_EQ(results[2].damage, results[3].damage);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Clone turns 40 power Water Gun into 60 power before STAB", s16 damage)
+{
+    enum Species species = SPECIES_NONE;
+    enum Move move = MOVE_NONE;
+    PARAMETRIZE { species = SPECIES_BLASTOISE_CLONE; move = MOVE_WATER_GUN; }
+    PARAMETRIZE { species = SPECIES_BLASTOISE; move = MOVE_WATER_PULSE; }
+    GIVEN {
+        ASSUME(GetMovePower(MOVE_WATER_GUN) == 40);
+        ASSUME(GetMovePower(MOVE_WATER_PULSE) == 60);
+        PLAYER(species);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_EQ(results[0].damage, results[1].damage);
+    }
+}
+
+SINGLE_BATTLE_TEST("Kanto run: Clone boosts both matching types and leaves coverage alone", s16 damage)
+{
+    enum Species species = SPECIES_NONE;
+    enum Move move = MOVE_NONE;
+    const u16 moves[] = {MOVE_FLAMETHROWER, MOVE_WING_ATTACK, MOVE_DRAGON_CLAW};
+    for (u32 j = 0; j < ARRAY_COUNT(moves); j++)
+    {
+        PARAMETRIZE { species = SPECIES_CHARIZARD; move = moves[j]; }
+        PARAMETRIZE { species = SPECIES_CHARIZARD_CLONE; move = moves[j]; }
+    }
+    GIVEN {
+        PLAYER(species);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_GT(results[1].damage, results[0].damage);
+        EXPECT_GT(results[3].damage, results[2].damage);
+        EXPECT_EQ(results[5].damage, results[4].damage);
+    }
+}
 
 SINGLE_BATTLE_TEST("Kanto run: lead Ditto can use the copied attack on turn one")
 {

@@ -161,6 +161,38 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_NAIVE, .item = ITEM_CHARCOAL, .extraLevels = 5,
         .moves = {MOVE_FIRE_BLAST, MOVE_EARTHQUAKE, MOVE_WING_ATTACK, MOVE_SLASH},
     },
+    [SPECIAL_SMILEY] = {
+        .species = SPECIES_DITTO_SMILEY, .nickname = COMPOUND_STRING("Smiley"),
+        .nature = NATURE_RELAXED, .item = ITEM_LEFTOVERS,
+        .moves = {MOVE_TRANSFORM},
+    },
+    [SPECIAL_ROCKET] = {
+        .species = SPECIES_MEOWTH_ROCKET, .nickname = COMPOUND_STRING("Dat's Right!"),
+        .nature = NATURE_ADAMANT, .item = ITEM_AMULET_COIN,
+        .moves = {MOVE_PAY_DAY, MOVE_FAKE_OUT, MOVE_BITE, MOVE_GROWL},
+        .trainer = COMPOUND_STRING("James"), .portrait = TRAINER_PIC_ROCKET_GRUNT_M_FRLG,
+        .support = {SPECIES_EKANS, SPECIES_KOFFING},
+    },
+    [SPECIAL_CLONES] = {
+        .species = SPECIES_VENUSAUR_CLONE, .nickname = COMPOUND_STRING("Venusaur2"),
+        .nature = NATURE_MODEST, .item = ITEM_MIRACLE_SEED,
+        .moves = {MOVE_FRENZY_PLANT, MOVE_GIGA_DRAIN, MOVE_SLEEP_POWDER, MOVE_LEECH_SEED},
+        .trainer = COMPOUND_STRING("Mewtwo"), .portrait = TRAINER_PIC_RUN_MEWTWO,
+    },
+};
+
+// These partners share Venusaur2's encounter roll and are never rolled alone.
+static const struct RunSpecialData sOtherClones[] = {
+    {
+        .species = SPECIES_CHARIZARD_CLONE, .nickname = COMPOUND_STRING("Charizard2"),
+        .nature = NATURE_NAIVE, .item = ITEM_CHARCOAL,
+        .moves = {MOVE_BLAST_BURN, MOVE_FLAMETHROWER, MOVE_WING_ATTACK, MOVE_DRAGON_CLAW},
+    },
+    {
+        .species = SPECIES_BLASTOISE_CLONE, .nickname = COMPOUND_STRING("Blastoise2"),
+        .nature = NATURE_MODEST, .item = ITEM_MYSTIC_WATER,
+        .moves = {MOVE_HYDRO_CANNON, MOVE_SURF, MOVE_ICE_BEAM, MOVE_BITE},
+    },
 };
 
 struct TutorEntry
@@ -208,9 +240,9 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
     // A special recruit can recover its own starting moves even after evolution.
     if (species != base)
     {
-        for (u32 id = 1; id < SPECIAL_COUNT; id++)
+        for (u32 id = 1; id < SPECIAL_COUNT + ARRAY_COUNT(sOtherClones); id++)
         {
-            const struct RunSpecialData *special = &gRunSpecials[id];
+            const struct RunSpecialData *special = id < SPECIAL_COUNT ? &gRunSpecials[id] : &sOtherClones[id - SPECIAL_COUNT];
             u32 form = special->species;
             while (form && form != species)
             {
@@ -232,6 +264,7 @@ u32 RunSpecialFloor(u32 id)
         [SPECIAL_PINKY] = 6, [SPECIAL_SHADES] = 8, [SPECIAL_PUKA] = 9,
         [SPECIAL_JOKESTER] = 12, [SPECIAL_CHAMP] = 14, [SPECIAL_COLOSSUS] = 15,
         [SPECIAL_PRIMORDIAL] = 17, [SPECIAL_BUBBLES] = 18, [SPECIAL_HOTHEAD] = 20,
+        [SPECIAL_SMILEY] = 11, [SPECIAL_ROCKET] = 5, [SPECIAL_CLONES] = 17,
     };
     return id < SPECIAL_COUNT ? floors[id] : 0;
 }
@@ -741,6 +774,9 @@ void RunGenerateOffers(void)
     if (special)
     {
         GenerateSpecial(&gRunOffers[0], &gRunSpecials[special], level);
+        if (special == SPECIAL_CLONES)
+            for (u32 i = 0; i < ARRAY_COUNT(sOtherClones); i++)
+                GenerateSpecial(&gRunOffers[i + 1], &sOtherClones[i], level);
         return;
     }
     if (RUN.phase == RUN_RECRUIT && RUN.floor > 1 && (RUN.floor - 1) % RUN_STAGE_SIZE == 0)
@@ -1013,18 +1049,22 @@ void RunGenerateWild(void)
             SetMonMoveSlot(&party[count], i == 0 ? MOVE_TACKLE : MOVE_NONE, i);
         mon--;
     }
-    *mon = gRunOffers[0];
+    u32 featured = RunCurrentSpecial() == SPECIAL_CLONES ? ARRAY_COUNT(gRunOffers) : 1;
+    for (u32 i = 0; i < featured; i++)
+    {
+        mon[i] = gRunOffers[i];
+        u32 blocked = BLOCK_AI_DYNAMAX;
+        SetMonData(&mon[i], MON_DATA_DYNAMAX_LEVEL, &blocked);
+        blocked = TYPE_MYSTERY;
+        SetMonData(&mon[i], MON_DATA_TERA_TYPE, &blocked);
+    }
     if (data->extraLevels)
     {
         u32 exp = gExperienceTables[gSpeciesInfo[data->species].growthRate][level + data->extraLevels];
         SetMonData(mon, MON_DATA_EXP, &exp);
         CalculateMonStats(mon);
     }
-    u32 blocked = BLOCK_AI_DYNAMAX;
-    SetMonData(mon, MON_DATA_DYNAMAX_LEVEL, &blocked);
-    blocked = TYPE_MYSTERY;
-    SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
-    gPartiesCount[B_TRAINER_OPPONENT_A] = count + 1;
+    gPartiesCount[B_TRAINER_OPPONENT_A] = count + featured;
 }
 
 void RunGenerateEnemy(void)

@@ -4180,7 +4180,7 @@ static void PrintMoveNameAndPP(enum MoveSlot moveIndex)
     PrintTextOnWindow(ppValueWindowId, text, x, moveIndex * 16 + 1, 0, ppState);
 }
 
-static void PrintMovePowerAndAccuracy(enum Move moveIndex)
+static void PrintMovePowerAndAccuracy(enum Move moveIndex, bool32 payday)
 {
     const u8 *text;
     if (moveIndex != MOVE_NONE)
@@ -4188,6 +4188,8 @@ static void PrintMovePowerAndAccuracy(enum Move moveIndex)
         FillWindowPixelRect(PSS_LABEL_WINDOW_MOVES_POWER_ACC, PIXEL_FILL(0), 53, 0, 19, 32);
 
         u32 power = GetMovePower(moveIndex);
+        if (payday)
+            power *= 3;
         if (power < 2)
         {
             text = gText_ThreeDashes;
@@ -4297,11 +4299,14 @@ static void PrintMoveDetails(enum Move move)
         {
             if (B_SHOW_CATEGORY_ICON == TRUE)
                 ShowCategoryIcon(GetBattleMoveCategory(move));
-            PrintMovePowerAndAccuracy(move);
-        if (BXPY_ShouldHideEnemyMoves(sMonSummaryScreen->mode))
-            PrintTextOnWindow(windowId, COMPOUND_STRING("???"), 6, 1, 0, 0);
-        else
-            PrintTextOnWindow(windowId, GetMoveDescription(move), 6, 1, 0, 0);
+            bool32 payday = move == MOVE_PAY_DAY && GetMonAbility(&sMonSummaryScreen->currentMon) == ABILITY_PAYDAY;
+            PrintMovePowerAndAccuracy(move, payday);
+            if (BXPY_ShouldHideEnemyMoves(sMonSummaryScreen->mode))
+                PrintTextOnWindow(windowId, COMPOUND_STRING("???"), 6, 1, 0, 0);
+            else if (payday)
+                PrintTextOnWindow(windowId, COMPOUND_STRING("Adds 45% to prize money\nonce per battle."), 6, 1, 0, 0);
+            else
+                PrintTextOnWindow(windowId, GetMoveDescription(move), 6, 1, 0, 0);
         }
         else
         {

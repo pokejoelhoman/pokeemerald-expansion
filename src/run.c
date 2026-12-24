@@ -1025,7 +1025,6 @@ static void Draw(void)
         Print(4, 40, T("In this roguelike, you must win"));
         Print(4, 60, T("all 30 battles across the"));
         Print(4, 80, T("Kanto region!"));
-        Print(4, 98, T("Watch for 3 wild battles, too!"));
         Row(120, T("Choose your team"));
         break;
     case OVERWRITE:

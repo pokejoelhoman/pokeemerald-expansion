@@ -42,6 +42,7 @@ struct RunBonuses {
     u8 luckyEggMask;
     u8 payDayMultiplier; // Highest Pay Day multiplier used by either side this battle.
     bool8 pickup;
+    u16 dupeItem;
 };
 struct RunRewards {
     u32 baseXp, xp, baseMoney, money;
@@ -59,6 +60,7 @@ struct RunTutorList
 void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list);
 bool32 RunTeachMove(u32 slot, u32 move, u32 moveSlot);
 u32 RunPickupItem(void);
+u16 RunDuplicateItem(u16 item);
 u32 RunSlotXp(const struct RunRewards *rewards, struct RunBonuses bonuses, u32 slot);
 void RunRecordPayDay(u32 ability);
 struct RunRewards RunCalculateRewards(struct RunBonuses bonuses);
@@ -78,7 +80,7 @@ enum RunSpecial {
     SPECIAL_NONE, SPECIAL_PIKA, SPECIAL_GOLDIE, SPECIAL_DOODLES, SPECIAL_PINKY,
     SPECIAL_SHADES, SPECIAL_PUKA, SPECIAL_JOKESTER, SPECIAL_CHAMP, SPECIAL_COLOSSUS,
     SPECIAL_PRIMORDIAL, SPECIAL_BUBBLES, SPECIAL_HOTHEAD,
-    SPECIAL_SMILEY, SPECIAL_ROCKET, SPECIAL_CLONES, SPECIAL_COUNT
+    SPECIAL_SMILEY, SPECIAL_ROCKET, SPECIAL_CLONES, SPECIAL_MISSINGNO, SPECIAL_COUNT
 };
 struct RunSpecialData
 {

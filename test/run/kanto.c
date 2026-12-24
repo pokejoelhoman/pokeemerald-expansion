@@ -8,6 +8,8 @@
 #include "move.h"
 #include "overworld.h"
 #include "party_menu.h"
+#include "pokedex.h"
+#include "constants/pokedex.h"
 #include "constants/maps.h"
 #include "run.h"
 #include "test/test.h"
@@ -1315,7 +1317,7 @@ TEST("Kanto run: Oak evolves six actual partners and uses only natural attacks o
 
 TEST("Kanto run: special forms retain Kanto graphics, learnsets and Dex identity")
 {
-    for (u32 form = SPECIES_PIKACHU_ASH; form < SPECIES_CUSTOM_END; form++)
+    for (u32 form = SPECIES_PIKACHU_ASH; form < SPECIES_MISSINGNO; form++)
     {
         u32 base = GetBaseSpecies(form);
         EXPECT(base && base <= SPECIES_MEW);
@@ -1408,6 +1410,89 @@ TEST("Kanto run: every enabled special matches its saved recruit and fixed slot"
     EXPECT_EQ(RUN.declinedCount, 0);
     RUN.floor++;
     EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
+}
+
+TEST("Kanto run: MissingNo. is a solo ghost with two Water Guns and Mew's move pools")
+{
+    RunStart();
+    RUN.special = SPECIAL_MISSINGNO;
+    RUN.floor = RunSpecialFloor(RUN.special);
+    RUN.phase = RUN_WILD;
+    RunGenerateWild();
+    EXPECT_EQ(RUN.floor, 14);
+    EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 1);
+    EXPECT(gRunSpecials[RUN.special].trainer == NULL);
+    struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][0];
+    u32 species = GetMonData(mon, MON_DATA_SPECIES);
+    EXPECT_EQ(species, SPECIES_MISSINGNO);
+    EXPECT_EQ(SpeciesToPokedexNum(species), 0);
+    GetSetPokedexFlag(NATIONAL_DEX_NONE, FLAG_SET_SEEN);
+    EXPECT(!GetSetPokedexFlag(NATIONAL_DEX_NONE, FLAG_GET_SEEN));
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 35);
+    EXPECT_EQ(GetMonAbility(mon), ABILITY_ITEM_DUPE);
+    EXPECT_EQ(GetMonData(mon, MON_DATA_HELD_ITEM), ITEM_RARE_CANDY);
+    EXPECT_EQ(GetNature(mon), NATURE_NAUGHTY);
+    EXPECT_EQ(GetSpeciesType(species, 0), TYPE_NORMAL);
+    EXPECT_EQ(GetSpeciesType(species, 1), TYPE_FLYING);
+    const u16 stats[] = {33, 136, 8, 73, 125, 65};
+    for (u32 i = 0; i < NUM_STATS; i++)
+        EXPECT_EQ(GetSpeciesBaseStat(species, i), stats[i]);
+    const u16 moves[] = {MOVE_WATER_GUN, MOVE_WATER_GUN, MOVE_SKY_ATTACK, MOVE_TRI_ATTACK};
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        EXPECT_EQ(GetMonData(mon, MON_DATA_MOVE1 + i), moves[i]);
+    EXPECT(GetSpeciesLevelUpLearnset(species) == GetSpeciesLevelUpLearnset(SPECIES_MEW));
+    EXPECT(GetSpeciesTeachableLearnset(species) == GetSpeciesTeachableLearnset(SPECIES_MEW));
+    struct Pokemon mew = *mon;
+    u16 base = SPECIES_MEW;
+    SetMonData(&mew, MON_DATA_SPECIES, &base);
+    struct RunTutorList actual, expected;
+    RunTutorMoves(mon, &actual);
+    RunTutorMoves(&mew, &expected);
+    EXPECT_EQ(actual.count, expected.count);
+    for (u32 i = 0; i < actual.count; i++)
+        EXPECT_EQ(actual.moves[i], expected.moves[i]);
+}
+
+TEST("Kanto run: Item Dupe copies the benched holder's item once on about a quarter of seeds")
+{
+    SetBagItemsPointers();
+    RunStart();
+    RUN.floor = 14;
+    RUN.phase = RUN_READY;
+    TEAM_SIZE = 2;
+    CreateMon(&TEAM[0], SPECIES_MEW, 35, 0, OTID_STRUCT_PLAYER_ID);
+    CreateMon(&TEAM[1], SPECIES_MISSINGNO, 35, 0, OTID_STRUCT_PLAYER_ID);
+    u16 item = ITEM_AMULET_COIN;
+    SetMonData(&TEAM[0], MON_DATA_HELD_ITEM, &item);
+    EXPECT_EQ(RunHeldBonuses().dupeItem, ITEM_NONE);
+    EXPECT_EQ(RunDuplicateItem(ITEM_NONE), ITEM_NONE);
+    SetMonData(&TEAM[1], MON_DATA_HELD_ITEM, &item);
+    struct RunBonuses bonuses = RunHeldBonuses();
+    EXPECT_EQ(bonuses.amuletCoins, 2);
+    EXPECT_EQ(bonuses.dupeItem, item);
+    u32 copies = 0, hit = 0;
+    for (RUN.seed = 1; RUN.seed <= 512; RUN.seed++)
+    {
+        if (RunDuplicateItem(bonuses.dupeItem))
+        {
+            copies++;
+            hit = RUN.seed;
+            EXPECT_EQ(CountTotalItemQuantityInBag(item), 1);
+            EXPECT(RemoveBagItem(item, 1));
+        }
+    }
+    EXPECT(copies > 90 && copies < 165);
+    RUN.seed = hit;
+    item = ITEM_RARE_CANDY;
+    SetMonData(&TEAM[1], MON_DATA_HELD_ITEM, &item);
+    EXPECT_EQ(RunDuplicateItem(RunHeldBonuses().dupeItem), item);
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_HELD_ITEM), item);
+    EXPECT_EQ(CountTotalItemQuantityInBag(item), 1);
+    struct BagPocket *pocket = &gBagPockets[GetItemPocket(item)];
+    for (u32 i = 0; i < pocket->capacity; i++)
+        BagPocket_SetSlotItemIdAndCount(pocket, i, ITEM_LEFTOVERS, 1);
+    EXPECT_EQ(RunDuplicateItem(item), ITEM_NONE);
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_HELD_ITEM), item);
 }
 
 TEST("Kanto run: New Island offers the same three clones after victory and reload")

@@ -352,6 +352,7 @@ enum __attribute__((packed)) Ability
     ABILITY_BUBBLE_POWER,
     ABILITY_PAYDAY,
     ABILITY_CLONE,
+    ABILITY_ITEM_DUPE,
     ABILITIES_COUNT,
 };
 

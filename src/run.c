@@ -40,7 +40,7 @@ enum Screen {
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, MOVE_HOUSE,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, TUTOR_PARTY, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, TUTOR_LIST, TUTOR_CONFIRM,
-    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_USED, TUTOR_EMPTY
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_USED, TUTOR_EMPTY, DUPE_NOTICE
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -55,7 +55,7 @@ struct RunUi {
     u16 taughtMove;
     struct RunTutorList tutor;
     u8 learnIndex;
-    u16 pickup, returnedItem;
+    u16 pickup, returnedItem, duplicated;
     MainCallback next;
     bool8 gainedLevel, gainedExp;
     u8 reportSound, expFrames;
@@ -337,6 +337,8 @@ static void Pay(void);
 
 void RunBattleReturn(void)
 {
+    // Resolve once, before the victory checkpoint. Save retries cannot copy again.
+    UI.duplicated = gBattleOutcome == B_OUTCOME_WON ? RunDuplicateItem(UI.bonuses.dupeItem) : ITEM_NONE;
     if (RUN.phase == RUN_WILD)
     {
         FlagClear(WE_FLAG_NO_RUNNING);
@@ -389,10 +391,14 @@ struct RunBonuses RunHeldBonuses(void)
     struct RunBonuses bonuses = {};
     for (u32 i = 0; i < TEAM_SIZE; i++)
     {
-        switch (GetMonData(&TEAM[i], MON_DATA_HELD_ITEM))
+        u16 item = GetMonData(&TEAM[i], MON_DATA_HELD_ITEM);
+        enum Ability ability = GetMonAbility(&TEAM[i]);
+        if (ability == ABILITY_ITEM_DUPE)
+            bonuses.dupeItem = item;
+        switch (item)
         {
         case ITEM_NONE:
-            if (GetMonAbility(&TEAM[i]) == ABILITY_PICKUP)
+            if (ability == ABILITY_PICKUP)
                 bonuses.pickup = TRUE;
             break;
         case ITEM_LUCKY_EGG: bonuses.luckyEggMask |= 1u << i; break;
@@ -729,7 +735,7 @@ static void DrawDraft(void)
     {
         if (special)
         {
-            Print(4, 38, gRunSpecials[special].nickname);
+            Print(4, 38, special == SPECIAL_MISSINGNO ? T("No. 000") : gRunSpecials[special].nickname);
             PrintFitted(4, 54, 144, gAbilitiesInfo[GetMonAbility(&gRunOffers[0])].name);
         }
         else
@@ -1286,6 +1292,13 @@ static void Draw(void)
         }
         break;
     }
+    case DUPE_NOTICE:
+        Print(4, 12, T("{COLOR BLUE}Item Dupe!"));
+        Print(4, 40, T("MISSINGNO. put a copy of"));
+        PrintFitted(4, 59, 210, GetItemName(UI.duplicated));
+        Print(4, 78, T("in your Bag!"));
+        Row(114, T("Continue"));
+        break;
     case RESULT:
         if (RUN.phase == RUN_WON)
         {
@@ -1592,6 +1605,10 @@ static void SelectRow(u32 row)
         if (row) Go(PREP);
         else Go(SAVE_FIGHT);
         break;
+    case DUPE_NOTICE:
+        UI.duplicated = ITEM_NONE;
+        Go(RUN.phase == RUN_WILD_RECRUIT ? OPEN_CHOICE : REPORT);
+        break;
     case RESULT: Go(REGION); break;
     case REGION:
         Close();
@@ -1636,10 +1653,10 @@ void RunField(void)
         if (Save()) Go(MOVE_HOUSE);
         return;
     case SAVE_WIN:
-        if (Save()) Go(REPORT);
+        if (Save()) Go(UI.duplicated ? DUPE_NOTICE : REPORT);
         return;
     case SAVE_CHOICE:
-        if (Save()) Go(OPEN_CHOICE);
+        if (Save()) Go(UI.duplicated ? DUPE_NOTICE : OPEN_CHOICE);
         return;
     case OPEN_CHOICE:
         // A map change or battle launch resets the sound players.

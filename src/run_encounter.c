@@ -179,6 +179,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .moves = {MOVE_FRENZY_PLANT, MOVE_GIGA_DRAIN, MOVE_SLEEP_POWDER, MOVE_LEECH_SEED},
         .trainer = COMPOUND_STRING("Mewtwo"), .portrait = TRAINER_PIC_RUN_MEWTWO,
     },
+    [SPECIAL_MISSINGNO] = {
+        .species = SPECIES_MISSINGNO, .nickname = COMPOUND_STRING("MISSINGNO."),
+        .nature = NATURE_NAUGHTY, .item = ITEM_RARE_CANDY,
+        .moves = {MOVE_WATER_GUN, MOVE_WATER_GUN, MOVE_SKY_ATTACK, MOVE_TRI_ATTACK},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -217,6 +222,9 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
 {
     u32 species = GetMonData(mon, MON_DATA_SPECIES);
     u32 level = GetMonData(mon, MON_DATA_LEVEL);
+    // MissingNo. shares Mew's tutor pool, without extra encounter-only moves.
+    if (species == SPECIES_MISSINGNO)
+        species = SPECIES_MEW;
     u32 base = GetBaseSpecies(species);
     list->count = 0;
     if (!base || base > SPECIES_MEW)
@@ -264,7 +272,7 @@ u32 RunSpecialFloor(u32 id)
         [SPECIAL_PINKY] = 6, [SPECIAL_SHADES] = 8, [SPECIAL_PUKA] = 9,
         [SPECIAL_JOKESTER] = 12, [SPECIAL_CHAMP] = 14, [SPECIAL_COLOSSUS] = 15,
         [SPECIAL_PRIMORDIAL] = 17, [SPECIAL_BUBBLES] = 18, [SPECIAL_HOTHEAD] = 20,
-        [SPECIAL_SMILEY] = 11, [SPECIAL_ROCKET] = 5, [SPECIAL_CLONES] = 17,
+        [SPECIAL_SMILEY] = 11, [SPECIAL_ROCKET] = 5, [SPECIAL_CLONES] = 17, [SPECIAL_MISSINGNO] = 14,
     };
     return id < SPECIAL_COUNT ? floors[id] : 0;
 }
@@ -715,6 +723,18 @@ u32 RunStageAtLevel(u32 species, u32 level)
     while (sStage[species].level > level)
         species = sStage[species].previous;
     return species;
+}
+
+u16 RunDuplicateItem(u16 item)
+{
+    if (item == ITEM_NONE)
+        return ITEM_NONE;
+    // Wild fights and numbered battles can share a floor, but never a roll.
+    u32 battle = RUN.floor * 2 + (RUN.phase == RUN_WILD);
+    sRandom = LocalRandomSeed(RUN.seed ^ (battle * 0xD1B54A35u));
+    if (Roll(4) == 0 && AddBagItem(item, 1))
+        return item;
+    return ITEM_NONE;
 }
 
 u32 RunPickupItem(void)

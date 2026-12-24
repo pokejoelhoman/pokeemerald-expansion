@@ -3306,7 +3306,9 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
         return sJigglypuffMarkerMoves;
     if (species == SPECIES_WIGGLYTUFF_MARKER)
         return sWigglytuffMarkerMoves;
-    if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END)
+    if (species == SPECIES_MISSINGNO)
+        species = SPECIES_MEW;
+    else if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END)
         species = GetBaseSpecies(species);
     if (species <= SPECIES_MEW && sKantoLevelMoves[species])
         return sKantoLevelMoves[species];
@@ -3318,7 +3320,9 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 
 const u16 *GetSpeciesTeachableLearnset(enum Species species)
 {
-    if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END)
+    if (species == SPECIES_MISSINGNO)
+        species = SPECIES_MEW;
+    else if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END)
         species = GetBaseSpecies(species);
     if (species <= SPECIES_MEW && sKantoTMMoves[species])
         return sKantoTMMoves[species];

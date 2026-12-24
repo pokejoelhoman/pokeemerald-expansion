@@ -2509,7 +2509,9 @@ void BufferStringBattle(enum StringID stringID, enum BattlerId battler)
         }
         else
         {
-            if (IsGhostBattleWithoutScope())
+            if (RunCurrentSpecial() == SPECIAL_MISSINGNO)
+                stringPtr = COMPOUND_STRING("Wild MISSINGNO. appeared!\n...Or did it?\p");
+            else if (IsGhostBattleWithoutScope())
                 stringPtr = sText_GhostAppearedCantId;
             else if (HasAnyBattleFlags(BATTLE_TYPE_GHOST))
                 stringPtr = sText_TheGhostAppeared;

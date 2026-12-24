@@ -4486,6 +4486,10 @@ static u8* ConvertMeasurementToMetricString(u32 num, u32* index)
 
 s8 GetSetPokedexFlag(enum NationalDexOrder nationalDexNo, u8 caseID)
 {
+    // No. 000 has no bit in the one-based seen/caught tables.
+    if (nationalDexNo == NATIONAL_DEX_NONE)
+        return FALSE;
+
     u32 index, bit, mask;
     s8 retVal = 0;
 

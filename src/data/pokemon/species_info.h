@@ -175,6 +175,50 @@ const struct SpeciesInfo gSpeciesInfo[] =
 
     #include "../run/forms.inc"
 
+    [SPECIES_MISSINGNO] =
+    {
+        .baseHP = 33,
+        .baseAttack = 136,
+        .baseDefense = 8,
+        .baseSpeed = 73,
+        .baseSpAttack = 125,
+        .baseSpDefense = 65,
+        .types = MON_TYPES(TYPE_NORMAL, TYPE_FLYING),
+        .genderRatio = MON_GENDERLESS,
+        .friendship = STANDARD_FRIENDSHIP,
+        .growthRate = GROWTH_MEDIUM_SLOW,
+        .eggGroups = MON_EGG_GROUPS(EGG_GROUP_NO_EGGS_DISCOVERED),
+        .abilities = { ABILITY_ITEM_DUPE },
+        .speciesName = _("MISSINGNO."),
+        .cryId = CRY_PORYGON,
+        .natDexNum = NATIONAL_DEX_NONE,
+        .categoryName = _("Glitch"),
+        .description = COMPOUND_STRING(
+            "Its existence is a mystery. Trainers who\n"
+            "encounter it often discover items in\n"
+            "their bags that they don't remember\n"
+            "obtaining."),
+        .pokemonScale = 256,
+        .trainerScale = 256,
+        .frontPic = gGhostFrontPic,
+        .frontPicSize = MON_COORDS_SIZE(64, 64),
+        .frontAnimFrames = sAnims_SingleFramePlaceHolder,
+        .frontAnimId = ANIM_V_SQUISH_AND_BOUNCE,
+        .backPic = gGhostFrontPic,
+        .backPicSize = MON_COORDS_SIZE(64, 64),
+        .backAnimId = BACK_ANIM_NONE,
+        .palette = gGhostPalette,
+        .shinyPalette = gGhostPalette,
+        .iconSprite = gMonIcon_QuestionMark,
+        .iconPalIndex = 0,
+        .pokemonJumpType = PKMN_JUMP_TYPE_NONE,
+        FOOTPRINT(QuestionMark)
+        SHADOW(0, 0, SHADOW_SIZE_M)
+        .levelUpLearnset = sMewLevelUpLearnset,
+        .teachableLearnset = sMewTeachableLearnset,
+        .eggMoveLearnset = sNoneEggMoveLearnset,
+    },
+
     /* You may add any custom species below this point based on the following structure: */
 
     /*

@@ -48,9 +48,9 @@ After each of the first 24 numbered wins, you can recruit one Pokémon. Press **
 
 ## Special encounters
 
-When a run starts, there’s a **25% chance** that one of the three wild battles becomes a special encounter. All 15 are equally likely (1 in 60 runs each). Each has a fixed spot after a regular trainer victory. The other two wild encounters stay random. A run can only have one special encounter.
+When a run starts, there’s a **25% chance** that one of the three wild battles becomes a special encounter. All 16 are equally likely (1 in 64 runs each). Each has a fixed spot after a regular trainer victory. The other two wild encounters stay random. A run can only have one special encounter.
 
-Special encounters also begin after **Continue**. The legendary battle theme plays during the transition, even when a trainer leads the encounter. Defeat the entire opposing team to recruit the featured Pokémon. New Island lets you choose one of the three clones. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
+Special encounters also begin after **Continue**. The legendary battle theme plays during the transition, except for MissingNo., which uses Lavender Town’s theme. Defeat the entire opposing team to recruit the featured Pokémon. New Island lets you choose one of the three clones. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
 
 Each featured partner has six perfect IVs, a nickname and a fixed nature. Special partners keep their original level-up moves and TM compatibility. Doodles learns two extra moves as either Jigglypuff or Wigglytuff. Special traits carry through evolution, including both Pikachu variants. Goldie changes abilities when it evolves. Goldie, Pinky and Bubbles are always shiny. The others have the usual 1 in 512 shiny chance.
 
@@ -66,6 +66,7 @@ Each featured partner has six perfect IVs, a nickname and a fixed nature. Specia
 | 10 | 28 | Smiley · Ditto | Relaxed | Imposter copies the opponent on entry. Smiley keeps its own HP (255 base) and holds Leftovers. |
 | 11 | 31 | Jokester · Haunter | Timid | Status moves get +1 priority and a 30% chance to flinch a foe that hasn’t acted. |
 | 13 | 35 | Champ · Primeape | Jolly | Champion activates Focus Energy on entry. |
+| 13 | 35 | MISSINGNO. · No. 000 | Naughty | A lone Normal/Flying Pokémon with the unidentified ghost sprite and a Rare Candy. Starts with Water Gun twice, Sky Attack and Tri Attack. Its level-up, tutor and TM/HM pools match Mew’s. |
 | 14 | 38 | Colossus · Tentacruel | Bold | Barrier and Giga Drain. Titanic reduces normal attack damage by 25%. |
 | 16 | 42 | Primordial · Aerodactyl | Jolly | Serene Grace doubles secondary effect chances. |
 | 16 | 42 | New Island · Venusaur2, Charizard2 or Blastoise2 | Modest, Naive, Modest | Beat Mewtwo’s three clones. Each has Clone (+50% power for matching types before STAB), its type booster and Frenzy Plant, Blast Burn or Hydro Cannon respectively. |
@@ -104,6 +105,7 @@ Equip reward items before battle. Each equipped copy adds its bonus to the base 
 | Pay Day | Adds 15% to prize money if either side uses it, once per fight. Rocket Meowth or Persian raises the bonus to 45% instead. The highest bonus used counts once, plus 15% per Amulet Coin. |
 | Exp. Share | Adds 10% to party EXP per holder. Three copies give everyone +30%. Rare Candies are unaffected. |
 | Lucky Egg | Adds 20% battle EXP for the holder only. With Exp. Share on another partner the holder gets +30% and everyone else gets +10%. |
+| Item Dupe | On each win, including wild battles, MissingNo. has a 25% chance to put a copy of its starting held item in the Bag if there’s room. It can stay on the bench. |
 | Pickup | If at least one partner with Pickup starts empty-handed, the team has a 10% chance per win to find a healing item or berry for the bag. |
 | Macho Brace | Each holder adds another 14 EVs for a normal fight or 20 for a boss. Three copies give 56 or 80 EVs total, subject to the usual caps. The holder’s Speed is halved in battle. |
 

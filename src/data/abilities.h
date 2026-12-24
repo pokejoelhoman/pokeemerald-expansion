@@ -2613,6 +2613,11 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Same-type moves gain 50% power."),
         .aiRating = 7,
     },
+    [ABILITY_ITEM_DUPE] =
+    {
+        .name = _("Item Dupe"),
+        .description = COMPOUND_STRING("25% chance to copy held item on win."),
+    },
     [ABILITY_SPECIAL_ORDER] =
     {
         .name = _("Special Order"),

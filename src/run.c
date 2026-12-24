@@ -4,7 +4,6 @@
 #include "credits_frlg.h"
 #include "data.h"
 #include "event_data.h"
-#include "event_object_movement.h"
 #include "evolution_scene.h"
 #include "field_screen_effect.h"
 #include "hall_of_fame_frlg.h"
@@ -37,10 +36,10 @@
 
 enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
-    LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, MOVE_HOUSE,
+    LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, TUTOR_DONE,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, TUTOR_PARTY, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, TUTOR_LIST, TUTOR_CONFIRM,
-    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_USED, TUTOR_EMPTY, DUPE_NOTICE
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_EMPTY, DUPE_NOTICE
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -52,7 +51,6 @@ struct RunUi {
     u32 earned[PARTY_SIZE];
     bool8 stats, team, dirty;
     u8 tutorCursor;
-    u16 taughtMove;
     struct RunTutorList tutor;
     u8 learnIndex;
     u16 pickup, returnedItem, duplicated;
@@ -262,7 +260,7 @@ void RunContinue(void)
     case RUN_WON: case RUN_LOST: Go(REGION); break;
     case RUN_PREP: Go(PREP); break;
     case RUN_REWARD: Go(REWARD); break;
-    case RUN_TUTORED: Go(MOVE_HOUSE); break; // Saved inside the house after teaching.
+    case RUN_TUTORED: Go(TUTOR_DONE); break;
     case RUN_RECRUIT: case RUN_WILD_RECRUIT: case RUN_ITEM: case RUN_TUTOR: case RUN_MART:
         Go(OPEN_CHOICE);
         break;
@@ -986,24 +984,9 @@ bool32 RunTeachMove(u32 slot, u32 move, u32 moveSlot)
 static void TeachSelectedMove(u32 moveSlot)
 {
     if (RunTeachMove(UI.slot, UI.newMove, moveSlot))
-    {
-        UI.taughtMove = UI.newMove;
         Go(SAVE_TUTOR);
-    }
     else
         BackToTutor();
-}
-
-static void VisitDeleter(void)
-{
-    extern const u8 FuchsiaCity_House3_EventScript_MoveDeleter[];
-    Close();
-    Go(MOVE_HOUSE);
-    // Hand control to the original NPC, including its party and summary menus.
-    gSelectedObjectEvent = GetObjectEventIdByLocalIdAndMap(1, MAP_NUM(MAP_FUCHSIA_CITY_HOUSE3), MAP_GROUP(MAP_FUCHSIA_CITY_HOUSE3));
-    gSpecialVar_LastTalked = 1;
-    gSpecialVar_Facing = DIR_WEST;
-    ScriptContext_SetupScript(FuchsiaCity_House3_EventScript_MoveDeleter);
 }
 
 static void FinishLearning(void)
@@ -1068,24 +1051,17 @@ static void Draw(void)
         if (UI.screen == ACCEPT)
             Row(120, T("Go back"));
         break;
-    case MOVE_HOUSE:
-        Print(4, 0, T("{COLOR BLUE}Fuchsia City"));
-        Print(4, 21, RUN.phase == RUN_TUTORED ? T("Tutor used this visit.") : T("Learn one move this visit."));
-        if (RUN.phase == RUN_TUTORED && UI.taughtMove)
+    case TUTOR_DONE:
+        Print(4, 8, T("{COLOR BLUE}Lesson complete!"));
+        if (UI.newMove != MOVE_NONE)
         {
-            Print(4, 38, T("Learned"));
-            PrintFitted(58, 38, 160, GetMoveName(UI.taughtMove));
+            Print(4, 36, PartnerName(&TEAM[UI.slot]));
+            Print(4, 55, T("learned"));
+            PrintFitted(54, 55, 160, GetMoveName(UI.newMove));
         }
         else
-            Print(4, 38, T("Forget moves as often as you like."));
-        Row(66, T("Move Tutor"));
-        Row(88, T("Move Deleter"));
-        Row(110, T("Save and leave"));
-        break;
-    case TUTOR_USED:
-        Print(4, 12, T("Only one move per visit!"));
-        Print(4, 34, T("You can still delete moves."));
-        Row(92, T("Go back"));
+            Print(4, 36, T("Your lesson has been saved."));
+        Row(104, T("Return to battle prep"));
         break;
     case TUTOR_EMPTY:
         Print(4, 12, T("No new moves available."));
@@ -1101,16 +1077,16 @@ static void Draw(void)
         Row(118, T("Go back"));
         break;
     case TUTOR_PARTY: case REPLACE:
-        Print(4, 0, UI.screen == TUTOR_PARTY ? T("Who should learn a move?    B Back") : T("Choose a partner to release"));
+        Print(4, 0, UI.screen == TUTOR_PARTY ? T("{COLOR BLUE}Move Tutor    {COLOR DARK_GRAY}1 lesson    B Leave") : T("Choose a partner to release"));
         for (u32 i = 0; i < TEAM_SIZE; i++)
             PartyRow(i);
         break;
     case LEARN: DrawLearn(); break;
     case CONFIRM_SKIP:
-        if (UI.returnScreen == MOVE_HOUSE)
+        if (UI.returnScreen == TUTOR_PARTY)
         {
-            Print(4, 8, T("{COLOR BLUE}Save and leave?"));
-            Print(4, 32, RUN.phase == RUN_TUTOR ? T("You still have a lesson left!") : T("This will end your visit."));
+            Print(4, 8, T("{COLOR BLUE}Leave without a lesson?"));
+            Print(4, 32, T("You will lose this lesson."));
             Row(82, T("Go back"));
             Row(104, T("Save and leave"));
         }
@@ -1208,7 +1184,7 @@ static void Draw(void)
         Print(4, 37, T("Boss"));
         Print(44, 37, gRunOpponents[RunBoss(RUN.floor)].name);
         Row(60, T("Choose an item"));
-        Row(80, T("Move Tutor / Deleter"));
+        Row(80, T("Move Tutor"));
         Row(100, T("Visit Poké Mart"));
         Row(120, T("Back to party and bag (B)"));
         break;
@@ -1442,10 +1418,7 @@ static void OpenChoice(void)
         RunGenerateOffers();
         Go(ITEM_PICK);
         break;
-    case RUN_TUTOR:
-        UI.taughtMove = MOVE_NONE;
-        Warp(MAP_FUCHSIA_CITY_HOUSE3, 5, 4, MOVE_HOUSE);
-        break;
+    case RUN_TUTOR: Warp(MAP_FUCHSIA_CITY_HOUSE3, 5, 4, TUTOR_PARTY); break;
     case RUN_MART: Warp(MAP_CERULEAN_CITY_MART, 3, 5, MART); break;
     }
 }
@@ -1557,13 +1530,7 @@ static void SelectRow(u32 row)
     case ITEM_RECEIPT:
         Go(PREP);
         break;
-    case MOVE_HOUSE:
-        UI.taughtMove = MOVE_NONE;
-        if (row == 0) Go(RUN.phase == RUN_TUTORED ? TUTOR_USED : TUTOR_PARTY);
-        else if (row == 1) VisitDeleter();
-        else ConfirmSkip();
-        break;
-    case TUTOR_USED: Go(MOVE_HOUSE); break;
+    case TUTOR_DONE: Tower(SAVE_PREP); break;
     case TUTOR_PARTY:
         UI.slot = row;
         RunTutorMoves(&TEAM[row], &UI.tutor);
@@ -1650,7 +1617,7 @@ void RunField(void)
         }
         return;
     case SAVE_TUTOR:
-        if (Save()) Go(MOVE_HOUSE);
+        if (Save()) Go(TUTOR_DONE);
         return;
     case SAVE_WIN:
         if (Save()) Go(UI.duplicated ? DUPE_NOTICE : REPORT);
@@ -1765,14 +1732,14 @@ void RunField(void)
             if (RUN.phase != RUN_REWARD) return;
             Go(REWARD);
             break;
-        case TUTOR_PARTY: case TUTOR_USED: Go(MOVE_HOUSE); break;
+        case TUTOR_DONE: Tower(SAVE_PREP); break;
         case TUTOR_EMPTY: case TUTOR_LIST: Go(TUTOR_PARTY); UI.cursor = UI.slot; break;
         case TUTOR_CONFIRM: BackToTutor(); break;
         case LEARN:
             if (RUN.phase == RUN_TUTOR) BackToTutor();
             else ConfirmSkip();
             break;
-        case MOVE_HOUSE: case MART: ConfirmSkip(); break;
+        case TUTOR_PARTY: case MART: ConfirmSkip(); break;
         case CONFIRM_SKIP: CancelSkip(); break;
         case CONFIRM_MOVE: BackToMoves(); break;
         default: return;

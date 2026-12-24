@@ -62,7 +62,7 @@ Each featured partner has six perfect IVs, a nickname and a fixed nature. Specia
 | 4 | 14 | Dat’s Right! · Meowth | Adamant | Beat Jessie & James’s Ekans, Koffing and Meowth. Payday gives Pay Day 120 power and a 45% money bonus. Its Amulet Coin brings the bonus to 60%. Persian keeps Payday. |
 | 5 | 17 | Pinky · Butterfree | Timid | Compound Eyes, Psychic, Sleep Powder and Stun Spore. |
 | 7 | 21 | Shades · Squirtle | Modest | Black Glasses and Hydro Pump. Squirtle Squad adds 25% to Water and Dark move power. |
-| 8 | 24 | Puka · Pikachu | Timid | Torrent and Surf. Only the Move Deleter can remove Surf. |
+| 8 | 24 | Puka · Pikachu | Timid | Torrent and Surf. Surf stays locked even after evolution. |
 | 10 | 28 | Smiley · Ditto | Relaxed | Imposter copies the opponent on entry. Smiley keeps its own HP (255 base) and holds Leftovers. |
 | 11 | 31 | Jokester · Haunter | Timid | Status moves get +1 priority and a 30% chance to flinch a foe that hasn’t acted. |
 | 13 | 35 | Champ · Primeape | Jolly | Champion activates Focus Energy on entry. |
@@ -82,18 +82,18 @@ Selecting a category saves it immediately. Continue reopens that category with t
 | Choice | Effect |
 | --- | --- |
 | Item | Choose from a type booster, a battle or progression item, and a random third item from either group. All three are distinct. Highlight an item to see its effect. Every pick also gives you a random Berry. |
-| Move Tutor / Deleter | Travel to Fuchsia City for one lesson and as many move deletions as you want. |
+| Move Tutor | Choose one Pokémon to learn one move in Fuchsia City. |
 | Poké Mart | Buy supplies or any of the 50 FireRed TMs. Select **Leave the Mart** or press B at the Mart menu, then confirm to end the visit. |
 
 Ordinary wins pay 600 plus 70 times the battle number. Major fights pay double. For example, the first two wins pay 1,410 total. TMs cost 2,000, 3,500 or 6,000 and are single-use. HMs can be reused and forgotten. Evolution stones and the Linking Cord cost 2,500 each. Use the cord on Kadabra, Machoke, Graveler or Haunter. Rare Candy costs 4,000. The six medicines are Full Heal, Hyper Potion, Max Potion, Full Restore, Revive and Max Revive.
 
-### Visiting the Move Tutor and Move Deleter
+### Visiting the Move Tutor
 
 **Move Tutor** lets you browse any party member before spending your lesson. The list includes compatible FireRed tutor and egg moves, level-up moves available by the current level from this Pokémon and its earlier stages, and special partners’ original moves. Known moves are hidden. Moves available only from TMs or HMs still require the machine.
 
 Use **Up/Down** to scroll, **Left/Right** to jump five moves, **R** to compare stats and **B** to go back. Press **A** to select a move. With four moves, choose which one to forget. Confirming a lesson saves the game and spends this visit’s lesson. The same Pokémon can learn another move on a later visit.
 
-**Move Deleter** works before and after tutoring. He can remove any move, including Puka’s Surf, as long as the Pokémon keeps at least one. Choose **Save and leave** or press **B** at the house menu and confirm to save your deletions and return to boss preparation.
+After teaching a move, choose **Return to battle prep**. To leave without using your lesson, press **B** on the party list and confirm **Save and leave**. Unused lessons expire when you leave.
 
 ## Victory bonuses
 

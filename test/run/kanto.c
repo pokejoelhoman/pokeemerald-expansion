@@ -749,21 +749,21 @@ TEST("Kanto run: tutor lists fit, exclude known moves and have no duplicates")
     }
 }
 
-TEST("Kanto run: the original Move Deleter can remove Surf from Puka without using a lesson")
+TEST("Kanto run: a tutor lesson can replace an HM except Puka's signature Surf")
 {
     RunStart();
     RUN.phase = RUN_TUTOR;
-    TEAM_SIZE = 1;
+    TEAM_SIZE = 2;
     CreateMon(&TEAM[0], SPECIES_PIKACHU_PUKA, 24, 1, OTID_STRUCT_PLAYER_ID);
+    CreateMon(&TEAM[1], SPECIES_BULBASAUR, 24, 1, OTID_STRUCT_PLAYER_ID);
     SetMonMoveSlot(&TEAM[0], MOVE_SURF, 0);
-    SetMonMoveSlot(&TEAM[0], MOVE_AGILITY, 1);
-    gSpecialVar_0x8004 = 0;
-    gSpecialVar_0x8005 = 0;
-    MoveDeleterForgetMove();
-    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_MOVE1), MOVE_AGILITY);
-    EXPECT(!MonKnowsMove(&TEAM[0], MOVE_SURF));
+    SetMonMoveSlot(&TEAM[1], MOVE_CUT, 0);
+    EXPECT(!RunTeachMove(0, MOVE_THUNDERBOLT, 0));
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_MOVE1), MOVE_SURF);
     EXPECT_EQ(RUN.phase, RUN_TUTOR);
-    EXPECT(RunTeachMove(0, MOVE_SURF, 1));
+    EXPECT(RunTeachMove(1, MOVE_PETAL_DANCE, 0));
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_MOVE1), MOVE_PETAL_DANCE);
+    EXPECT_EQ(RUN.phase, RUN_TUTORED);
 }
 
 TEST("Kanto run: a lesson belongs to the visit and can be used on the same partner next time")

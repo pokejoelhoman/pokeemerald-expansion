@@ -662,7 +662,7 @@ static void DrawDraftTeam(void)
 {
     for (u32 i = 0; i < TEAM_SIZE; i++)
     {
-        u32 x = 4 + (i % 2) * 110, y = 90 + (i / 2) * 17;
+        u32 x = 4 + (i % 2) * 110, y = 96 + (i / 2) * 16;
         u8 level[8];
         u8 *end = StringCopy(level, T("Lv."));
         ConvertIntToDecimalStringN(end, GetMonData(&TEAM[i], MON_DATA_LEVEL), STR_CONV_MODE_LEFT_ALIGN, 3);
@@ -671,13 +671,13 @@ static void DrawDraftTeam(void)
     }
 }
 
-static void DrawMonStats(struct Pokemon *mon)
+static void DrawMonStats(struct Pokemon *mon, u32 top)
 {
     static const u8 labels[][5] = {_("HP"), _("Atk"), _("Def"), _("Spe"), _("SpA"), _("SpD")};
     const struct NatureInfo *nature = &gNaturesInfo[GetMonData(mon, MON_DATA_HIDDEN_NATURE)];
     for (u32 i = 0; i < NUM_STATS; i++)
     {
-        u32 x = 4 + 72 * (i % 3), y = 105 + 17 * (i / 3);
+        u32 x = 4 + 72 * (i % 3), y = top + 16 * (i / 3);
         u8 colors[] = {TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
         u8 value[5];
         if (i != STAT_HP && nature->statUp != nature->statDown)
@@ -723,28 +723,25 @@ static void DrawDraft(void)
     u32 special = RunCurrentSpecial();
     for (u32 i = 0; i < OfferCount(); i++)
     {
-        Row(20 + 17 * i, special == SPECIAL_CLONES ? PartnerName(&gRunOffers[i])
+        Row(16 + 16 * i, special == SPECIAL_CLONES ? PartnerName(&gRunOffers[i])
                                                    : GetSpeciesName(GetMonData(&gRunOffers[i], MON_DATA_SPECIES)));
         if (GetMonData(&gRunOffers[i], MON_DATA_IS_SHINY))
-            Print(97, 20 + 17 * i, T("{COLOR RED}Shiny"));
+            Print(97, 16 + 16 * i, T("{COLOR RED}Shiny"));
     }
     if (RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT)
-        Row(71, T("Keep team"));
+        Row(64, T("Keep team"));
     if (RUN.phase == RUN_WILD_RECRUIT && special != SPECIAL_CLONES)
     {
         if (special)
-        {
-            Print(4, 38, special == SPECIAL_MISSINGNO ? T("No. 000") : gRunSpecials[special].nickname);
-            PrintFitted(4, 54, 144, gAbilitiesInfo[GetMonAbility(&gRunOffers[0])].name);
-        }
+            Print(4, 40, special == SPECIAL_MISSINGNO ? T("No. 000") : gRunSpecials[special].nickname);
         else
-            Print(4, 42, T("{COLOR BLUE}Wild Pokémon defeated!"));
+            Print(4, 40, T("{COLOR BLUE}Wild Pokémon defeated!"));
     }
     if (UI.cursor < OfferCount())
     {
         u32 held = GetMonData(&gRunOffers[UI.cursor], MON_DATA_HELD_ITEM);
         if (held)
-            PrintFitted(83, 71, 68, GetItemName(held));
+            PrintFitted(83, 64, 61, GetItemName(held));
     }
     if (UI.cursor >= OfferCount())
     {
@@ -753,23 +750,26 @@ static void DrawDraft(void)
     }
     struct Pokemon *mon = &gRunOffers[UI.cursor];
     ShowPic(GetMonData(mon, MON_DATA_SPECIES), GetMonData(mon, MON_DATA_IS_SHINY), GetMonData(mon, MON_DATA_PERSONALITY));
+    // Leave the right side of this row clear for the bottom of the sprite.
+    Print(4, 80, T("{COLOR BLUE}Ability"));
+    PrintFitted(50, 80, 94, gAbilitiesInfo[GetMonAbility(mon)].name);
     if (UI.team)
     {
         DrawDraftTeam();
         return;
     }
-    Print(4, 88, gNaturesInfo[GetNature(mon)].name);
-    Print(74, 88, T("Lv."));
-    Number(94, 88, GetMonData(mon, MON_DATA_LEVEL));
-    Print(128, 88, T("HP"));
-    Number(154, 88, GetMonData(mon, MON_DATA_HP));
+    Print(4, 96, gNaturesInfo[GetNature(mon)].name);
+    Print(74, 96, T("Lv."));
+    Number(94, 96, GetMonData(mon, MON_DATA_LEVEL));
+    Print(128, 96, T("HP"));
+    Number(154, 96, GetMonData(mon, MON_DATA_HP));
     if (UI.stats)
     {
-        DrawMonStats(mon);
+        DrawMonStats(mon, 112);
         return;
     }
     for (u32 i = 0; i < MAX_MON_MOVES; i++)
-        Print(4 + 105 * (i % 2), 105 + 17 * (i / 2), GetMoveName(GetMonData(mon, MON_DATA_MOVE1 + i)));
+        Print(4 + 105 * (i % 2), 112 + 16 * (i / 2), GetMoveName(GetMonData(mon, MON_DATA_MOVE1 + i)));
 }
 
 static const u8 *MilestoneText(u32 floor)
@@ -890,7 +890,7 @@ static void DrawMoveDetails(struct Pokemon *mon, enum Move move)
     // Keep the move list, category and power visible when comparing stats.
     if (UI.stats)
     {
-        DrawMonStats(mon);
+        DrawMonStats(mon, 105);
         return;
     }
     // A single percentage would be misleading for moves with independent rolls.

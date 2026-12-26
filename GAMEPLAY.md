@@ -4,7 +4,7 @@ Open the GBA file in an emulator with battery saves enabled. Start a fresh run f
 
 ## Playing a run
 
-Use Up and Down to move the cursor, A to select and B to back out where offered. In the lab, press L to compare the offers with your current team and levels. Press L again to return. Press R to switch between moves and stats. Red marks a stat raised by nature and blue marks a lowered stat. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
+Use Up and Down to move the cursor, A to select and B to back out where offered. In the lab, press L to compare the offers with your current team and levels. Press L again to return. Highlight a recruit to see its ability. Press R to switch between moves and stats. Red marks a stat raised by nature and blue marks a lowered stat. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
 
 - Win by clearing 30 numbered battles and eight extra wild battles. Each of the eight stages follows the same order. Defeat the first trainer, battle a wild Pokémon, defeat the second trainer, recruit at the lab, choose a reward and face the boss. The six final opponents follow the eighth boss. A whiteout or confirmed forfeit ends the run.
 - Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. The preview shows the battle number of the upcoming boss. Choose **Face trainer → Save and battle** for a regular fight. When **BOSS BATTLE NEXT!** appears in red, choose **Face boss → Save and fight boss**.

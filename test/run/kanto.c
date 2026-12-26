@@ -13,8 +13,26 @@
 #include "constants/maps.h"
 #include "run.h"
 #include "test/test.h"
+#include "text.h"
 #include "constants/items.h"
 #include "constants/songs.h"
+
+TEST("Kanto run: ability names fit beside the recruit portrait")
+{
+    for (u32 species = 1; species <= SPECIES_MEW; species++)
+    {
+        for (u32 slot = 0; slot < 2; slot++)
+        {
+            const u8 *name = gAbilitiesInfo[GetAbilityBySpecies(species, slot)].name;
+            EXPECT(GetStringWidth(GetFontIdToFit(name, FONT_NORMAL, 0, 94), name, 0) <= 94);
+        }
+    }
+    for (u32 id = 1; id < SPECIAL_COUNT; id++)
+    {
+        const u8 *name = gAbilitiesInfo[GetAbilityBySpecies(gRunSpecials[id].species, 0)].name;
+        EXPECT(GetStringWidth(GetFontIdToFit(name, FONT_NORMAL, 0, 94), name, 0) <= 94);
+    }
+}
 
 TEST("Kanto run: reference curve and shuffled boss schedule")
 {

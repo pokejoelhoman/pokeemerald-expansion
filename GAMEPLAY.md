@@ -17,16 +17,22 @@ For starters and later recruits, select **Choose** to keep the displayed name or
 
 Ordinary recruits and opponents use the original 151 Kanto species and roll between their usable FireRed abilities. Ditto and special encounters have their own rules. On either team, Imposter automatically copies an eligible opponent when Ditto enters battle, leaving its first action free. It still knows Transform if Imposter fails. When a species has an alternative, it skips Run Away, Illuminate, Stench and Lightning Rod. Eevee keeps Run Away until it evolves. Random lab recruits know up to four level-up moves, favoring recent moves. They can learn compatible FireRed machines. Lower stages remain available later, but evolved forms have minimum levels. A level 30 Charmander is possible. Charizard requires at least level 36.
 
-Stone evolutions appear in recruitment offers and opposing parties at the following minimum Pokémon levels. Trainers use each Pokémon’s actual level, including boss bonuses. You can still use a purchased stone on your own Pokémon earlier.
+Boss teams use separate minimum levels for stone and trade evolutions. Each Pokémon’s actual level counts, including the ace bonus. The first two boss offers keep the forms you fought. The third offer, ordinary trainers, random recruits and ordinary wild encounters use the standard levels. You can still use stones or a Linking Cord on your own Pokémon earlier.
 
-| Level | Newly eligible forms |
-| --- | --- |
-| 25 | Wigglytuff |
-| 30 | Raichu, Clefable |
-| 32 | Nidoqueen, Nidoking, Vileplume, Poliwrath, Victreebel |
-| 35 | Ninetales, Flareon |
-| 38 | Cloyster, Exeggutor, Vaporeon, Jolteon |
-| 40 | Arcanine, Starmie |
+| Evolution | Standard level | Boss level |
+| --- | ---: | ---: |
+| Wigglytuff | 25 | 18 |
+| Raichu, Clefable | 30 | 22 |
+| Nidoqueen, Nidoking, Vileplume, Poliwrath, Victreebel | 32 | 25 |
+| Ninetales, Flareon | 35 | 25 |
+| Vaporeon, Jolteon | 38 | 28 |
+| Cloyster, Exeggutor | 38 | 30 |
+| Starmie | 40 | 28 |
+| Arcanine | 40 | 30 |
+| Alakazam | 16 | 25 |
+| Golem | 25 | 28 |
+| Gengar | 25 | 30 |
+| Machamp | 28 | 30 |
 
 Mew can appear in player offers and must pass an extra coin flip. The birds and Mewtwo appear only in their fixed fights. Shiny odds are 1 in 512 per Pokémon on both teams. Shinies have six perfect IVs and an offensive nature suited to their stats and types.
 

@@ -87,7 +87,8 @@ static const u16 *const sTrainers[] =
 
 // Indexed by Kanto number. A missing entry is a base form.
 // These limits govern generated encounters and offers only.
-struct Stage { u8 previous, level; };
+// A zero bossLevel uses the ordinary threshold.
+struct Stage { u8 previous, level, bossLevel; };
 static const struct Stage sStage[152] =
 {
     [2]={1,16}, [3]={2,32}, [5]={4,16}, [6]={5,36}, [8]={7,16}, [9]={8,36},
@@ -97,30 +98,36 @@ static const struct Stage sStage[152] =
     [42]={41,22}, [44]={43,21},
     [47]={46,24}, [49]={48,31}, [51]={50,26}, [53]={52,28}, [55]={54,33},
     [57]={56,28}, [61]={60,25}, [64]={63,16},
-    [65]={64,16}, [67]={66,28}, [68]={67,28}, [70]={69,21},
-    [73]={72,30}, [75]={74,25}, [76]={75,25}, [78]={77,40}, [80]={79,37},
+    [67]={66,28}, [70]={69,21},
+    [73]={72,30}, [75]={74,25}, [78]={77,40}, [80]={79,37},
     [82]={81,30}, [85]={84,31}, [87]={86,34}, [89]={88,38},
-    [93]={92,25}, [94]={93,25}, [97]={96,26}, [99]={98,28}, [101]={100,30},
+    [93]={92,25}, [97]={96,26}, [99]={98,28}, [101]={100,30},
     [105]={104,28}, [110]={109,35}, [112]={111,42},
     [117]={116,32}, [119]={118,33}, [130]={129,20},
     [139]={138,40}, [141]={140,40},
     [148]={147,30}, [149]={148,55},
 
+    // Trade evolutions.
+    [SPECIES_ALAKAZAM] = {SPECIES_KADABRA, 16, 25},
+    [SPECIES_MACHAMP] = {SPECIES_MACHOKE, 28, 30},
+    [SPECIES_GOLEM] = {SPECIES_GRAVELER, 25, 28},
+    [SPECIES_GENGAR] = {SPECIES_HAUNTER, 25, 30},
+
     // Stone evolutions, grouped by Gen 3 strength and moves available on arrival.
-    [SPECIES_WIGGLYTUFF] = {SPECIES_JIGGLYPUFF, 25},
-    [SPECIES_RAICHU] = {SPECIES_PIKACHU, 30},
-    [SPECIES_CLEFABLE] = {SPECIES_CLEFAIRY, 30},
-    [SPECIES_NIDOQUEEN] = {SPECIES_NIDORINA, 32},
-    [SPECIES_NIDOKING] = {SPECIES_NIDORINO, 32},
-    [SPECIES_VILEPLUME] = {SPECIES_GLOOM, 32},
-    [SPECIES_POLIWRATH] = {SPECIES_POLIWHIRL, 32},
-    [SPECIES_VICTREEBEL] = {SPECIES_WEEPINBELL, 32},
-    [SPECIES_NINETALES] = {SPECIES_VULPIX, 35},
-    [SPECIES_FLAREON] = {SPECIES_EEVEE, 35},
-    [SPECIES_CLOYSTER] = {SPECIES_SHELLDER, 38},
-    [SPECIES_EXEGGUTOR] = {SPECIES_EXEGGCUTE, 38},
-    [SPECIES_VAPOREON] = {SPECIES_EEVEE, 38},
-    [SPECIES_JOLTEON] = {SPECIES_EEVEE, 38},
-    [SPECIES_ARCANINE] = {SPECIES_GROWLITHE, 40},
-    [SPECIES_STARMIE] = {SPECIES_STARYU, 40},
+    [SPECIES_WIGGLYTUFF] = {SPECIES_JIGGLYPUFF, 25, 18},
+    [SPECIES_RAICHU] = {SPECIES_PIKACHU, 30, 22},
+    [SPECIES_CLEFABLE] = {SPECIES_CLEFAIRY, 30, 22},
+    [SPECIES_NIDOQUEEN] = {SPECIES_NIDORINA, 32, 25},
+    [SPECIES_NIDOKING] = {SPECIES_NIDORINO, 32, 25},
+    [SPECIES_VILEPLUME] = {SPECIES_GLOOM, 32, 25},
+    [SPECIES_POLIWRATH] = {SPECIES_POLIWHIRL, 32, 25},
+    [SPECIES_VICTREEBEL] = {SPECIES_WEEPINBELL, 32, 25},
+    [SPECIES_NINETALES] = {SPECIES_VULPIX, 35, 25},
+    [SPECIES_FLAREON] = {SPECIES_EEVEE, 35, 25},
+    [SPECIES_CLOYSTER] = {SPECIES_SHELLDER, 38, 30},
+    [SPECIES_EXEGGUTOR] = {SPECIES_EXEGGCUTE, 38, 30},
+    [SPECIES_VAPOREON] = {SPECIES_EEVEE, 38, 28},
+    [SPECIES_JOLTEON] = {SPECIES_EEVEE, 38, 28},
+    [SPECIES_ARCANINE] = {SPECIES_GROWLITHE, 40, 30},
+    [SPECIES_STARMIE] = {SPECIES_STARYU, 40, 28},
 };

@@ -85,7 +85,8 @@ TEST("Kanto run: generated teams and opponent gimmick locks")
         struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
         u32 species = GetMonData(mon, MON_DATA_SPECIES);
         u32 held = GetMonData(mon, MON_DATA_HELD_ITEM);
-        EXPECT_EQ(RunStageAtLevel(species, GetMonData(mon, MON_DATA_LEVEL)), species);
+        u32 level = GetMonData(mon, MON_DATA_LEVEL);
+        EXPECT_EQ(gRunOpponent >= BROCK ? RunBossStageAtLevel(species, level) : RunStageAtLevel(species, level), species);
         EXPECT(species >= 1 && species < SPECIES_MEW);
         EXPECT_EQ(species == SPECIES_MEWTWO, floor == 30);
         EXPECT_EQ(species >= SPECIES_ARTICUNO && species <= SPECIES_MOLTRES, floor == 28);
@@ -184,6 +185,50 @@ TEST("Kanto run: every shuffled boss can open or close the circuit")
         if (id == GHOST_BOSS && floor == 3)
             EXPECT(species == SPECIES_CUBONE || species == SPECIES_GASTLY);
     }
+}
+
+TEST("Kanto run: boss stone and trade evolution thresholds are independent of ordinary offers")
+{
+    static const u8 levels[SPECIES_MEW + 1] =
+    {
+        [SPECIES_WIGGLYTUFF] = 18,
+        [SPECIES_RAICHU] = 22, [SPECIES_CLEFABLE] = 22,
+        [SPECIES_NIDOQUEEN] = 25, [SPECIES_NIDOKING] = 25, [SPECIES_VILEPLUME] = 25,
+        [SPECIES_POLIWRATH] = 25, [SPECIES_VICTREEBEL] = 25,
+        [SPECIES_NINETALES] = 25, [SPECIES_FLAREON] = 25,
+        [SPECIES_VAPOREON] = 28, [SPECIES_JOLTEON] = 28, [SPECIES_STARMIE] = 28,
+        [SPECIES_CLOYSTER] = 30, [SPECIES_EXEGGUTOR] = 30, [SPECIES_ARCANINE] = 30,
+        [SPECIES_ALAKAZAM] = 25, [SPECIES_GOLEM] = 28, [SPECIES_GENGAR] = 30, [SPECIES_MACHAMP] = 30,
+    };
+    for (u32 species = 1; species <= SPECIES_MEW; species++)
+    {
+        if (!levels[species])
+            continue;
+        EXPECT(RunBossStageAtLevel(species, levels[species] - 1) != species);
+        EXPECT_EQ(RunBossStageAtLevel(species, levels[species]), species);
+    }
+    EXPECT_EQ(RunBossStageAtLevel(SPECIES_STARMIE, 34), SPECIES_STARMIE);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_STARMIE, 34), SPECIES_STARYU);
+    EXPECT_EQ(RunBossStageAtLevel(SPECIES_ALAKAZAM, 15), SPECIES_ABRA);
+    EXPECT_EQ(RunBossStageAtLevel(SPECIES_ALAKAZAM, 19), SPECIES_KADABRA);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_ALAKAZAM, 19), SPECIES_ALAKAZAM);
+    EXPECT_EQ(RunBossStageAtLevel(SPECIES_GENGAR, 25), SPECIES_HAUNTER);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_GENGAR, 25), SPECIES_GENGAR);
+}
+
+TEST("Kanto run: Misty fights with and offers Starmie in the fourth stage")
+{
+    RUN.floor = 12;
+    RUN.bosses[3] = MISTY;
+    RunGenerateEnemy();
+    struct Pokemon *ace = &gParties[B_TRAINER_OPPONENT_A][0];
+    EXPECT_EQ(GetMonData(ace, MON_DATA_LEVEL), 33);
+    EXPECT_EQ(GetMonData(ace, MON_DATA_SPECIES), SPECIES_STARMIE);
+    RUN.floor++;
+    RUN.phase = RUN_RECRUIT;
+    RunGenerateOffers();
+    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_SPECIES), SPECIES_STARMIE);
+    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_PERSONALITY), GetMonData(ace, MON_DATA_PERSONALITY));
 }
 
 TEST("Kanto run: stone evolutions unlock at their intended power tier")
@@ -332,7 +377,8 @@ TEST("Kanto run: rare additions are reachable on the intended trainers")
     {
         struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
         u32 species = GetMonData(mon, MON_DATA_SPECIES);
-        EXPECT_EQ(RunStageAtLevel(species, GetMonData(mon, MON_DATA_LEVEL)), species);
+        u32 level = GetMonData(mon, MON_DATA_LEVEL);
+        EXPECT_EQ(gRunOpponent >= BROCK ? RunBossStageAtLevel(species, level) : RunStageAtLevel(species, level), species);
         EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
         matches += species == cases[index].species;
         eevees += RunStageAtLevel(species, 5) == SPECIES_EEVEE;
@@ -1098,7 +1144,8 @@ TEST("Kanto run: every stage offers the ace, an actual partner and a different f
         {
             u32 species = GetMonData(&gRunOffers[i], MON_DATA_SPECIES);
             EXPECT(species && species < SPECIES_MEWTWO);
-            EXPECT_EQ(species, RunStageAtLevel(species, GetMonData(&gRunOffers[i], MON_DATA_LEVEL)));
+            u32 level = GetMonData(&gRunOffers[i], MON_DATA_LEVEL);
+            EXPECT_EQ(species, i < 2 ? RunBossStageAtLevel(species, level) : RunStageAtLevel(species, level));
             family[i] = RunStageAtLevel(species, 1);
             for (u32 j = 0; j < i; j++)
                 EXPECT(family[j] != family[i]);

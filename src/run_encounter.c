@@ -723,6 +723,18 @@ u32 RunStageAtLevel(u32 species, u32 level)
     return species;
 }
 
+u32 RunBossStageAtLevel(u32 species, u32 level)
+{
+    while (sStage[species].previous)
+    {
+        const struct Stage *stage = &sStage[species];
+        if (level >= (stage->bossLevel ? stage->bossLevel : stage->level))
+            break;
+        species = stage->previous;
+    }
+    return species;
+}
+
 u16 RunDuplicateItem(u16 item)
 {
     if (item == ITEM_NONE)
@@ -966,7 +978,7 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
             lvl -= Roll(3);
             lvl = max(5, lvl);
         }
-        u32 species = RunStageAtLevel(pool[i % size], lvl);
+        u32 species = boss ? RunBossStageAtLevel(pool[i % size], lvl) : RunStageAtLevel(pool[i % size], lvl);
         if (!boss && count != 0 && sStage[species].previous && Roll(5) == 0)
             species = sStage[species].previous;
 
@@ -1167,7 +1179,7 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         {
             // Replace a duplicate if the team consists entirely of the ace family.
             count = max(2, count);
-            team[count - 1] = (struct EnemyPick){RunStageAtLevel(roster[id == SLEEPER ? 0 : 1], level), level};
+            team[count - 1] = (struct EnemyPick){RunBossStageAtLevel(roster[id == SLEEPER ? 0 : 1], level), level};
         }
     }
 

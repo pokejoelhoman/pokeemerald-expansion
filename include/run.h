@@ -72,6 +72,7 @@ u8 RunPortrait(u32 opponent, u32 trainer);
 void RunGenerateEnemy(void);
 u32 RunSpeciesPower(u32 species, u32 level);
 u32 RunStageAtLevel(u32 species, u32 level);
+u32 RunBossStageAtLevel(u32 species, u32 level);
 void RunGenerateOffers(void);
 void RunRecordDeclined(u32 chosen);
 bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit);

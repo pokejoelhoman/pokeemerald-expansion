@@ -585,8 +585,11 @@ const union AnimCmd *const sBackAnims_OldManPokedude[] = {
 
 extern const u32 gMonFrontPic_Butterfree[], gMonFrontPic_Squirtle[], gMonFrontPic_Tentacruel[], gMonFrontPic_Aerodactyl[];
 extern const u16 gMonShinyPalette_Butterfree[], gMonPalette_Squirtle[], gMonPalette_Tentacruel[], gMonPalette_Aerodactyl[];
-extern const u32 gMonFrontPic_Snorlax[], gMonFrontPic_Articuno[], gMonFrontPic_Mewtwo[];
-extern const u16 gMonPalette_Snorlax[], gMonPalette_Articuno[], gMonPalette_Mewtwo[];
+extern const u32 gMonFrontPic_Snorlax[], gMonFrontPic_Mewtwo[];
+extern const u16 gMonPalette_Snorlax[], gMonPalette_Mewtwo[];
+
+static const u32 gTrainerFrontPic_RunBirds[] = INCGFX_U32("graphics/trainers/front_pics/run_birds.png", ".4bpp.smol");
+static const u16 gTrainerPalette_RunBirds[] = INCGFX_U16("graphics/trainers/front_pics/run_birds.png", ".gbapal");
 
 const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =
 {
@@ -596,7 +599,7 @@ const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =
     [TRAINER_PIC_RUN_AERODACTYL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Aerodactyl, gMonPalette_Aerodactyl)},
     [TRAINER_PIC_RUN_SNORLAX] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Snorlax, gMonPalette_Snorlax)},
     [TRAINER_PIC_RUN_GHOST] = {.frontPic = TRAINER_FRONT_PIC(gGhostFrontPic, gGhostPalette)},
-    [TRAINER_PIC_RUN_BIRDS] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Articuno, gMonPalette_Articuno)},
+    [TRAINER_PIC_RUN_BIRDS] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_RunBirds, gTrainerPalette_RunBirds)},
     [TRAINER_PIC_RUN_MEWTWO] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Mewtwo, gMonPalette_Mewtwo)},
     [TRAINER_PIC_NONE] =
     {

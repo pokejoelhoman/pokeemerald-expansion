@@ -96,6 +96,7 @@ static inline bool32 RunLockedMove(u32 species, u32 move)
     return move == MOVE_SURF && (species == SPECIES_PIKACHU_PUKA || species == SPECIES_RAICHU_PUKA);
 }
 void RunSeedWild(void);
+void RunUpdateWildSchedule(void);
 bool32 RunHasWildEncounter(u32 nextFloor);
 void RunGenerateWild(void);
 u32 RunNextPhase(u32 nextFloor, bool32 recruited);

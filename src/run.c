@@ -545,6 +545,7 @@ static void Pay(void)
         return;
     }
     // Advance once before saving. Retrying a save must never repeat Pay.
+    RunUpdateWildSchedule();
     RUN.floor++;
     RUN.phase = RunNextPhase(RUN.floor, FALSE);
     UI.reportSound = REPORT_SAVED;

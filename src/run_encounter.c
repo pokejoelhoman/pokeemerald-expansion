@@ -264,14 +264,18 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
     }
 }
 
-// The saved floor is already one ahead of the trainer just defeated.
+// Bits correspond to the two trainer wins in each stage. Only the first
+// leads to a wild fight. Older saves used three random bits in this field.
+#define FIRST_TRAINER_SLOTS 0x5555
+
 u32 RunSpecialFloor(u32 id)
 {
+    // The saved floor is already one ahead of the trainer just defeated.
     static const u8 floors[SPECIAL_COUNT] = {
-        [SPECIAL_PIKA] = 2, [SPECIAL_GOLDIE] = 3, [SPECIAL_DOODLES] = 5,
-        [SPECIAL_PINKY] = 6, [SPECIAL_SHADES] = 8, [SPECIAL_PUKA] = 9,
-        [SPECIAL_JOKESTER] = 12, [SPECIAL_CHAMP] = 14, [SPECIAL_COLOSSUS] = 15,
-        [SPECIAL_PRIMORDIAL] = 17, [SPECIAL_BUBBLES] = 18, [SPECIAL_HOTHEAD] = 20,
+        [SPECIAL_PIKA] = 2, [SPECIAL_GOLDIE] = 5, [SPECIAL_DOODLES] = 5,
+        [SPECIAL_PINKY] = 5, [SPECIAL_SHADES] = 8, [SPECIAL_PUKA] = 8,
+        [SPECIAL_JOKESTER] = 11, [SPECIAL_CHAMP] = 14, [SPECIAL_COLOSSUS] = 14,
+        [SPECIAL_PRIMORDIAL] = 17, [SPECIAL_BUBBLES] = 17, [SPECIAL_HOTHEAD] = 20,
         [SPECIAL_SMILEY] = 11, [SPECIAL_ROCKET] = 5, [SPECIAL_CLONES] = 17, [SPECIAL_MISSINGNO] = 14,
     };
     return id < SPECIAL_COUNT ? floors[id] : 0;
@@ -279,59 +283,50 @@ u32 RunSpecialFloor(u32 id)
 
 u32 RunCurrentSpecial(void)
 {
-    if ((RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT)
-        && RUN.special < SPECIAL_COUNT && gRunSpecials[RUN.special].species
-        && RUN.floor == RunSpecialFloor(RUN.special))
-        return RUN.special;
-    return SPECIAL_NONE;
+    if (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT)
+        return SPECIAL_NONE;
+    if (!RUN.special || RUN.special >= SPECIAL_COUNT || !gRunSpecials[RUN.special].species)
+        return SPECIAL_NONE;
+    u32 floor = RunSpecialFloor(RUN.special);
+    // Pending battles and offers from the three-wild schedule keep their slot.
+    if (RUN.wildSlots && RUN.wildSlots != FIRST_TRAINER_SLOTS)
+    {
+        switch (RUN.special)
+        {
+        case SPECIAL_GOLDIE:
+            floor = 3;
+            break;
+        case SPECIAL_PINKY: case SPECIAL_PUKA: case SPECIAL_JOKESTER:
+        case SPECIAL_COLOSSUS: case SPECIAL_BUBBLES:
+            floor++;
+            break;
+        }
+    }
+    return RUN.floor == floor ? RUN.special : SPECIAL_NONE;
 }
 
-static u32 TrainerIndex(u32 won)
-{
-    return won - 1 - won / RUN_STAGE_SIZE;
-}
-
-// One bit per regular trainer, two per stage. A separate stream keeps the
-// boss order and the species rolls independent of encounter placement.
 void RunSeedWild(void)
 {
     sRandom = LocalRandomSeed(RUN.seed ^ 0xB9AC51ED);
-    RUN.wildSlots = 0;
-    RUN.special = SPECIAL_NONE;
-    u8 enabled[SPECIAL_COUNT];
-    u32 count = 0, left = 3, available = 16;
-    for (u32 id = 1; id < SPECIAL_COUNT; id++)
-        if (gRunSpecials[id].species)
-            enabled[count++] = id;
-    if (count && UniformRoll(4) == 0)
+    RUN.wildSlots = FIRST_TRAINER_SLOTS;
+    RUN.special = UniformRoll(4) == 0 ? 1 + UniformRoll(SPECIAL_COUNT - 1) : SPECIAL_NONE;
+}
+
+// Switch old saves at the next numbered win, never during a wild checkpoint.
+void RunUpdateWildSchedule(void)
+{
+    if (RUN.wildSlots != FIRST_TRAINER_SLOTS)
     {
-        RUN.special = enabled[UniformRoll(count)];
-        RUN.wildSlots = 1u << TrainerIndex(RunSpecialFloor(RUN.special) - 1);
-        left--;
-        available--;
-    }
-    for (u32 i = 0; left && i < 16; i++)
-    {
-        if (RUN.wildSlots & (1u << i))
-            continue;
-        if (UniformRoll(available--) < left)
-        {
-            RUN.wildSlots |= 1u << i;
-            left--;
-        }
+        // Goldie moved later. Don't give a second encounter to a returning player.
+        if (RUN.special == SPECIAL_GOLDIE && RUN.floor > 2)
+            RUN.special = SPECIAL_NONE;
+        RUN.wildSlots = FIRST_TRAINER_SLOTS;
     }
 }
 
 bool32 RunHasWildEncounter(u32 nextFloor)
 {
-    // The victory checkpoint has already advanced the numbered battle.
-    if (nextFloor < 2 || nextFloor >= RUN_GAUNTLET)
-        return FALSE;
-    u32 won = nextFloor - 1;
-    if (won % RUN_STAGE_SIZE == 0)
-        return FALSE;
-    u32 trainer = TrainerIndex(won);
-    return (RUN.wildSlots & (1u << trainer)) != 0;
+    return nextFloor >= 2 && nextFloor < RUN_GAUNTLET && nextFloor % RUN_STAGE_SIZE == 2;
 }
 
 void RunShuffle(void)
@@ -653,8 +648,11 @@ static u32 WildNature(u32 species)
     }
 }
 
-static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player, bool32 strong, const struct OakPartner *oak)
+enum GenerationRole { ENEMY_MON, PLAYER_OFFER, BOSS_REPLAY };
+
+static void Generate(struct Pokemon *mon, u32 species, u32 level, enum GenerationRole role, bool32 strong, const struct OakPartner *oak)
 {
+    bool32 player = role == PLAYER_OFFER;
     u32 shiny = Roll(512) == 0;
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
@@ -694,7 +692,7 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, bool32 player,
         ivs = oak->ivs;
         shiny = oak->shiny;
     }
-    CreateMon(mon, species, level, pid, player ? OTID_STRUCT_PLAYER_ID : OTID_STRUCT_PRESET(RUN.seed));
+    CreateMon(mon, species, level, pid, role == ENEMY_MON ? OTID_STRUCT_PRESET(RUN.seed) : OTID_STRUCT_PLAYER_ID);
     if (oak)
         SetMonData(mon, MON_DATA_HELD_ITEM, &oak->item);
     SetMonData(mon, MON_DATA_IVS, &ivs);
@@ -769,6 +767,8 @@ static void GenerateSpecial(struct Pokemon *mon, const struct RunSpecialData *da
     SetMonData(mon, MON_DATA_HP, &hp);
 }
 
+static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay);
+
 void RunGenerateOffers(void)
 {
     static const u16 boosts[] = {
@@ -793,7 +793,7 @@ void RunGenerateOffers(void)
     u32 special = RunCurrentSpecial();
     if (special)
     {
-        GenerateSpecial(&gRunOffers[0], &gRunSpecials[special], level);
+        GenerateSpecial(&gRunOffers[0], &gRunSpecials[special], level + gRunSpecials[special].extraLevels);
         if (special == SPECIAL_CLONES)
             for (u32 i = 0; i < ARRAY_COUNT(sOtherClones); i++)
                 GenerateSpecial(&gRunOffers[i + 1], &sOtherClones[i], level);
@@ -801,13 +801,10 @@ void RunGenerateOffers(void)
     }
     if (RUN.phase == RUN_RECRUIT && RUN.floor > 1 && (RUN.floor - 1) % RUN_STAGE_SIZE == 0)
     {
-        u32 boss = RunBoss(RUN.floor - 1);
-        for (u32 i = 0; i < 3; i++)
-        {
-            Generate(&gRunOffers[i], RUN.recruits[i], level, TRUE, FALSE, NULL);
-            u16 held = boss == SLEEPER ? ITEM_LEFTOVERS : boss == GHOST_BOSS && i == 0 ? ITEM_THICK_CLUB : ITEM_NONE;
-            SetMonData(&gRunOffers[i], MON_DATA_HELD_ITEM, &held);
-        }
+        // Battle cleanup clears the enemy party. Replay the original seed and
+        // battle floor, including any TM rolls, without touching the live party.
+        struct Pokemon original[PARTY_SIZE];
+        BuildTeam(RUN.floor - 1, original, TRUE);
         return;
     }
     for (u32 s = 1; s <= SPECIES_MEW; s++)
@@ -844,7 +841,7 @@ void RunGenerateOffers(void)
             species = choices[j];
             choices[j] = choices[--count];
         }
-        Generate(&gRunOffers[i], species, level, TRUE, FALSE, NULL);
+        Generate(&gRunOffers[i], species, level, PLAYER_OFFER, FALSE, NULL);
     }
     if (wild)
     {
@@ -861,15 +858,6 @@ void RunGenerateOffers(void)
         CalculateMonStats(mon);
         u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
         SetMonData(mon, MON_DATA_HP, &hp);
-        enum Type type = GetSpeciesType(GetMonData(mon, MON_DATA_SPECIES), 0);
-        for (u32 i = 0; i < ARRAY_COUNT(boosts); i++)
-        {
-            if (GetItemSecondaryId(boosts[i]) == type)
-            {
-                SetMonData(mon, MON_DATA_HELD_ITEM, &boosts[i]);
-                break;
-            }
-        }
         return;
     }
     gRunBerry = berries[Roll(ARRAY_COUNT(berries))];
@@ -992,57 +980,55 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
     return count;
 }
 
-// Store the actual battle's offers before the party can be transformed or cleared.
-// Only species are saved. The recruitment checkpoint regenerates player stats.
-static void PlanRecruitment(u32 id, const struct EnemyPick *team, u32 count, const u8 *pool, u32 size)
+// Keep the two battle partners intact, including pre-battle items and PP.
+// Only shared training is applied when transferring them to the player.
+static void BossOffers(u32 id, struct Pokemon *party, u32 count, const u8 *pool, u32 size)
 {
-    u32 level = RunLevel(RUN.floor + 1);
-    u8 *offers = RUN.recruits;
-    offers[0] = RunStageAtLevel(team[0].species, level);
-    if (id == SLEEPER)
+    u32 level = RunLevel(RUN.floor);
+    u32 ace = GetMonData(&party[0], MON_DATA_SPECIES);
+    u32 family = RunStageAtLevel(ace, 1);
+    u8 candidates[PARTY_SIZE];
+    u32 n = 0;
+    for (u32 i = 1; i < count; i++)
+        if (RunStageAtLevel(GetMonData(&party[i], MON_DATA_SPECIES), 1) != family)
+            candidates[n++] = i;
+    u32 partner = n ? candidates[UniformRoll(n)] : 1 + UniformRoll(count - 1);
+    gRunOffers[0] = party[0];
+    gRunOffers[1] = party[partner];
+    for (u32 i = 0; i < 2; i++)
     {
-        offers[1] = offers[2] = SPECIES_SNORLAX;
-        return;
-    }
-    if (id == GHOST_BOSS)
-    {
-        offers[0] = RunStageAtLevel(SPECIES_MAROWAK, level);
-        // Haunter and Gengar currently unlock together at level 25.
-        u32 best = RunStageAtLevel(SPECIES_GENGAR, level);
-        offers[1] = best;
-        offers[2] = best == SPECIES_GASTLY ? best : SPECIES_GASTLY + Roll(best - SPECIES_GASTLY);
-        if (Roll(2))
-        {
-            u8 temp;
-            SWAP(offers[1], offers[2], temp);
-        }
-        return;
+        RunApplyBank(&gRunOffers[i]);
+        u32 hp = GetMonData(&gRunOffers[i], MON_DATA_MAX_HP);
+        SetMonData(&gRunOffers[i], MON_DATA_HP, &hp);
     }
 
-    // Draw from distinct non-ace families that actually fought. If the ace
-    // fought alone, fill both remaining slots from the original roster.
-    u32 filled = 1;
-    for (u32 pass = 0; pass < 2; pass++)
+    u32 other = GetMonData(&party[partner], MON_DATA_SPECIES);
+    u32 third;
+    if (id == SLEEPER)
+        third = SPECIES_SNORLAX;
+    else if (id == GHOST_BOSS)
+    {
+        u32 best = RunStageAtLevel(SPECIES_GENGAR, level);
+        third = other == best && best != SPECIES_GASTLY
+            ? SPECIES_GASTLY + UniformRoll(best - SPECIES_GASTLY) : best;
+    }
+    else
     {
         u8 choices[ARRAY_COUNT(gRunOpponents[0].pool)];
-        u32 n = 0;
-        for (u32 i = 0; i < (pass ? size : count); i++)
+        n = 0;
+        for (u32 i = 0; i < size; i++)
         {
-            u32 species = RunStageAtLevel(pass ? pool[i] : team[i].species, level);
-            bool32 duplicate = FALSE;
-            for (u32 j = 0; j < filled; j++)
-                duplicate |= RunStageAtLevel(offers[j], 1) == RunStageAtLevel(species, 1);
-            for (u32 j = 0; j < n; j++)
-                duplicate |= RunStageAtLevel(choices[j], 1) == RunStageAtLevel(species, 1);
-            if (!duplicate)
-                choices[n++] = species;
+            u32 base = RunStageAtLevel(pool[i], 1);
+            if (base != family && base != RunStageAtLevel(other, 1))
+                choices[n++] = pool[i];
         }
-        while (n && filled < (pass ? 3 : 2))
-        {
-            u32 index = Roll(n);
-            offers[filled++] = choices[index];
-            choices[index] = choices[--n];
-        }
+        third = RunStageAtLevel(choices[UniformRoll(n)], level);
+    }
+    Generate(&gRunOffers[2], third, level, PLAYER_OFFER, FALSE, NULL);
+    if (id == SLEEPER)
+    {
+        u16 item = ITEM_LEFTOVERS;
+        SetMonData(&gRunOffers[2], MON_DATA_HELD_ITEM, &item);
     }
 }
 
@@ -1057,7 +1043,7 @@ void RunGenerateWild(void)
     gRunTrainer = TRAINER_NONE;
     while (count < ARRAY_COUNT(data->support) && data->support[count])
     {
-        Generate(&party[count], data->support[count], level, FALSE, FALSE, NULL);
+        Generate(&party[count], data->support[count], level, ENEMY_MON, FALSE, NULL);
         count++;
     }
     // Goldie is the fourth Magikarp. The salesman saves Gyarados for last.
@@ -1078,16 +1064,10 @@ void RunGenerateWild(void)
         blocked = TYPE_MYSTERY;
         SetMonData(&mon[i], MON_DATA_TERA_TYPE, &blocked);
     }
-    if (data->extraLevels)
-    {
-        u32 exp = gExperienceTables[gSpeciesInfo[data->species].growthRate][level + data->extraLevels];
-        SetMonData(mon, MON_DATA_EXP, &exp);
-        CalculateMonStats(mon);
-    }
     gPartiesCount[B_TRAINER_OPPONENT_A] = count + featured;
 }
 
-void RunGenerateEnemy(void)
+static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
 {
     static const u8 finale[] = {5,5,3,6,1};
     // Blue's last three slots follow his FireRed starter in all three encounters.
@@ -1096,7 +1076,7 @@ void RunGenerateEnemy(void)
         {SPECIES_GYARADOS, SPECIES_ARCANINE, SPECIES_VENUSAUR},
         {SPECIES_EXEGGUTOR, SPECIES_GYARADOS, SPECIES_CHARIZARD},
     };
-    u32 floor = RUN.floor, level = RunLevel(floor);
+    u32 level = RunLevel(floor);
     bool32 boss = floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0;
     sRandom = LocalRandomSeed(RUN.seed + floor * 0x85EBCA6B);
     u32 id = gRunOpponent = boss ? RunBoss(floor) : Roll(BROCK);
@@ -1105,7 +1085,6 @@ void RunGenerateEnemy(void)
     gRunTrainer = enc->trainer;
     if (id == PROF_OAK)
     {
-        ZeroEnemyPartyMons();
         u8 order[PARTY_SIZE];
         for (u32 i = 0; i < PARTY_SIZE; i++)
             order[i] = i;
@@ -1114,10 +1093,9 @@ void RunGenerateEnemy(void)
             u32 j = i + UniformRoll(PARTY_SIZE - i);
             const struct OakPartner *oak = &RUN.oakTeam[order[j]];
             order[j] = order[i];
-            Generate(&gParties[B_TRAINER_OPPONENT_A][i], OakEvolution(oak->species), level, FALSE, TRUE, oak);
+            Generate(&party[i], OakEvolution(oak->species), level, ENEMY_MON, TRUE, oak);
         }
-        gPartiesCount[B_TRAINER_OPPONENT_A] = PARTY_SIZE;
-        return;
+        return PARTY_SIZE;
     }
     if (!boss)
     {
@@ -1177,20 +1155,44 @@ void RunGenerateEnemy(void)
     else
         count = PlanEnemyTeam(team, pool, size, level, boss);
 
-    ZeroEnemyPartyMons();
+    // Two real opponents are needed for the first two boss offers, even
+    // when an early ace would otherwise use the entire power budget.
+    if (boss && floor < RUN_GAUNTLET)
+    {
+        bool32 hasPartner = FALSE;
+        for (u32 i = 1; i < count; i++)
+            if (id == SLEEPER || RunStageAtLevel(team[i].species, 1) != RunStageAtLevel(team[0].species, 1))
+                hasPartner = TRUE;
+        if (!hasPartner)
+        {
+            // Replace a duplicate if the team consists entirely of the ace family.
+            count = max(2, count);
+            team[count - 1] = (struct EnemyPick){RunStageAtLevel(roster[id == SLEEPER ? 0 : 1], level), level};
+        }
+    }
+
     bool32 strong = boss || count <= 2 + (level > 25) + (level > 54);
     for (u32 i = 0; i < count; i++)
     {
         u32 species = team[i].species, lvl = team[i].level;
-        struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
-        Generate(mon, species, lvl, FALSE, strong, NULL);
-        if (boss && Roll(100) < 15)
-        {
-            u16 item = lvl < 20 ? ITEM_ORAN_BERRY : ITEM_SITRUS_BERRY;
-            SetMonData(mon, MON_DATA_HELD_ITEM, &item);
-        }
+        struct Pokemon *mon = &party[i];
+        Generate(mon, species, lvl, replay ? BOSS_REPLAY : ENEMY_MON, strong, NULL);
+        u16 item = ITEM_NONE;
+        if (id == SLEEPER)
+            item = ITEM_LEFTOVERS;
+        else if (id == GHOST_BOSS && i == 0)
+            item = ITEM_THICK_CLUB;
+        else if (boss && Roll(100) < 15)
+            item = lvl < 20 ? ITEM_ORAN_BERRY : ITEM_SITRUS_BERRY;
+        SetMonData(mon, MON_DATA_HELD_ITEM, &item);
     }
-    gPartiesCount[B_TRAINER_OPPONENT_A] = count;
-    if (boss && floor < RUN_GAUNTLET)
-        PlanRecruitment(id, team, count, roster, rosterSize);
+    if (replay)
+        BossOffers(id, party, count, roster, rosterSize);
+    return count;
+}
+
+void RunGenerateEnemy(void)
+{
+    ZeroEnemyPartyMons();
+    gPartiesCount[B_TRAINER_OPPONENT_A] = BuildTeam(RUN.floor, gParties[B_TRAINER_OPPONENT_A], FALSE);
 }

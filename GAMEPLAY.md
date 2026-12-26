@@ -6,7 +6,7 @@ Open the GBA file in an emulator with battery saves enabled. Start a fresh run f
 
 Use Up and Down to move the cursor, A to select and B to back out where offered. In the lab, press L to compare the offers with your current team and levels. Press L again to return. Press R to switch between moves and stats. Red marks a stat raised by nature and blue marks a lowered stat. Pick one partner from each of three groups. All three start at level 5. Your third pick starts the first battle.
 
-- Win by clearing 30 numbered battles and three extra wild battles. Fight two trainers and a boss eight times, then take on the six final opponents. A whiteout or confirmed forfeit ends the run.
+- Win by clearing 30 numbered battles and eight extra wild battles. Each of the eight stages follows the same order. Defeat the first trainer, battle a wild Pokémon, defeat the second trainer, recruit at the lab, choose a reward and face the boss. The six final opponents follow the eighth boss. A whiteout or confirmed forfeit ends the run.
 - Between battles, check the next boss, reorder your party, manage held items and teach moves from the bag. The preview shows the battle number of the upcoming boss. Choose **Face trainer → Save and battle** for a regular fight. When **BOSS BATTLE NEXT!** appears in red, choose **Face boss → Save and fight boss**.
 - The game saves your opening picks, the start of each battle, and each victory after move learning, evolutions and payouts finish. Continue during a battle restarts that fight. After a saved win, Continue opens preparation or the pending reward. Wait for the saving message to disappear before quitting. Changes made during preparation are saved at the next checkpoint. After victory or defeat, Continue opens region selection. Starting Kanto again clears your team, stat boosts, bag, money and EV bank.
 - Battle style is locked to Set. Switch during your turn or after a faint. Damage category follows the move’s type under Gen 3 rules. For example, Shadow Ball is physical and Bite is special. Mega Evolution, Z-Moves, Dynamax and Terastallization are unavailable.
@@ -15,7 +15,7 @@ Use Up and Down to move the cursor, A to select and B to back out where offered.
 
 For starters and later recruits, select **Choose** to keep the displayed name or **Choose + nickname** to open the keyboard. With a full team, confirm the replacement first. Press Start to highlight OK, then A to finish. A blank nickname keeps the species name.
 
-Ordinary recruits and opponents use the original 151 Kanto species and roll between their usable FireRed abilities. Ditto and special encounters have their own rules. On either team, Imposter automatically copies an eligible opponent when Ditto enters battle, leaving its first action free. It still knows Transform if Imposter fails. When a species has an alternative, it skips Run Away, Illuminate, Stench and Lightning Rod. Eevee keeps Run Away until it evolves. Recruits know up to four level-up moves, favoring recent moves. They can learn compatible FireRed machines. Lower stages remain available later, but evolved forms have minimum levels. A level 30 Charmander is possible. Charizard requires at least level 36.
+Ordinary recruits and opponents use the original 151 Kanto species and roll between their usable FireRed abilities. Ditto and special encounters have their own rules. On either team, Imposter automatically copies an eligible opponent when Ditto enters battle, leaving its first action free. It still knows Transform if Imposter fails. When a species has an alternative, it skips Run Away, Illuminate, Stench and Lightning Rod. Eevee keeps Run Away until it evolves. Random lab recruits know up to four level-up moves, favoring recent moves. They can learn compatible FireRed machines. Lower stages remain available later, but evolved forms have minimum levels. A level 30 Charmander is possible. Charizard requires at least level 36.
 
 Stone evolutions appear in recruitment offers and opposing parties at the following minimum Pokémon levels. Trainers use each Pokémon’s actual level, including boss bonuses. You can still use a purchased stone on your own Pokémon earlier.
 
@@ -38,17 +38,17 @@ The reference level starts at 5 and rises by one to three levels per win. The ei
 
 After each of the first 24 numbered wins, you can recruit one Pokémon. Press **B** or choose **Keep team** and confirm to leave. The lab shows your upcoming boss. With six partners, confirm a permanent replacement to recruit. The outgoing partner’s held item returns to your Bag. If there is no room, the Pokémon keeps the item and stays with you.
 
-- Thirteen regular trainers give three random offers each.
-- At the start of each run, the game picks three of the 16 regular trainer wins for wild encounters. The victory screen always says **Continue**. If a wild encounter is waiting, the wild battle theme starts as the screen changes. You must defeat the wild Pokémon. You cannot flee or catch it, and a whiteout ends the run.
-- An ordinary wild Pokémon uses the level and evolution rules of a normal recruit, with the same Mew and shiny odds as a single offer. Its nature suits its evolution line and battle role. Each IV keeps the better of two rolls from 16 to 31. Shinies still have six perfect IVs. It holds a damage-boosting item for its primary type.
-- After a wild win, your team heals and the game saves. Recruit the Pokémon you fought or keep your team. Wild wins do not advance the battle number or give extra EXP, money or EVs.
-- Bosses offer their ace, a different family from their actual team and a third family from their roster. If there is no distinct teammate, the roster supplies both alternatives.
-- Snorlax gives three independently rolled Snorlax, each holding Leftovers. Recruit one to get the item.
-- Marowak Ghost gives Cubone or Marowak holding Thick Club, plus two Gastly-family offers. Below level 25 both are Gastly. From level 25 one is Gengar and the other is Gastly or Haunter. Marowak becomes eligible at 28.
+- After the first trainer of each stage, your team heals and levels up before a wild encounter. The victory screen always says **Continue**. If a wild encounter is waiting, the wild battle theme starts as the screen changes. You must defeat the wild Pokémon. You cannot flee or catch it, and a whiteout ends the run.
+- An ordinary wild Pokémon uses the level and evolution rules of a normal recruit, with the same Mew and shiny odds as a single offer. Its nature suits its evolution line and battle role. Each IV keeps the better of two rolls from 16 to 31. Shinies still have six perfect IVs. It has no held item.
+- After a wild win, your team heals and the game saves. Recruit the exact Pokémon you fought or keep your team. Wild wins do not advance the battle number or give extra EXP, money or EVs.
+- After the second trainer of each stage, choose from three random lab recruits.
+- Each stage boss brings at least two Pokémon. The first offer is the ace. The second is a random teammate you fought from another family when available. Both keep their battle level, nature, ability, IVs, shiny status, starting held item and moves, including TM and HM moves. Your shared EV bank applies on recruitment. The third offer is a new Pokémon from another family in the boss’s roster.
+- Every Snorlax in the Snorlax battle holds Leftovers. Choose between two of those opponents and a newly rolled Snorlax with Leftovers. The boss gives the Poké Flute.
+- Marowak Ghost’s ace holds Thick Club in battle and at recruitment. It is Cubone below level 28. The other two offers are a Gastly-family teammate and a new Gastly-family Pokémon. From level 25, one is Gengar.
 
 ## Special encounters
 
-When a run starts, there’s a **25% chance** that one of the three wild battles becomes a special encounter. All 16 are equally likely (1 in 64 runs each). Each has a fixed spot after a regular trainer victory. The other two wild encounters stay random. A run can only have one special encounter.
+When a run starts, there’s a **25% chance** that one of the eight wild battles becomes a special encounter. All 16 are equally likely (1 in 64 runs each). Each has a fixed spot after a regular trainer victory. The other seven wild encounters stay random. A run can only have one special encounter.
 
 Special encounters also begin after **Continue**. The legendary battle theme plays during the transition, except for MissingNo., which uses Lavender Town’s theme. Defeat the entire opposing team to recruit the featured Pokémon. New Island lets you choose one of the three clones. The usual wild encounter rules apply, including healing, saving and no extra payout. You can keep your current team. Oak never gets a declined special recruit.
 
@@ -57,21 +57,21 @@ Each featured partner has six perfect IVs, a nickname and a fixed nature. Specia
 | After win | Recruit level | Partner | Nature | Special traits |
 |---:|---:|---|---|---|
 | 1 | 7 | Pika! · Pikachu | Timid | Light Ball and Thunderbolt. Never Give Up lets it survive a lethal hit from full HP once per battle. |
-| 2 | 10 | Goldie · Magikarp | Adamant | Dragon Dance and Thrash. Both stages grow fast. Swift Swim becomes Intimidate at evolution. |
+| 4 | 14 | Goldie · Magikarp | Adamant | Dragon Dance and Thrash. Both stages grow fast. Swift Swim becomes Intimidate at evolution. |
 | 4 | 14 | Doodles · Jigglypuff | Bold | Lullaby gives Sing 100 base accuracy and drains 1/8 of a sleeping foe’s max HP each turn. Learns Dream Eater at level 18 and Nightmare at 25. |
 | 4 | 14 | Dat’s Right! · Meowth | Adamant | Beat Jessie & James’s Ekans, Koffing and Meowth. Payday gives Pay Day 120 power and a 45% money bonus. Its Amulet Coin brings the bonus to 60%. Persian keeps Payday. |
-| 5 | 17 | Pinky · Butterfree | Timid | Compound Eyes, Psychic, Sleep Powder and Stun Spore. |
+| 4 | 14 | Pinky · Butterfree | Timid | Compound Eyes, Psychic, Sleep Powder and Stun Spore. |
 | 7 | 21 | Shades · Squirtle | Modest | Black Glasses and Hydro Pump. Squirtle Squad adds 25% to Water and Dark move power. |
-| 8 | 24 | Puka · Pikachu | Timid | Torrent and Surf. Surf stays locked even after evolution. |
+| 7 | 21 | Puka · Pikachu | Timid | Torrent and Surf. Surf stays locked even after evolution. |
 | 10 | 28 | Smiley · Ditto | Relaxed | Imposter copies the opponent on entry. Smiley keeps its own HP (255 base) and holds Leftovers. |
-| 11 | 31 | Jokester · Haunter | Timid | Status moves get +1 priority and a 30% chance to flinch a foe that hasn’t acted. |
+| 10 | 28 | Jokester · Haunter | Timid | Status moves get +1 priority and a 30% chance to flinch a foe that hasn’t acted. |
 | 13 | 35 | Champ · Primeape | Jolly | Champion activates Focus Energy on entry. |
 | 13 | 35 | MISSINGNO. · No. 000 | Naughty | A lone Normal/Flying Pokémon with the unidentified ghost sprite and a Rare Candy. Starts with Water Gun twice, Sky Attack and Tri Attack. Its level-up, tutor and TM/HM pools match Mew’s. |
-| 14 | 38 | Colossus · Tentacruel | Bold | Barrier and Giga Drain. Titanic reduces normal attack damage by 25%. |
+| 13 | 35 | Colossus · Tentacruel | Bold | Barrier and Giga Drain. Titanic reduces normal attack damage by 25%. |
 | 16 | 42 | Primordial · Aerodactyl | Jolly | Serene Grace doubles secondary effect chances. |
 | 16 | 42 | New Island · Venusaur2, Charizard2 or Blastoise2 | Modest, Naive, Modest | Beat Mewtwo’s three clones. Each has Clone (+50% power for matching types before STAB), its type booster and Frenzy Plant, Blast Burn or Hydro Cannon respectively. |
-| 17 | 45 | Bubbles · Mew | Modest | Bubble Power boosts only Bubble, Bubble Beam and Water Pulse by 50%. |
-| 19 | 49 | Hothead · Charizard | Naive | Fought at level 54. High base stats and Truant make every other turn count. |
+| 16 | 42 | Bubbles · Mew | Modest | Bubble Power boosts only Bubble, Bubble Beam and Water Pulse by 50%. |
+| 19 | 54 | Hothead · Charizard | Naive | High base stats and Truant make every other turn count. |
 
 ## Choosing rewards
 
@@ -161,7 +161,7 @@ Oak raises six Pokémon to level 61. Every individual you passed over after a tr
 
 ## Region blueprint
 
-Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, wild encounter slots, special encounter ID, boss recruitment offers, Oak’s team and EV bank. The native save stores the actual party, money, bag and milestone flags.
+Kanto is the only enabled region. The run record in `include/global.h` stores the region, seed, phase, draft count, floor, shuffled boss IDs, wild encounter slots, special encounter ID, Oak’s team and EV bank. The game reconstructs boss offers from the original battle seed and battle number. The native save stores the actual party, money, bag and milestone flags.
 
 - `src/data/run/kanto.h` pairs each opponent with a presentation, EV stat, prize and pool of Kanto numbers. The stage table walks each family back to a legal level.
 - `tools/kanto_data.py` reads local FireRed move compatibility and named trainer records. `src/run_encounter.c` uses separate seeded rolls for offers and fights, scales team strength and implements the reference curve.

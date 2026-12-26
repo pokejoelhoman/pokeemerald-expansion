@@ -91,7 +91,12 @@ TEST("Kanto run: generated teams and opponent gimmick locks")
         EXPECT_EQ(species >= SPECIES_ARTICUNO && species <= SPECIES_MOLTRES, floor == 28);
         EXPECT_EQ(GetMonData(mon, MON_DATA_DYNAMAX_LEVEL), BLOCK_AI_DYNAMAX);
         EXPECT_EQ(GetMonData(mon, MON_DATA_TERA_TYPE), TYPE_MYSTERY);
-        EXPECT(held == ITEM_NONE || (gRunOpponent >= BROCK && (held == ITEM_ORAN_BERRY || held == ITEM_SITRUS_BERRY)));
+        if (gRunOpponent == SLEEPER)
+            EXPECT_EQ(held, ITEM_LEFTOVERS);
+        else if (gRunOpponent == GHOST_BOSS && !i)
+            EXPECT_EQ(held, ITEM_THICK_CLUB);
+        else
+            EXPECT(held == ITEM_NONE || (gRunOpponent >= BROCK && (held == ITEM_ORAN_BERRY || held == ITEM_SITRUS_BERRY)));
         EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
         if (species == SPECIES_CHARIZARD)
             EXPECT(GetMonData(mon, MON_DATA_LEVEL) >= 36);
@@ -237,11 +242,11 @@ TEST("Kanto run: every species has a power curve and evolutions change the ratin
          > RunSpeciesPower(RunStageAtLevel(SPECIES_DRAGONITE, 54), 54));
 }
 
-TEST("Kanto run: early Pinsir and Snorlax fight alone, weaker teams can add support")
+TEST("Kanto run: early Pinsir can fight alone but boss Snorlax has a partner")
 {
     u32 floor = 0, seed = 0, lead = 0, count = 0;
     PARAMETRIZE { floor = 1; seed = 331; lead = SPECIES_PINSIR; count = 1; }
-    PARAMETRIZE { floor = 3; seed = 1; lead = SPECIES_SNORLAX; count = 1; }
+    PARAMETRIZE { floor = 3; seed = 1; lead = SPECIES_SNORLAX; count = 2; }
     PARAMETRIZE { floor = 13; seed = 3377521259; lead = SPECIES_GROWLITHE; count = 4; }
     PARAMETRIZE { floor = 11; seed = 3576199150; lead = SPECIES_GROWLITHE; count = 3; }
     RUN.floor = floor;
@@ -913,38 +918,62 @@ TEST("Kanto run: twenty-four recruits and fourteen choices include one before Oa
         {
             wild += phase == RUN_WILD;
             EXPECT(next <= 25);
+            EXPECT_EQ(phase, next % 3 == 2 ? RUN_WILD : RUN_RECRUIT);
             recruits++;
             phase = RunNextPhase(next, TRUE);
         }
         EXPECT_EQ(phase, next >= 25 || next % 3 == 0 ? RUN_REWARD : RUN_PREP);
         choices += phase == RUN_REWARD;
     }
-    EXPECT_EQ(wild, 3);
+    EXPECT_EQ(wild, 8);
     EXPECT_EQ(recruits, 24);
     EXPECT_EQ(choices, 14);
 }
 
-TEST("Kanto run: exactly three distinct trainer slots are seeded for wild encounters")
+TEST("Kanto run: only the first trainer of each stage leads to a wild battle")
 {
-    u32 seen = 0;
     for (u32 seed = 0; seed < 128; seed++)
     {
         RUN.seed = seed;
         RunSeedWild();
-        u32 slots = RUN.wildSlots, count = 0;
-        RunSeedWild();
-        EXPECT_EQ(RUN.wildSlots, slots);
         for (u32 next = 1; next <= RUN_END; next++)
-        {
-            if (!RunHasWildEncounter(next))
-                continue;
-            EXPECT(next >= 2 && next < RUN_GAUNTLET && (next - 1) % RUN_STAGE_SIZE != 0);
-            count++;
-        }
-        EXPECT_EQ(count, 3);
-        seen |= slots;
+            EXPECT_EQ(RunHasWildEncounter(next), next <= 23 && next % 3 == 2);
     }
-    EXPECT_EQ(seen, 0xFFFF);
+}
+
+TEST("Kanto run: previous wild checkpoints finish before the new schedule takes over")
+{
+    RUN.wildSlots = 0xE;
+    RUN.phase = RUN_WILD_RECRUIT;
+    RUN.special = SPECIAL_PINKY;
+    RUN.floor = 5;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
+    RUN.floor = 6;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_PINKY);
+    RUN.floor = 3;
+    RUN.special = SPECIAL_GOLDIE;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_GOLDIE);
+    RunUpdateWildSchedule();
+    RUN.floor = 5;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
+    RUN.wildSlots = 0xE;
+    RUN.floor = 2;
+    RUN.special = SPECIAL_GOLDIE;
+    RunUpdateWildSchedule();
+    RUN.floor = 5;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_GOLDIE);
+}
+
+static bool32 SameRecruit(struct Pokemon *foe, struct Pokemon *offer)
+{
+    const u32 fields[] = {MON_DATA_SPECIES, MON_DATA_PERSONALITY, MON_DATA_IVS, MON_DATA_HELD_ITEM,
+                          MON_DATA_LEVEL, MON_DATA_IS_SHINY, MON_DATA_ABILITY_NUM, MON_DATA_EXP,
+                          MON_DATA_MOVE1, MON_DATA_MOVE2, MON_DATA_MOVE3, MON_DATA_MOVE4,
+                          MON_DATA_PP1, MON_DATA_PP2, MON_DATA_PP3, MON_DATA_PP4};
+    for (u32 i = 0; i < ARRAY_COUNT(fields); i++)
+        if (GetMonData(foe, fields[i]) != GetMonData(offer, fields[i]))
+            return FALSE;
+    return GetNature(foe) == GetNature(offer) && GetMonAbility(foe) == GetMonAbility(offer);
 }
 
 TEST("Kanto run: a wild opponent becomes the same boosted recruit and never joins Oak")
@@ -952,12 +981,12 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
     u32 seed = 0;
     for (u32 i = 0; i < 48; i++)
         PARAMETRIZE { seed = i; }
-    PARAMETRIZE { seed = 434; } // Shiny
-    PARAMETRIZE { seed = 441; } // Mew
+    PARAMETRIZE { seed = 3821569909u; } // Shiny
+    PARAMETRIZE { seed = 3821569918u; } // Mew
     RunStart();
     RUN.seed = seed;
     RUN.special = SPECIAL_NONE;
-    RUN.floor = seed >= 434 ? 24 : 2 + seed % 8 * 3 + seed / 8 % 2;
+    RUN.floor = seed >= 48 ? 23 : 2 + seed % 8 * 3;
     RUN.draft = 3;
     RUN.phase = RUN_RECRUIT;
     RunGenerateOffers();
@@ -975,24 +1004,21 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
     for (u32 i = 0; i < MAX_MON_MOVES; i++)
         EXPECT_EQ(GetMonData(foe, MON_DATA_MOVE1 + i), GetMonData(&original, MON_DATA_MOVE1 + i));
     EXPECT_EQ(GetMonData(foe, MON_DATA_IS_SHINY), GetMonData(&original, MON_DATA_IS_SHINY));
-    if (seed == 434)
+    if (seed == 3821569909u)
         EXPECT(GetMonData(foe, MON_DATA_IS_SHINY));
-    if (seed == 441)
+    if (seed == 3821569918u)
         EXPECT_EQ(species, SPECIES_MEW);
     EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(RUN.floor));
     EXPECT_EQ(RunStageAtLevel(species, RunLevel(RUN.floor)), species);
-    EXPECT_EQ(GetItemHoldEffect(item), HOLD_EFFECT_TYPE_POWER);
-    EXPECT_EQ(GetItemSecondaryId(item), GetSpeciesType(species, 0));
+    EXPECT_EQ(item, ITEM_NONE);
     EXPECT_EQ(GetMonData(foe, MON_DATA_HP), GetMonData(foe, MON_DATA_MAX_HP));
     for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
         EXPECT(GetMonData(foe, field) >= (GetMonData(foe, MON_DATA_IS_SHINY) ? 31 : 16));
 
     RUN.phase = RUN_WILD_RECRUIT;
+    memset(gRunOffers, 0, sizeof(gRunOffers));
     RunGenerateOffers();
-    const u32 fields[] = {MON_DATA_SPECIES, MON_DATA_PERSONALITY, MON_DATA_IVS, MON_DATA_HELD_ITEM,
-                          MON_DATA_MOVE1, MON_DATA_MOVE2, MON_DATA_MOVE3, MON_DATA_MOVE4, MON_DATA_IS_SHINY};
-    for (u32 i = 0; i < ARRAY_COUNT(fields); i++)
-        EXPECT_EQ(GetMonData(foe, fields[i]), GetMonData(&gRunOffers[0], fields[i]));
+    EXPECT(SameRecruit(foe, &gRunOffers[0]));
     RunRecordDeclined(ARRAY_COUNT(gRunOffers));
     RunRecordDeclined(0);
     EXPECT_EQ(RUN.declinedCount, 0);
@@ -1041,6 +1067,17 @@ TEST("Kanto run: continuing an old run preserves earned boosts without badges")
     EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_SPATK));
 }
 
+static bool32 MatchesBossTeam(void)
+{
+    struct Pokemon *team = gParties[B_TRAINER_OPPONENT_A];
+    if (!SameRecruit(&team[0], &gRunOffers[0]))
+        return FALSE;
+    for (u32 i = 1; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+        if (SameRecruit(&team[i], &gRunOffers[1]))
+            return TRUE;
+    return FALSE;
+}
+
 TEST("Kanto run: every stage offers the ace, an actual partner and a different family")
 {
     u32 boss = 0;
@@ -1061,24 +1098,18 @@ TEST("Kanto run: every stage offers the ace, an actual partner and a different f
         {
             u32 species = GetMonData(&gRunOffers[i], MON_DATA_SPECIES);
             EXPECT(species && species < SPECIES_MEWTWO);
-            EXPECT_EQ(species, RunStageAtLevel(species, RunLevel(RUN.floor)));
+            EXPECT_EQ(species, RunStageAtLevel(species, GetMonData(&gRunOffers[i], MON_DATA_LEVEL)));
             family[i] = RunStageAtLevel(species, 1);
             for (u32 j = 0; j < i; j++)
                 EXPECT(family[j] != family[i]);
         }
-        struct Pokemon *team = gParties[B_TRAINER_OPPONENT_A];
-        EXPECT_EQ(family[0], RunStageAtLevel(GetMonData(&team[0], MON_DATA_SPECIES), 1));
-        bool32 alternative = FALSE, matched = FALSE;
-        for (u32 i = 1; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
-        {
-            u32 other = RunStageAtLevel(GetMonData(&team[i], MON_DATA_SPECIES), 1);
-            alternative |= other != family[0];
-            matched |= other == family[1];
-        }
-        EXPECT(!alternative || matched);
-        u32 pid = GetMonData(&gRunOffers[1], MON_DATA_PERSONALITY);
+        EXPECT(MatchesBossTeam());
+        struct Pokemon ace = gRunOffers[0], partner = gRunOffers[1];
+        ZeroEnemyPartyMons();
+        memset(gRunOffers, 0, sizeof(gRunOffers));
         RunGenerateOffers();
-        EXPECT_EQ(pid, GetMonData(&gRunOffers[1], MON_DATA_PERSONALITY));
+        EXPECT(SameRecruit(&ace, &gRunOffers[0]));
+        EXPECT(SameRecruit(&partner, &gRunOffers[1]));
     }
 }
 
@@ -1097,6 +1128,10 @@ TEST("Kanto run: special recruits carry exclusive items and respect evolution le
         RUN.floor++;
         RunGenerateOffers();
         u32 level = RunLevel(RUN.floor);
+        EXPECT(MatchesBossTeam());
+        if (boss == SLEEPER)
+            for (u32 i = 0; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+                EXPECT_EQ(GetMonData(&gParties[B_TRAINER_OPPONENT_A][i], MON_DATA_HELD_ITEM), ITEM_LEFTOVERS);
         u32 ghosts = 0;
         for (u32 i = 0; i < 3; i++)
         {
@@ -1400,9 +1435,9 @@ TEST("Kanto run: every enabled special matches its saved recruit and fixed slot"
         EXPECT_EQ(GetMonAbility(foe), ABILITY_SWIFT_SWIM);
     }
     RUN.phase = RUN_WILD_RECRUIT;
+    memset(gRunOffers, 0, sizeof(gRunOffers));
     RunGenerateOffers();
-    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_LEVEL), RunLevel(RUN.floor));
-    EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_PERSONALITY), GetMonData(foe, MON_DATA_PERSONALITY));
+    EXPECT(SameRecruit(foe, &gRunOffers[0]));
     EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_HELD_ITEM), data->item);
     for (u32 i = 0; i < MAX_MON_MOVES; i++)
         EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_MOVE1 + i), data->moves[i]);
@@ -1540,7 +1575,7 @@ TEST("Kanto run: Rocket Pay Day adds 45 percent plus 15 per Amulet Coin")
     EXPECT_EQ(RunCalculateRewards(bonuses).moneyPercent, 90);
 }
 
-TEST("Kanto run: one quarter of seeds schedule a single special among three wild slots")
+TEST("Kanto run: one quarter of seeds schedule a single special among eight wild slots")
 {
     u32 hits[SPECIAL_COUNT] = {};
     for (u32 seed = 1; seed <= 2048; seed++)
@@ -1555,7 +1590,7 @@ TEST("Kanto run: one quarter of seeds schedule a single special among three wild
         RunSeedWild();
         EXPECT_EQ(RUN.special, id);
         EXPECT_EQ(RUN.wildSlots, slots);
-        EXPECT_EQ(__builtin_popcount(slots), 3);
+        EXPECT_EQ(__builtin_popcount(slots), 8);
         u32 count = 0;
         for (RUN.floor = 2; RUN.floor <= RUN_END; RUN.floor++)
         {

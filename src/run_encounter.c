@@ -235,6 +235,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_MODEST, .item = ITEM_TWISTED_SPOON, .shiny = TRUE,
         .moves = {MOVE_HYPNOSIS, MOVE_DREAM_EATER, MOVE_PSYCHIC, MOVE_REFLECT},
     },
+    [SPECIAL_RUDOLPH] = {
+        .species = SPECIES_STANTLER_RUDOLPH, .nickname = COMPOUND_STRING("Rudolph"), .floor = 11,
+        .nature = NATURE_NAUGHTY, .item = ITEM_SILK_SCARF, .shiny = TRUE,
+        .moves = {MOVE_DOUBLE_EDGE, MOVE_HYPNOSIS, MOVE_PSYCHIC, MOVE_JUMP_KICK},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

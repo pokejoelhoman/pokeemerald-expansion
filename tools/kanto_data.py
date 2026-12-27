@@ -98,6 +98,7 @@ variants.update({
     'SMEARGLE_PICASSO': ('PRANKSTER', None),
     'HERACROSS_SAPLING': ('SAP_SIPPER', None),
     'NOCTOWL_HOUDINI': ('MESMERIZE', None),
+    'STANTLER_RUDOLPH': ('REINDEER_GAMES', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

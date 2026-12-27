@@ -2619,6 +2619,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Accurate Hypnosis. Psychic +50%."),
         .aiRating = 7,
     },
+    [ABILITY_REINDEER_GAMES] =
+    {
+        .name = _("Reindeer Games"),
+        .description = COMPOUND_STRING("Lowers foe Attack. Stops recoil."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

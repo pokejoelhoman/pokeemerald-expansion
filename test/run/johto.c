@@ -1150,3 +1150,19 @@ SINGLE_BATTLE_TEST("Johto specials: Houdini boosts Psychic damage without boosti
         EXPECT_EQ(results[2].damage, results[3].damage);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Rudolph lowers Attack and takes no Double-Edge recoil")
+{
+    GIVEN {
+        PLAYER(SPECIES_STANTLER_RUDOLPH);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_DOUBLE_EDGE); MOVE(opponent, MOVE_SPLASH); }
+    } SCENE {
+        HP_BAR(opponent);
+        NOT HP_BAR(player);
+    } THEN {
+        EXPECT_EQ(opponent->statStages[STAT_ATK], DEFAULT_STAT_STAGE - 1);
+        EXPECT_EQ(player->hp, player->maxHP);
+    }
+}

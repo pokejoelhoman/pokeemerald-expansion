@@ -2455,7 +2455,11 @@ void BufferStringBattle(enum StringID stringID, enum BattlerId battler)
     switch (stringID)
     {
     case STRINGID_INTROMSG: // first battle msg
-        if (RunCurrentSpecial() == SPECIAL_JOEY)
+        if (RunCurrentSpecial() == SPECIAL_SAPLING)
+        {
+            stringPtr = COMPOUND_STRING("Bug Catcher Wade won the\nBug-Catching Contest!\pCan you beat his prize catch?\p");
+        }
+        else if (RunCurrentSpecial() == SPECIAL_JOEY)
         {
             stringPtr = COMPOUND_STRING("Hey! It's me, JOEY!\pYou know how I said my RATTATA\nwas in the top percentage?\pWell, see for yourself!\p");
         }

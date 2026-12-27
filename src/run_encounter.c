@@ -228,6 +228,8 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
     [SPECIAL_SAPLING] = {
         .species = SPECIES_HERACROSS_SAPLING, .nickname = COMPOUND_STRING("Sapling"), .floor = 11,
         .nature = NATURE_JOLLY, .item = ITEM_SILVER_POWDER,
+        .trainer = COMPOUND_STRING("Wade"), .portrait = TRAINER_PIC_BUG_CATCHER_FRLG,
+        .support = {SPECIES_SCYTHER, SPECIES_PINSIR},
         .moves = {MOVE_MEGAHORN, MOVE_BRICK_BREAK, MOVE_ROCK_SLIDE, MOVE_SAP_DRAIN},
     },
     [SPECIAL_HOUDINI] = {

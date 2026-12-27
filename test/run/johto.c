@@ -1053,14 +1053,26 @@ TEST("Johto specials: replay preserves the partner and its exclusive moves stay 
     RUN.phase = RUN_WILD;
     EXPECT_EQ(RunCurrentSpecial(), id);
     RunGenerateWild();
-    struct Pokemon *foe = &gParties[B_TRAINER_OPPONENT_A][0];
-    EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 1);
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    EXPECT(count && count <= PARTY_SIZE);
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    struct Pokemon *foe = &party[count - 1];
+    for (u32 i = 0; i + 1 < count; i++)
+    {
+        EXPECT_EQ(GetMonData(&party[i], MON_DATA_SPECIES), data->support[i]);
+        EXPECT(GetMonData(&party[i], MON_DATA_MOVE1) != MOVE_NONE);
+    }
     EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), data->species);
     EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), data->fixedLevel ? data->fixedLevel : RunLevel(RUN.floor));
     EXPECT_EQ(GetMonData(foe, MON_DATA_IVS), 0x3FFFFFFF);
     EXPECT_EQ(GetNature(foe), data->nature);
     EXPECT_EQ(GetMonData(foe, MON_DATA_HELD_ITEM), data->item);
     EXPECT(GetMonAbility(foe) != ABILITY_NONE);
+    if (id == SPECIAL_SAPLING)
+    {
+        EXPECT_EQ(count, 3);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_BUG_CATCHER_FRLG);
+    }
     if (id == SPECIAL_QUAGGY)
         EXPECT_EQ(GetMonAbility(foe), ABILITY_UNAWARE);
     if (data->shiny)

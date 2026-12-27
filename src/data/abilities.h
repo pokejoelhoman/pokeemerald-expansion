@@ -2643,6 +2643,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Present always deals damage."),
         .aiRating = 7,
     },
+    [ABILITY_RIGHT_BACK] =
+    {
+        .name = _("Right Back At Ya"),
+        .description = COMPOUND_STRING("Picks Counter or Mirror Coat."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

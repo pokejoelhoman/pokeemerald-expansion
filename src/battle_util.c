@@ -542,6 +542,16 @@ void HandleAction_UseMove(void)
         gCurrentMove = gChosenMove = gBattleMons[gBattlerAttacker].moves[gCurrMovePos];
     }
 
+    // Keep the selected PP slot, but resolve the actual retaliation move
+    // before choosing its target, animation and type immunities.
+    if ((gCurrentMove == MOVE_COUNTER || gCurrentMove == MOVE_MIRROR_COAT)
+     && GetBattlerAbility(gBattlerAttacker) == ABILITY_RIGHT_BACK
+     && (gProtectStructs[gBattlerAttacker].physicalDmg || gProtectStructs[gBattlerAttacker].specialDmg))
+    {
+        gCurrentMove = gChosenMove = gProtectStructs[gBattlerAttacker].lastHitBySpecialMove
+                                  ? MOVE_MIRROR_COAT : MOVE_COUNTER;
+    }
+
     if (IsBattlerAlive(gBattlerAttacker))
     {
         if (IsOnPlayerSide(gBattlerAttacker))

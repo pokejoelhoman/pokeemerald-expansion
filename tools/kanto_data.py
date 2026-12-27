@@ -102,6 +102,7 @@ variants.update({
     'MILTANK_MILKSHAKE': ('ROLL_MODEL', None),
     'SHUCKLE_SHUCKIE': ('DONT_MESS', None),
     'DELIBIRD_SANTA': ('SPECIAL_DELIVERY', None),
+    'WOBBUFFET_WOBBA': ('RIGHT_BACK', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

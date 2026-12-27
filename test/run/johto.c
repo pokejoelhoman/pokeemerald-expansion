@@ -1226,3 +1226,23 @@ SINGLE_BATTLE_TEST("Johto specials: Santa has two 80, two 120 and one 180 power 
         EXPECT_GT(results[4].damage, results[3].damage);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Wobba uses the matching reflection even when the other is selected")
+{
+    u32 attack, choice, answer;
+    PARAMETRIZE { attack = MOVE_WATER_GUN; choice = MOVE_COUNTER; answer = MOVE_MIRROR_COAT; }
+    PARAMETRIZE { attack = MOVE_TACKLE; choice = MOVE_MIRROR_COAT; answer = MOVE_COUNTER; }
+    s16 taken, dealt;
+    GIVEN {
+        PLAYER(SPECIES_WOBBUFFET_WOBBA);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(opponent, attack); MOVE(player, choice); }
+    } SCENE {
+        HP_BAR(player, captureDamage: &taken);
+        ANIMATION(ANIM_TYPE_MOVE, answer, player);
+        HP_BAR(opponent, captureDamage: &dealt);
+    } THEN {
+        EXPECT_EQ(dealt, taken * 2);
+    }
+}

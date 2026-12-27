@@ -255,6 +255,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_NAIVE, .item = ITEM_NEVER_MELT_ICE,
         .moves = {MOVE_PRESENT, MOVE_ICE_BEAM, MOVE_FLY, MOVE_EXTREME_SPEED},
     },
+    [SPECIAL_WOBBA] = {
+        .species = SPECIES_WOBBUFFET_WOBBA, .nickname = COMPOUND_STRING("Wobba!"), .floor = 14,
+        .nature = NATURE_BOLD, .item = ITEM_LEFTOVERS,
+        .moves = {MOVE_COUNTER, MOVE_MIRROR_COAT, MOVE_ENCORE, MOVE_DESTINY_BOND},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

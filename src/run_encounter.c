@@ -15,6 +15,7 @@
 #include "data/run/kanto_power.h"
 #include "data/run/johto_trainers.h"
 #include "data/run/johto_bosses.h"
+#include "data/run/johto_finale.h"
 
 EWRAM_DATA u16 gRunTrainer = 0;
 EWRAM_DATA u8 gRunOpponent = 0;
@@ -397,7 +398,9 @@ void RunShuffle(void)
 
 u32 RunBoss(u32 floor)
 {
-    return floor >= RUN_GAUNTLET ? PROF_OAK + floor - RUN_GAUNTLET : RUN.bosses[(floor - 1) / RUN_STAGE_SIZE];
+    if (floor >= RUN_GAUNTLET)
+        return (RunIsJohto() ? JG_OAK : PROF_OAK) + floor - RUN_GAUNTLET;
+    return RUN.bosses[(floor - 1) / RUN_STAGE_SIZE];
 }
 
 u32 RunLevel(u32 floor)
@@ -810,7 +813,7 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
     if (baby)
         for (u32 stat = 0; stat < NUM_STATS; stat++)
             ivs |= 24u << (5 * stat);
-    if (shiny)
+    if (shiny || (!player && (gRunOpponent == JG_TOWERS || gRunOpponent == JG_RED)))
         ivs = 0x3FFFFFFF;
     if (oak)
     {
@@ -835,7 +838,7 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         blocked = TYPE_MYSTERY;
         SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
         CalculateMonStats(mon);
-        if (!oak && gRunOpponent >= BROCK && !RunIsJohtoTrainer(gRunOpponent))
+        if (!oak && gRunOpponent >= BROCK && !RunIsJohtoTrainer(gRunOpponent) && !RunIsJohtoFinale(gRunOpponent))
             SetBossMoves(mon, species, level, gRunOpponent);
     }
     u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
@@ -1217,11 +1220,23 @@ static bool32 HasTrainerAttack(u32 species, u32 level)
 
 u8 RunJohtoBossClass(u32 id)
 {
+    if (RunIsJohtoFinale(id))
+    {
+        static const u8 classes[] = {TRAINER_CLASS_PKMN_PROF_FRLG, TRAINER_CLASS_RIVAL_LATE_FRLG,
+            TRAINER_CLASS_CHAMPION_FRLG, TRAINER_CLASS_LEADER_FRLG, TRAINER_CLASS_BOSS_FRLG, TRAINER_CLASS_PKMN_TRAINER_1};
+        return classes[id - JG_OAK];
+    }
     return sJohtoBossRules[id - JB_FIRST].trainerClass;
 }
 
 u8 RunJohtoBossEnvironment(u32 id)
 {
+    if (RunIsJohtoFinale(id))
+    {
+        static const u8 environments[] = {BATTLE_ENVIRONMENT_BUILDING, BATTLE_ENVIRONMENT_MOUNTAIN,
+            BATTLE_ENVIRONMENT_CHAMPION, BATTLE_ENVIRONMENT_GYM, BATTLE_ENVIRONMENT_RAYQUAZA, BATTLE_ENVIRONMENT_MOUNTAIN};
+        return environments[id - JG_OAK];
+    }
     return sJohtoBossRules[id - JB_FIRST].environment;
 }
 
@@ -1435,6 +1450,138 @@ void RunGenerateWild(void)
     gPartiesCount[B_TRAINER_OPPONENT_A] = count + featured;
 }
 
+static const struct
+{
+    u8 species, portrait;
+    const u8 *name;
+} sKantoLeaders[] = {
+    {SPECIES_ONIX, TRAINER_PIC_JOHTO_LEADER_BROCK, COMPOUND_STRING("Brock")},
+    {SPECIES_STARMIE, TRAINER_PIC_JOHTO_LEADER_MISTY, COMPOUND_STRING("Misty")},
+    {SPECIES_RAICHU, TRAINER_PIC_JOHTO_LEADER_SURGE, COMPOUND_STRING("Lt. Surge")},
+    {SPECIES_BELLOSSOM, TRAINER_PIC_JOHTO_LEADER_ERIKA, COMPOUND_STRING("Erika")},
+    {SPECIES_VENOMOTH, TRAINER_PIC_JOHTO_LEADER_JANINE, COMPOUND_STRING("Janine")},
+    {SPECIES_ALAKAZAM, TRAINER_PIC_JOHTO_LEADER_SABRINA, COMPOUND_STRING("Sabrina")},
+    {SPECIES_MAGMAR, TRAINER_PIC_JOHTO_LEADER_BLAINE, COMPOUND_STRING("Blaine")},
+    {SPECIES_PIDGEOT, TRAINER_PIC_JOHTO_LEADER_BLUE, COMPOUND_STRING("Blue")},
+};
+
+u8 RunLeaderPortrait(u32 species)
+{
+    for (u32 i = 0; i < ARRAY_COUNT(sKantoLeaders); i++)
+        if (sKantoLeaders[i].species == species)
+            return sKantoLeaders[i].portrait;
+    return gRunOpponents[JG_LEADERS].trainer;
+}
+
+const u8 *RunLeaderName(u32 species)
+{
+    for (u32 i = 0; i < ARRAY_COUNT(sKantoLeaders); i++)
+        if (sKantoLeaders[i].species == species)
+            return sKantoLeaders[i].name;
+    return COMPOUND_STRING("Kanto");
+}
+
+// The preview cycles the whole bag. Only the first six enter battle.
+u32 RunJohtoLeaderAt(u32 seed, u32 slot)
+{
+    u8 bag[ARRAY_COUNT(sKantoLeaders)];
+    for (u32 i = 0; i < ARRAY_COUNT(bag); i++)
+        bag[i] = sKantoLeaders[i].species;
+    rng_value_t saved = sRandom;
+    sRandom = LocalRandomSeed(seed ^ 0x7824DF61);
+    slot %= ARRAY_COUNT(bag);
+    for (u32 i = 0; i <= slot; i++)
+    {
+        u32 j = i + UniformRoll(ARRAY_COUNT(bag) - i);
+        u8 tmp = bag[j];
+        bag[j] = bag[i];
+        bag[i] = tmp;
+    }
+    sRandom = saved;
+    return bag[slot];
+}
+
+static u32 SilverPartner(u32 usual, u32 uncommon, u32 rare)
+{
+    u32 roll = UniformRoll(100);
+    return roll < 75 ? usual : roll < 90 ? uncommon : rare;
+}
+
+static u32 BuildJohtoFinale(struct Pokemon *party, u32 id, u32 level)
+{
+    u8 team[PARTY_SIZE] = {};
+    static const u8 redLevels[] = {80, 72, 72, 74, 74, 74};
+    u32 count = PARTY_SIZE;
+    switch (id)
+    {
+    case JG_SILVER:
+        team[0] = SPECIES_CROBAT;
+        team[1] = SPECIES_SNEASEL;
+        team[2] = SPECIES_GENGAR;
+        team[3] = RunSilverStarter(RUN.seed);
+        team[4] = SilverPartner(SPECIES_MAGNETON, SPECIES_ELECTABUZZ, SPECIES_AMPHAROS);
+        team[5] = SilverPartner(SPECIES_ALAKAZAM, SPECIES_HYPNO, SPECIES_ESPEON);
+        break;
+    case JG_LANCE:
+    {
+        team[0] = SPECIES_GYARADOS;
+        team[1] = SPECIES_AERODACTYL;
+        team[2] = team[3] = SPECIES_DRAGONITE;
+        team[4] = UniformRoll(5) ? SPECIES_CHARIZARD : SPECIES_KINGDRA;
+        // Allocate the entire 25% Kingdra share to the 80% Charizard path.
+        if (team[4] == SPECIES_CHARIZARD && UniformRoll(16) < 5)
+            team[5] = SPECIES_KINGDRA;
+        else
+            team[5] = UniformRoll(5) ? SPECIES_DRAGONITE : SPECIES_TYRANITAR;
+        break;
+    }
+    case JG_LEADERS:
+        for (u32 i = 0; i < count; i++)
+            team[i] = RunJohtoLeaderAt(RUN.seed, i);
+        break;
+    case JG_TOWERS:
+        count = 2;
+        level = 75;
+        team[0] = UniformRoll(2) ? SPECIES_LUGIA : SPECIES_HO_OH;
+        team[1] = team[0] == SPECIES_LUGIA ? SPECIES_HO_OH : SPECIES_LUGIA;
+        break;
+    case JG_RED:
+        team[0] = SPECIES_PIKACHU;
+        team[1] = SPECIES_ESPEON;
+        team[2] = SPECIES_SNORLAX;
+        team[3] = SPECIES_VENUSAUR;
+        team[4] = SPECIES_CHARIZARD;
+        team[5] = SPECIES_BLASTOISE;
+        break;
+    }
+    u32 dragons = 0;
+    for (u32 i = 0; i < count; i++)
+    {
+        struct Pokemon *mon = &party[i];
+        Generate(mon, team[i], id == JG_RED ? redLevels[i] : level, ENEMY_MON, TRUE, NULL);
+        u32 role = team[i] == SPECIES_DRAGONITE ? dragons++ : 0;
+        for (u32 j = 0; j < ARRAY_COUNT(sJohtoSets); j++)
+        {
+            const struct JohtoSet *set = &sJohtoSets[j];
+            if (set->species != team[i])
+                continue;
+            if (role)
+            {
+                role--;
+                continue;
+            }
+            SetMonData(mon, MON_DATA_HELD_ITEM, &set->item);
+            for (u32 k = 0; k < MAX_MON_MOVES; k++)
+            {
+                const u16 *options = set->moves[k];
+                SetMonMoveSlot(mon, options[options[1] ? Roll(2) : 0], k);
+            }
+            break;
+        }
+    }
+    return count;
+}
+
 static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
 {
     static const u8 finale[] = {5,5,3,6,1};
@@ -1465,7 +1612,7 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
     const struct Encounter *enc = &gRunOpponents[id];
     u32 count;
     gRunTrainer = enc->trainer;
-    if (id == PROF_OAK)
+    if (id == PROF_OAK || id == JG_OAK)
     {
         u8 order[PARTY_SIZE];
         for (u32 i = 0; i < PARTY_SIZE; i++)
@@ -1479,6 +1626,8 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         }
         return PARTY_SIZE;
     }
+    if (RunIsJohtoFinale(id))
+        return BuildJohtoFinale(party, id, level);
     if (!boss)
     {
         const u16 *ids = sTrainers[id];

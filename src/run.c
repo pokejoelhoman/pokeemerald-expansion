@@ -33,6 +33,7 @@
 #include "constants/items.h"
 #include "constants/maps.h"
 #include "constants/songs.h"
+#include "constants/trainers.h"
 
 enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
@@ -44,7 +45,8 @@ enum Screen {
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
     u8 screen, cursor, count, window, pick, replace, slot, retry;
-    u16 pic, newMove, prize;
+    u16 pic, newMove, prize, secondPic;
+    u8 previewIndex, previewFrames;
     struct RunBonuses bonuses;
     u32 target[PARTY_SIZE];
     struct RunRewards rewards;
@@ -84,7 +86,7 @@ static const struct RunRegionConfig sRegions[RUN_REGION_COUNT] = {
         .lab = MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB,
         .x = 6, .y = 6,
     },
-    [RUN_REGION_JOHTO] = {.name = T("Johto")},
+    [RUN_REGION_JOHTO] = {.name = T("Johto"), .heading = T("{COLOR BLUE}JOHTO")},
 };
 
 bool32 RunRegionEnabled(u32 region)
@@ -144,6 +146,12 @@ u16 RunSetupMusic(void)
         [FINAL_BOSS] = MAP_CERULEAN_CAVE_B1F,
     };
     u32 boss = RunBoss(RUN.floor);
+    if (RunIsJohtoFinale(boss))
+    {
+        static const u16 music[] = {MUS_RG_PALLET, MUS_RG_VICTORY_ROAD, MUS_HG_POKEMON_LEAGUE,
+            MUS_RG_GYM, MUS_HG_BELL_TOWER, MUS_HG_ICE_PATH};
+        return music[boss - JG_OAK];
+    }
     if (RunIsJohtoBoss(boss))
     {
         static const u16 locationsJohto[JB_COUNT] = {
@@ -202,7 +210,9 @@ u16 RunBattleMusic(u32 opponent)
     {
     case JB_SUDOWOODO: case JB_RED_GYARADOS:
     case SLEEPER: case GHOST_BOSS: return MUS_RG_VS_WILD;
-    case BIRDS: return MUS_RG_VS_LEGEND;
+    case JG_LEADERS: return MUS_RG_VS_GYM_LEADER;
+    case JG_TOWERS: case BIRDS: return MUS_RG_VS_LEGEND;
+    case JG_LANCE: case JG_RED:
     case CHAMPION: return MUS_RG_VS_CHAMPION;
     case FINAL_BOSS: return MUS_RG_VS_MEWTWO;
     default: return MUS_RG_VS_TRAINER;
@@ -258,7 +268,7 @@ static void InitUi(void)
 {
     memset(&UI, 0, sizeof(UI));
     UI.window = WINDOW_NONE;
-    UI.pic = MAX_SPRITES;
+    UI.pic = UI.secondPic = MAX_SPRITES;
     gSaveBlock2Ptr->optionsTextSpeed = OPTIONS_TEXT_SPEED_FAST;
     gSaveBlock2Ptr->optionsBattleStyle = OPTIONS_BATTLE_STYLE_SET;
 }
@@ -359,7 +369,9 @@ static void RemovePic(void)
 {
     if (UI.pic < MAX_SPRITES)
         FreeAndDestroyMonPicSprite(UI.pic);
-    UI.pic = MAX_SPRITES;
+    if (UI.secondPic < MAX_SPRITES)
+        FreeAndDestroyTrainerPicSprite(UI.secondPic);
+    UI.pic = UI.secondPic = MAX_SPRITES;
 }
 
 static void Close(void)
@@ -1378,7 +1390,19 @@ static void Draw(void)
             Print(4, 20, line);
         }
         Print(4, 38, boss == PROF_OAK ? T("Professor Oak") : gRunOpponents[boss].name);
-        UI.pic = CreateTrainerPicSprite(RunPortrait(boss, gRunOpponents[boss].trainer), TRUE, 187, 95, 15, TAG_NONE);
+        if (boss == JG_TOWERS)
+        {
+            UI.pic = CreateTrainerPicSprite(TRAINER_PIC_JOHTO_LUGIA, TRUE, 162, 79, 15, TAG_NONE);
+            UI.secondPic = CreateTrainerPicSprite(TRAINER_PIC_JOHTO_HO_OH, TRUE, 203, 111, 14, TAG_NONE);
+            if (UI.secondPic < MAX_SPRITES)
+                gSprites[UI.secondPic].oam.priority = 0;
+        }
+        else
+        {
+            u32 pic = boss == JG_LEADERS ? RunLeaderPortrait(RunJohtoLeaderAt(RUN.seed, UI.previewIndex))
+                                          : RunPortrait(boss, gRunOpponents[boss].trainer);
+            UI.pic = CreateTrainerPicSprite(pic, TRUE, 187, 95, 15, TAG_NONE);
+        }
         if (UI.pic < MAX_SPRITES)
             gSprites[UI.pic].oam.priority = 0;
         Print(4, 58, T("Money"));
@@ -1411,9 +1435,18 @@ static void Draw(void)
         {
             Print(4, 2, T("{COLOR BLUE}Congratulations, Champion!"));
             Print(4, 24, T("And so, with 30 victories,"));
-            Print(4, 41, T("our heroes conquer Kanto!"));
-            Print(4, 61, T("Mewtwo may be Psychic,"));
-            Print(4, 78, T("but it never saw THAT coming!"));
+            if (RunIsJohto())
+            {
+                Print(4, 41, T("our heroes conquer Johto!"));
+                Print(4, 61, T("Even Red had to admit..."));
+                Print(4, 78, T("that team was red-hot!"));
+            }
+            else
+            {
+                Print(4, 41, T("our heroes conquer Kanto!"));
+                Print(4, 61, T("Mewtwo may be Psychic,"));
+                Print(4, 78, T("but it never saw THAT coming!"));
+            }
             Print(4, 99, T("{COLOR BLUE}You received the Master Ball!"));
             Row(122, T("Continue"));
         }
@@ -1829,6 +1862,16 @@ void RunField(void)
     {
         Draw();
         return;
+    }
+    if (UI.screen == PREP && RunBoss(RUN.floor) == JG_LEADERS && ++UI.previewFrames == 90)
+    {
+        UI.previewFrames = 0;
+        UI.previewIndex++;
+        RemovePic();
+        u32 pic = RunLeaderPortrait(RunJohtoLeaderAt(RUN.seed, UI.previewIndex));
+        UI.pic = CreateTrainerPicSprite(pic, TRUE, 187, 95, 15, TAG_NONE);
+        if (UI.pic < MAX_SPRITES)
+            gSprites[UI.pic].oam.priority = 0;
     }
     if (UI.screen == REPORT)
         UpdateReportSound();

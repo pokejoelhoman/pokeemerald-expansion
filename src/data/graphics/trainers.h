@@ -631,6 +631,28 @@ static const u32 gTrainerFrontPic_JohtoKimonoGirls[] = INCGFX_U32("graphics/trai
 static const u16 gTrainerPalette_JohtoKimonoGirls[] = INCGFX_U16("graphics/trainers/front_pics/kimono_girl_hns.png", ".gbapal");
 static const u32 gTrainerFrontPic_JohtoSilver[] = INCGFX_U32("graphics/trainers/front_pics/silver_hns.png", ".4bpp.smol");
 static const u16 gTrainerPalette_JohtoSilver[] = INCGFX_U16("graphics/trainers/front_pics/silver_hns.png", ".gbapal");
+extern const u32 gMonFrontPic_Lugia[], gMonFrontPic_HoOh[];
+extern const u16 gMonPalette_Lugia[], gMonPalette_HoOh[];
+static const u32 gTrainerFrontPic_JohtoChampionLance[] = INCGFX_U32("graphics/trainers/front_pics/champion_lance_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoChampionLance[] = INCGFX_U16("graphics/trainers/front_pics/champion_lance_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderBrock[] = INCGFX_U32("graphics/trainers/front_pics/leader_brock_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderBrock[] = INCGFX_U16("graphics/trainers/front_pics/leader_brock_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderMisty[] = INCGFX_U32("graphics/trainers/front_pics/leader_misty_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderMisty[] = INCGFX_U16("graphics/trainers/front_pics/leader_misty_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderSurge[] = INCGFX_U32("graphics/trainers/front_pics/leader_surge_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderSurge[] = INCGFX_U16("graphics/trainers/front_pics/leader_surge_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderErika[] = INCGFX_U32("graphics/trainers/front_pics/leader_erika_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderErika[] = INCGFX_U16("graphics/trainers/front_pics/leader_erika_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderJanine[] = INCGFX_U32("graphics/trainers/front_pics/leader_janine_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderJanine[] = INCGFX_U16("graphics/trainers/front_pics/leader_janine_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderSabrina[] = INCGFX_U32("graphics/trainers/front_pics/leader_sabrina_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderSabrina[] = INCGFX_U16("graphics/trainers/front_pics/leader_sabrina_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderBlaine[] = INCGFX_U32("graphics/trainers/front_pics/leader_blaine_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderBlaine[] = INCGFX_U16("graphics/trainers/front_pics/leader_blaine_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoLeaderBlue[] = INCGFX_U32("graphics/trainers/front_pics/leader_blue_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoLeaderBlue[] = INCGFX_U16("graphics/trainers/front_pics/leader_blue_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoRed[] = INCGFX_U32("graphics/trainers/front_pics/red_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoRed[] = INCGFX_U16("graphics/trainers/front_pics/red_hns.png", ".gbapal");
 static const u32 gTrainerFrontPic_JohtoFirebreather[] = INCGFX_U32("graphics/trainers/front_pics/firebreather_hns.png", ".4bpp.smol");
 static const u16 gTrainerPalette_JohtoFirebreather[] = INCGFX_U16("graphics/trainers/front_pics/firebreather_hns.png", ".gbapal");
 static const u32 gTrainerFrontPic_JohtoOfficer[] = INCGFX_U32("graphics/trainers/front_pics/officer_hns.png", ".4bpp.smol");
@@ -665,6 +687,18 @@ const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =
     [TRAINER_PIC_JOHTO_SUDOWOODO] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Sudowoodo, gMonPalette_Sudowoodo)},
     [TRAINER_PIC_JOHTO_RED_GYARADOS] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Gyarados, gMonShinyPalette_Gyarados)},
     [TRAINER_PIC_JOHTO_SILVER] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoSilver, gTrainerPalette_JohtoSilver)},
+    [TRAINER_PIC_JOHTO_CHAMPION_LANCE] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoChampionLance, gTrainerPalette_JohtoChampionLance)},
+    [TRAINER_PIC_JOHTO_LEADER_BROCK] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderBrock, gTrainerPalette_JohtoLeaderBrock)},
+    [TRAINER_PIC_JOHTO_LEADER_MISTY] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderMisty, gTrainerPalette_JohtoLeaderMisty)},
+    [TRAINER_PIC_JOHTO_LEADER_SURGE] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderSurge, gTrainerPalette_JohtoLeaderSurge)},
+    [TRAINER_PIC_JOHTO_LEADER_ERIKA] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderErika, gTrainerPalette_JohtoLeaderErika)},
+    [TRAINER_PIC_JOHTO_LEADER_JANINE] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderJanine, gTrainerPalette_JohtoLeaderJanine)},
+    [TRAINER_PIC_JOHTO_LEADER_SABRINA] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderSabrina, gTrainerPalette_JohtoLeaderSabrina)},
+    [TRAINER_PIC_JOHTO_LEADER_BLAINE] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderBlaine, gTrainerPalette_JohtoLeaderBlaine)},
+    [TRAINER_PIC_JOHTO_LEADER_BLUE] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoLeaderBlue, gTrainerPalette_JohtoLeaderBlue)},
+    [TRAINER_PIC_JOHTO_RED] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoRed, gTrainerPalette_JohtoRed)},
+    [TRAINER_PIC_JOHTO_LUGIA] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Lugia, gMonPalette_Lugia)},
+    [TRAINER_PIC_JOHTO_HO_OH] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_HoOh, gMonPalette_HoOh)},
     [TRAINER_PIC_JOHTO_FIREBREATHER] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoFirebreather, gTrainerPalette_JohtoFirebreather)},
     [TRAINER_PIC_JOHTO_OFFICER] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoOfficer, gTrainerPalette_JohtoOfficer)},
     [TRAINER_PIC_JOHTO_SAGE] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoSage, gTrainerPalette_JohtoSage)},

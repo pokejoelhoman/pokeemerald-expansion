@@ -128,4 +128,19 @@ u32 RunSilverStarter(u32 seed);
 u8 RunJohtoBossClass(u32 id);
 u8 RunJohtoBossEnvironment(u32 id);
 
+enum JohtoFinale
+{
+    JG_OAK = JB_END, JG_SILVER, JG_LANCE, JG_LEADERS, JG_TOWERS, JG_RED, JG_END,
+};
+_Static_assert(JG_END - JG_OAK == RUN_END - RUN_GAUNTLET + 1, "Johto finale length");
+
+static inline bool32 RunIsJohtoFinale(u32 id)
+{
+    return id >= JG_OAK && id < JG_END;
+}
+
+u8 RunLeaderPortrait(u32 species);
+const u8 *RunLeaderName(u32 species);
+u32 RunJohtoLeaderAt(u32 seed, u32 slot);
+
 #endif

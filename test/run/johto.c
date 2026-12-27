@@ -5,6 +5,7 @@
 #include "run_johto.h"
 #include "trainer_tower.h"
 #include "move.h"
+#include "string_util.h"
 #include "constants/songs.h"
 #include "test/test.h"
 
@@ -493,4 +494,149 @@ TEST("Johto bosses: setup and battle themes follow the seeded opponent")
         EXPECT_EQ(RunBattleMusic(id), id <= JB_KAREN ? MUS_RG_VS_GYM_LEADER
                 : id == JB_SUDOWOODO || id == JB_RED_GYARADOS ? MUS_RG_VS_WILD : MUS_RG_VS_TRAINER);
     }
+}
+
+TEST("Johto finale: six regional fights, presentation, rewards and final payout")
+{
+    static const u16 prizes[] = {ITEM_FULL_RESTORE, ITEM_MAX_REVIVE, ITEM_MAX_REVIVE,
+        ITEM_FULL_RESTORE, ITEM_FULL_RESTORE, ITEM_MASTER_BALL};
+    static const u16 setup[] = {MUS_RG_PALLET, MUS_RG_VICTORY_ROAD, MUS_HG_POKEMON_LEAGUE,
+        MUS_RG_GYM, MUS_HG_BELL_TOWER, MUS_HG_ICE_PATH};
+    static const u16 battle[] = {MUS_RG_VS_TRAINER, MUS_RG_VS_TRAINER, MUS_RG_VS_CHAMPION,
+        MUS_RG_VS_GYM_LEADER, MUS_RG_VS_LEGEND, MUS_RG_VS_CHAMPION};
+    SetJohto();
+    for (u32 i = 0; i < ARRAY_COUNT(prizes); i++)
+    {
+        RUN.floor = RUN_GAUNTLET + i;
+        u32 id = RunBoss(RUN.floor);
+        EXPECT_EQ(id, JG_OAK + i);
+        EXPECT_EQ(gRunOpponents[id].item, prizes[i]);
+        EXPECT_EQ(RunSetupMusic(), setup[i]);
+        EXPECT_EQ(RunBattleMusic(id), battle[i]);
+        EXPECT(RunJohtoBossEnvironment(id) < BATTLE_ENVIRONMENT_COUNT);
+        gRunOpponent = id;
+        if (id == JG_RED)
+        {
+            struct RunRewards rewards = RunCalculateRewards((struct RunBonuses){});
+            EXPECT_EQ(rewards.xp, 0);
+            EXPECT_EQ(rewards.evGain, 0);
+        }
+    }
+    RUN.region = RUN_REGION_KANTO;
+    for (u32 i = 0; i < ARRAY_COUNT(prizes); i++)
+        EXPECT_EQ(RunBoss(RUN_GAUNTLET + i), PROF_OAK + i);
+}
+
+TEST("Johto finale: team constraints and legal moves across seeds")
+{
+    u32 floor = 0, seed = 0;
+    for (u32 f = 26; f <= 30; f++)
+        for (u32 n = 0; n < 16; n++)
+            PARAMETRIZE { floor = f; seed = n; }
+    SetJohto();
+    RUN.floor = floor;
+    RUN.seed = seed;
+    RunGenerateEnemy();
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    EXPECT_EQ(count, floor == 29 ? 2 : PARTY_SIZE);
+    u32 species[PARTY_SIZE];
+    for (u32 i = 0; i < count; i++)
+    {
+        struct Pokemon *mon = &party[i];
+        species[i] = GetMonData(mon, MON_DATA_SPECIES);
+        u32 level = GetMonData(mon, MON_DATA_LEVEL);
+        EXPECT_EQ(level, floor == 30 ? (i == 0 ? 80 : i <= 2 ? 72 : 74) : floor == 29 ? 75 : RunLevel(floor));
+        EXPECT(species[i] && species[i] <= SPECIES_CELEBI);
+        if (floor >= 29)
+            EXPECT_EQ(GetMonData(mon, MON_DATA_IVS), 0x3FFFFFFF);
+        if (floor != 29)
+            EXPECT(GetMonData(mon, MON_DATA_HELD_ITEM) != ITEM_NONE);
+        for (u32 j = 0; j < MAX_MON_MOVES; j++)
+        {
+            u32 move = GetMonData(mon, MON_DATA_MOVE1 + j);
+            EXPECT(move != MOVE_NONE);
+            for (u32 k = 0; k < j; k++)
+                EXPECT(move != GetMonData(mon, MON_DATA_MOVE1 + k));
+            if (floor == 29)
+            {
+                EXPECT(move != MOVE_RECOVER && move != MOVE_REST && move != MOVE_GIGA_DRAIN);
+                if (j == 0)
+                {
+                    EXPECT_EQ(move, species[i] == SPECIES_LUGIA ? MOVE_AEROBLAST : MOVE_SACRED_FIRE);
+                    continue;
+                }
+            }
+            bool32 legal = CanLearnTeachableMove(species[i], move);
+            const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species[i]);
+            for (u32 k = 0; list[k].move != LEVEL_UP_MOVE_END && list[k].level <= level; k++)
+                legal |= list[k].move == move;
+            EXPECT(legal);
+        }
+    }
+    switch (floor)
+    {
+    case 26:
+        EXPECT_EQ(species[0], SPECIES_CROBAT);
+        EXPECT_EQ(GetMonData(&party[0], MON_DATA_MOVE1), MOVE_POISON_FANG);
+        EXPECT_EQ(species[1], SPECIES_SNEASEL);
+        EXPECT_EQ(species[2], SPECIES_GENGAR);
+        EXPECT_EQ(species[3], RunSilverStarter(seed));
+        EXPECT(species[4] == SPECIES_MAGNETON || species[4] == SPECIES_ELECTABUZZ || species[4] == SPECIES_AMPHAROS);
+        EXPECT(species[5] == SPECIES_ALAKAZAM || species[5] == SPECIES_HYPNO || species[5] == SPECIES_ESPEON);
+        break;
+    case 27:
+        EXPECT_EQ(species[0], SPECIES_GYARADOS);
+        EXPECT_EQ(species[1], SPECIES_AERODACTYL);
+        EXPECT_EQ(species[2], SPECIES_DRAGONITE);
+        EXPECT_EQ(species[3], SPECIES_DRAGONITE);
+        EXPECT(species[4] == SPECIES_CHARIZARD || species[4] == SPECIES_KINGDRA);
+        EXPECT(species[5] == SPECIES_TYRANITAR || species[5] == SPECIES_DRAGONITE || species[5] == SPECIES_KINGDRA);
+        EXPECT(species[4] != species[5]);
+        EXPECT(GetMonData(&party[2], MON_DATA_MOVE1) != GetMonData(&party[3], MON_DATA_MOVE1));
+        break;
+    case 28:
+        for (u32 i = 0; i < PARTY_SIZE; i++)
+        {
+            EXPECT_EQ(species[i], RunJohtoLeaderAt(seed, i));
+            for (u32 j = 0; j < i; j++)
+                EXPECT(RunLeaderPortrait(species[i]) != RunLeaderPortrait(species[j]));
+            if (species[i] == SPECIES_ONIX)
+            {
+                EXPECT_EQ(GetMonData(&party[i], MON_DATA_HELD_ITEM), ITEM_LEFTOVERS);
+                EXPECT_EQ(GetMonData(&party[i], MON_DATA_MOVE1), MOVE_TOXIC);
+                EXPECT_EQ(GetMonData(&party[i], MON_DATA_MOVE2), MOVE_PROTECT);
+                EXPECT_EQ(GetMonData(&party[i], MON_DATA_MOVE3), MOVE_SANDSTORM);
+                EXPECT_EQ(GetMonData(&party[i], MON_DATA_MOVE4), MOVE_EARTHQUAKE);
+            }
+        }
+        break;
+    case 29:
+        EXPECT(species[0] == SPECIES_LUGIA || species[0] == SPECIES_HO_OH);
+        EXPECT_EQ(species[1], species[0] == SPECIES_LUGIA ? SPECIES_HO_OH : SPECIES_LUGIA);
+        break;
+    case 30:
+        EXPECT_EQ(GetMonData(&party[0], MON_DATA_HELD_ITEM), ITEM_LIGHT_BALL);
+        EXPECT_EQ(species[0], SPECIES_PIKACHU);
+        EXPECT_EQ(species[1], SPECIES_ESPEON);
+        EXPECT_EQ(species[2], SPECIES_SNORLAX);
+        EXPECT_EQ(species[3], SPECIES_VENUSAUR);
+        EXPECT_EQ(species[4], SPECIES_CHARIZARD);
+        EXPECT_EQ(species[5], SPECIES_BLASTOISE);
+        break;
+    }
+}
+
+TEST("Johto bosses: every battle name fits the native trainer message buffer")
+{
+    SetJohto();
+    u8 name[32];
+    for (u32 id = JB_FIRST; id < JG_END; id++)
+    {
+        gRunOpponent = id;
+        GetTrainerTowerOpponentName(name);
+        EXPECT(DoesStringProperlyTerminate(name, TRAINER_NAME_LENGTH + 1));
+    }
+    for (u32 i = 0; i < 8; i++)
+        EXPECT(DoesStringProperlyTerminate(RunLeaderName(RunJohtoLeaderAt(17, i)), TRAINER_NAME_LENGTH + 1));
 }

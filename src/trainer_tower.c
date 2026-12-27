@@ -374,7 +374,7 @@ u8 GetTrainerTowerOpponentClass(void)
     case SPECIAL_NONE: break;
     default: return TRAINER_CLASS_BOSS_FRLG;
     }
-    if (RunIsJohtoBoss(gRunOpponent))
+    if (RunIsJohtoBoss(gRunOpponent) || RunIsJohtoFinale(gRunOpponent))
         return RunJohtoBossClass(gRunOpponent);
     if (RunIsJohtoTrainer(gRunOpponent))
         return gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].trainerClass;
@@ -390,6 +390,21 @@ void GetTrainerTowerOpponentName(u8 *dest)
         StringCopy(dest, trainer);
     else if (RunIsJohtoTrainer(gRunOpponent))
         StringCopy(dest, gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].name);
+    // Battle messages allow ten characters. Keep full titles in the preview.
+    else if (gRunOpponent == JG_TOWERS)
+        StringCopy(dest, COMPOUND_STRING("Tower Duo"));
+    else if (gRunOpponent == JB_KIMONO_GIRLS)
+        StringCopy(dest, COMPOUND_STRING("Kimono"));
+    else if (gRunOpponent == JB_RED_GYARADOS)
+        StringCopy(dest, COMPOUND_STRING("Gyarados"));
+    else if (gRunOpponent == JG_LEADERS)
+    {
+        u32 slot = gBattlerPartyIndexes[B_BATTLER_1];
+        u32 species = slot < PARTY_SIZE ? GetMonData(&gParties[B_TRAINER_OPPONENT_A][slot], MON_DATA_SPECIES) : SPECIES_NONE;
+        StringCopy(dest, RunLeaderName(species));
+    }
+    else if (gRunOpponent == JG_OAK)
+        StringCopy(dest, COMPOUND_STRING("Oak"));
     else if (gRunOpponent < BROCK)
         StringCopy(dest, gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerName);
     else if (gRunOpponent == ANNE || gRunOpponent == BLUE_SILPH || gRunOpponent == CHAMPION)
@@ -413,7 +428,9 @@ u8 GetTrainerTowerTrainerFrontSpriteId(void)
 
 u8 RunPortrait(u32 opponent, u32 trainer)
 {
-    if (RunIsJohtoBoss(opponent))
+    if (opponent == JG_LEADERS)
+        return RunLeaderPortrait(RunJohtoLeaderAt(RUN.seed, 0));
+    if (RunIsJohtoBoss(opponent) || RunIsJohtoFinale(opponent))
         return gRunOpponents[opponent].trainer;
     if (RunIsJohtoTrainer(opponent))
         return gJohtoTrainers[opponent - JOHTO_TRAINER_BASE].variants[trainer].portrait;

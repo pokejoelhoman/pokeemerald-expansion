@@ -41,12 +41,13 @@
 #include "trainer_hill.h"
 #include "trainer.h"
 #include "trainer_pokemon_sprites.h"
-#include "run.h"
+#include "run_johto.h"
 #include "trainer_tower.h"
 #include "test_runner.h"
 #include "test/battle.h"
 
 static void OpponentHandleDrawTrainerPic(enum BattlerId battler);
+static void OpponentSendOut(enum BattlerId battler);
 static void OpponentHandleTrainerSlideBack(enum BattlerId battler);
 static void OpponentHandleChooseAction(enum BattlerId battler);
 static void OpponentHandleChooseMove(enum BattlerId battler);
@@ -64,7 +65,7 @@ static void (*const sOpponentBufferCommands[CONTROLLER_CMDS_COUNT])(enum Battler
     [CONTROLLER_SETMONDATA]               = BtlController_HandleSetMonData,
     [CONTROLLER_SETRAWMONDATA]            = BtlController_HandleSetRawMonData,
     [CONTROLLER_LOADMONSPRITE]            = BtlController_HandleLoadMonSprite,
-    [CONTROLLER_SWITCHINANIM]             = BtlController_HandleSwitchInAnim,
+    [CONTROLLER_SWITCHINANIM]             = OpponentSendOut,
     [CONTROLLER_RETURNMONTOBALL]          = BtlController_HandleReturnMonToBall,
     [CONTROLLER_DRAWTRAINERPIC]           = OpponentHandleDrawTrainerPic,
     [CONTROLLER_TRAINERSLIDE]             = OpponentHandleTrainerSlide,
@@ -370,31 +371,67 @@ static u32 OpponentGetTrainerPicId(enum BattlerId battlerId)
     return trainerPicId;
 }
 
-// One single battle, with both Rocket portraits following the same slide.
-static void SpriteCB_RocketPartner(struct Sprite *sprite)
+// The first leader uses the normal battle intro. Later leaders enter with
+// their own ace, even when the AI switches out of the original party order.
+static void SpriteCB_LeaderSendOut(struct Sprite *sprite)
 {
-    struct Sprite *james = &gSprites[sprite->data[0]];
-    if (!james->inUse || james->oam.affineParam != TRAINER_PIC_ROCKET_GRUNT_M_FRLG)
+    u32 frame = ++sprite->data[0];
+    if (frame <= 12)
+        sprite->x -= 8;
+    else if (frame > 36)
+        sprite->x += 8;
+    if (frame >= 48)
+        FreeAndDestroyTrainerPicSprite(sprite - gSprites);
+}
+
+static void OpponentSendOut(enum BattlerId battler)
+{
+    if (gRunOpponent == JG_LEADERS && HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER))
+    {
+        u32 slot = gBattleResources->bufferA[battler][1];
+        if (slot < PARTY_SIZE)
+        {
+            u32 pic = RunLeaderPortrait(GetMonData(&gParties[B_TRAINER_OPPONENT_A][slot], MON_DATA_SPECIES));
+            u16 sprite = CreateTrainerPicSprite(pic, TRUE, 298, 40, 0, GetTrainerPicTag(pic, TRUE));
+            if (sprite < MAX_SPRITES)
+                gSprites[sprite].callback = SpriteCB_LeaderSendOut;
+        }
+    }
+    BtlController_HandleSwitchInAnim(battler);
+}
+
+// Paired portraits follow the same slide while retaining separate palettes.
+static void SpriteCB_TrainerPartner(struct Sprite *sprite)
+{
+    struct Sprite *leader = &gSprites[sprite->data[0]];
+    if (!leader->inUse || leader->oam.affineParam != sprite->data[1])
     {
         FreeAndDestroyTrainerPicSprite(sprite - gSprites);
         return;
     }
-    sprite->x = james->x + james->x2 - 44;
-    sprite->y = james->y + james->y2;
-    sprite->invisible = james->invisible;
-    sprite->oam.priority = james->oam.priority;
+    sprite->x = leader->x + leader->x2 - 44;
+    sprite->y = leader->y + leader->y2;
+    sprite->invisible = leader->invisible;
+    sprite->oam.priority = leader->oam.priority;
 }
 
-static void ShowRocketPartner(enum BattlerId battler)
+static void ShowTrainerPartner(enum BattlerId battler, u32 primary)
 {
-    u16 pic = TRAINER_PIC_ROCKET_GRUNT_F_FRLG;
+    u16 pic;
+    if (primary == TRAINER_PIC_JOHTO_LUGIA)
+        pic = TRAINER_PIC_JOHTO_HO_OH;
+    else if (primary == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && RunCurrentSpecial() == SPECIAL_ROCKET)
+        pic = TRAINER_PIC_ROCKET_GRUNT_F_FRLG;
+    else
+        return;
     u16 id = CreateTrainerPicSprite(pic, TRUE, -64, 40, 0, GetTrainerPicTag(pic, TRUE));
     if (id < MAX_SPRITES)
     {
         u8 leader = gBattleStruct->trainerSlideSpriteIds[battler];
         gSprites[leader].x += 22;
         gSprites[id].data[0] = leader;
-        gSprites[id].callback = SpriteCB_RocketPartner;
+        gSprites[id].data[1] = primary;
+        gSprites[id].callback = SpriteCB_TrainerPartner;
     }
 }
 
@@ -438,16 +475,14 @@ static void OpponentHandleDrawTrainerPic(enum BattlerId battler)
     }
 
     BtlController_HandleDrawTrainerPic(battler, trainerPicId, TRUE, xPos, 40, -1);
-    if (trainerPicId == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && RunCurrentSpecial() == SPECIAL_ROCKET)
-        ShowRocketPartner(battler);
+    ShowTrainerPartner(battler, trainerPicId);
 }
 
 void OpponentHandleTrainerSlide(enum BattlerId battler)
 {
     enum TrainerPicID trainerPicId = OpponentGetTrainerPicId(battler);
     BtlController_HandleTrainerSlide(battler, trainerPicId);
-    if (trainerPicId == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && RunCurrentSpecial() == SPECIAL_ROCKET)
-        ShowRocketPartner(battler);
+    ShowTrainerPartner(battler, trainerPicId);
 }
 
 static void OpponentHandleTrainerSlideBack(enum BattlerId battler)

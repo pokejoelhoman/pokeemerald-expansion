@@ -15,7 +15,7 @@
 #include "constants/songs.h"
 #include "test/test.h"
 
-// Exercise the data layer independently while the Johto circuit is locked.
+// Seed individual scenarios without randomizing the whole circuit.
 static void SetJohto(void)
 {
     memset(&RUN, 0, sizeof(RUN));
@@ -934,4 +934,70 @@ TEST("Johto opening: New Bark Town and Elm's lab have separate maps and themes")
     EXPECT(town->mapLayout != lab->mapLayout && lab->mapLayout != oak->mapLayout);
     EXPECT_EQ(lab->events->objectEventCount, 4);
     EXPECT_EQ((u32)lab->events->objectEvents[0].graphicsId, OBJ_EVENT_GFX_ELM);
+}
+
+TEST("Regional launch: Johto draft resumes unchanged and a new Kanto run clears its state")
+{
+    RunChooseRegion();
+    EXPECT(RunStartRegion(RUN_REGION_JOHTO));
+    EXPECT(RunIsJohto());
+    EXPECT(RunCanContinue());
+    EXPECT_EQ(RUN.phase, RUN_DRAFT);
+    EXPECT_EQ(RUN.floor, 1);
+    EXPECT_EQ(RunBoss(RUN_GAUNTLET), JG_OAK);
+    EXPECT_EQ(RunBoss(RUN_END), JG_RED);
+    for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
+    {
+        EXPECT(RunIsJohtoBoss(RUN.bosses[i]));
+        for (u32 j = 0; j < i; j++)
+            EXPECT(RUN.bosses[j] != RUN.bosses[i]);
+    }
+    RUN.draft = 1;
+    RunGenerateOffers();
+    u32 pid[ARRAY_COUNT(gRunOffers)];
+    for (u32 i = 0; i < ARRAY_COUNT(pid); i++)
+        pid[i] = GetMonData(&gRunOffers[i], MON_DATA_PERSONALITY);
+    u32 seed = RUN.seed;
+    memset(gRunOffers, 0, sizeof(gRunOffers));
+    RunContinue();
+    EXPECT_EQ(RUN.seed, seed);
+    EXPECT_EQ(RUN.draft, 1);
+    for (u32 i = 0; i < ARRAY_COUNT(pid); i++)
+        EXPECT_EQ(GetMonData(&gRunOffers[i], MON_DATA_PERSONALITY), pid[i]);
+
+    RUN.beastSlots = 7;
+    RUN.beast = 1;
+    RUN.specialStage = 5;
+    EXPECT(RunStartRegion(RUN_REGION_KANTO));
+    EXPECT(!RunIsJohto());
+    EXPECT_EQ(RUN.beastSlots, 0);
+    EXPECT_EQ((u32)RUN.specialStage, 0);
+    EXPECT_EQ(RunBoss(RUN_END), FINAL_BOSS);
+    EXPECT_EQ(RUN.draft, 0);
+}
+
+TEST("Regional launch: a fresh Johto schedule builds all 30 opposing parties")
+{
+    EXPECT(RunStartRegion(RUN_REGION_JOHTO));
+    RUN.phase = RUN_READY;
+    for (u32 i = 0; i < PARTY_SIZE; i++)
+        RUN.oakTeam[i].species = SPECIES_CHIKORITA + 3 * i;
+    for (RUN.floor = 1; RUN.floor <= RUN_END; RUN.floor++)
+    {
+        RunGenerateEnemy();
+        u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+        EXPECT(count && count <= PARTY_SIZE);
+        if (RUN.floor >= RUN_GAUNTLET)
+            EXPECT_EQ(gRunOpponent, JG_OAK + RUN.floor - RUN_GAUNTLET);
+        else if (RUN.floor % RUN_STAGE_SIZE == 0)
+            EXPECT_EQ(gRunOpponent, RUN.bosses[RUN.floor / RUN_STAGE_SIZE - 1]);
+        else
+            EXPECT(RunIsJohtoTrainer(gRunOpponent));
+        for (u32 i = 0; i < count; i++)
+        {
+            struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+            EXPECT(GetMonData(mon, MON_DATA_SPECIES) != SPECIES_NONE);
+            EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
+        }
+    }
 }

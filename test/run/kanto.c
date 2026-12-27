@@ -2022,9 +2022,9 @@ TEST("Kanto run: choosing a region waits for a playable selection")
     RunChooseRegion();
     EXPECT(!RunCanContinue());
     EXPECT(RunRegionEnabled(RUN_REGION_KANTO));
-    EXPECT(!RunRegionEnabled(RUN_REGION_JOHTO));
+    EXPECT(RunRegionEnabled(RUN_REGION_JOHTO));
     EXPECT(!RunRegionEnabled(RUN_REGION_COUNT));
-    EXPECT(!RunStartRegion(RUN_REGION_JOHTO));
+    EXPECT(!RunStartRegion(RUN_REGION_COUNT));
     EXPECT(!RunCanContinue());
     EXPECT(RunStartRegion(RUN_REGION_KANTO));
     EXPECT_EQ(RUN.region, RUN_REGION_KANTO);
@@ -2040,14 +2040,14 @@ TEST("Kanto run: blocked selections preserve the current run and unsupported sav
     RUN.floor = 13;
     RUN.evs[STAT_HP] = 42;
     u32 seed = RUN.seed;
-    EXPECT(!RunStartRegion(RUN_REGION_JOHTO));
+    EXPECT(!RunStartRegion(RUN_REGION_COUNT));
     EXPECT(!RunStartRegion(255));
     EXPECT_EQ(RUN.seed, seed);
     EXPECT_EQ(RUN.evs[STAT_HP], 42);
     EXPECT_EQ(RUN.floor, 13);
     EXPECT_EQ(RUN.region, RUN_REGION_KANTO);
     EXPECT(RunCanContinue());
-    RUN.region = RUN_REGION_JOHTO;
+    RUN.region = RUN_REGION_COUNT;
     EXPECT(!RunCanContinue());
     RUN.region = 255;
     EXPECT(!RunCanContinue());

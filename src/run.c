@@ -88,10 +88,11 @@ static const struct RunRegionConfig sRegions[RUN_REGION_COUNT] = {
     },
     [RUN_REGION_JOHTO] = {
         .name = T("Johto"),
+        .intro = T("A new adventure in Johto!"),
         .heading = T("{COLOR BLUE}JOHTO"),
-        // Use a valid recruitment warp for testing until Elm's lab is connected.
-        .lab = MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB,
-        .x = 6, .y = 6,
+        .shuffle = RunShuffle,
+        .lab = MAP_NEW_BARK_TOWN_LAB,
+        .x = 7, .y = 6,
     },
 };
 
@@ -890,7 +891,7 @@ static void DrawDraft(void)
 {
     if (RUN.phase == RUN_DRAFT)
     {
-        Print(4, 0, T("{COLOR BLUE}OAK'S LAB"));
+        Print(4, 0, RunIsJohto() ? T("{COLOR BLUE}ELM'S LAB") : T("{COLOR BLUE}OAK'S LAB"));
         Number(74, 0, RUN.draft + 1);
     }
     else
@@ -1030,7 +1031,8 @@ static const u8 *MoveEffectText(enum Move move)
     case MOVE_THIEF: case MOVE_COVET:
         return T("Deals damage without stealing\nthe foe's item.");
     case MOVE_TRICK:
-        return T("Fails in Kanto Run. Held items\ncannot be swapped.");
+        return RunIsJohto() ? T("Fails in Johto Run. Held items\ncannot be swapped.")
+                            : T("Fails in Kanto Run. Held items\ncannot be swapped.");
     default:
         return GetMoveDescription(move);
     }
@@ -1191,10 +1193,15 @@ static void BackToMoves(void)
 
 static void Draw(void)
 {
+    // Leave the town and Elm visible above the opening dialogue.
+    bool32 opening = (UI.screen == INTRO || UI.screen == DRAFT_SAVE) && RunIsJohto();
+    u32 height = opening ? 7 : 18;
     RemovePic();
+    if (UI.window != WINDOW_NONE && GetWindowAttribute(UI.window, WINDOW_HEIGHT) != height)
+        Close();
     if (UI.window == WINDOW_NONE)
     {
-        struct WindowTemplate wt = CreateWindowTemplate(0, 1, 1, 28, 18, 15, 1);
+        struct WindowTemplate wt = CreateWindowTemplate(0, 1, 19 - height, 28, height, 15, 1);
         UI.window = AddWindow(&wt);
         SetStandardWindowBorderStyle(UI.window, FALSE);
     }
@@ -1205,6 +1212,13 @@ static void Draw(void)
     {
     case DRAFT_SAVE: case SAVE_FIGHT: case SAVE_WIN: case SAVE_CHOICE: case SAVE_TUTOR:
     case SAVE_RECRUIT: case SAVE_PREP: case SAVE_ITEM: case FINISH:
+        if (opening)
+        {
+            Print(4, 0, T("{COLOR BLUE}PROF. ELM'S LAB"));
+            Print(4, 18, T("Saving your run..."));
+            Print(4, 36, T("Please don't turn off the power."));
+            break;
+        }
         Print(4, 42, T("{COLOR BLUE}Saving your run..."));
         Print(4, 66, T("Please don't turn off the power."));
         break;
@@ -1216,6 +1230,13 @@ static void Draw(void)
         Row(108, T("Keep Tyrogue"));
         break;
     case INTRO:
+        if (opening)
+        {
+            Print(4, 0, sRegions[RUN.region].intro);
+            Print(4, 18, T("Win all 30 battles in this roguelike!"));
+            Row(36, T("Choose your team"));
+            break;
+        }
         Print(4, 8, T("{COLOR BLUE}And so, your adventure begins!"));
         Print(4, 40, T("In this roguelike, you must win"));
         Print(4, 60, T("all 30 battles across the"));
@@ -1669,7 +1690,12 @@ static void SelectRow(u32 row)
         }
         break;
     }
-    case INTRO: Go(DRAFT_SAVE); break;
+    case INTRO:
+        if (RunIsJohto())
+            Lab(DRAFT_SAVE);
+        else
+            Go(DRAFT_SAVE);
+        break;
     case OAK_INTRO: Go(LAUNCH); break;
     case PICK:
         if (row == OfferCount()) ConfirmSkip();
@@ -1820,7 +1846,10 @@ static void SelectRow(u32 row)
         {
             Close();
             RunStartRegion(row);
-            Lab(INTRO);
+            if (RunIsJohto())
+                Warp(MAP_NEW_BARK_TOWN, 12, 11, INTRO);
+            else
+                Lab(INTRO);
         }
         break;
     case SAVE_ERROR: Go(UI.retry); break;

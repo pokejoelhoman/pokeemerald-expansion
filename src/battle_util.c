@@ -3331,6 +3331,16 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 }
             }
             break;
+        case ABILITY_ROLL_MODEL:
+            if (shouldAbilityTrigger && !gBattleMons[battler].volatiles.defenseCurl)
+            {
+                gBattleMons[battler].volatiles.defenseCurl = TRUE;
+                gEffectBattler = gBattlerAbility = battler;
+                SetStatChange(battler, STAT_DEF, 1);
+                BattleScriptCall(BattleScript_AbilityStatChange);
+                effect++;
+            }
+            break;
         case ABILITY_DAUNTLESS_SHIELD:
             if (shouldAbilityTrigger && !GetBattlerPartyState(battler)->dauntlessShieldBoost)
             {

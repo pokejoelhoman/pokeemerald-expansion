@@ -1166,3 +1166,23 @@ SINGLE_BATTLE_TEST("Johto specials: Rudolph lowers Attack and takes no Double-Ed
         EXPECT_EQ(player->hp, player->maxHP);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Milkshake enters curled and powers up the first Rollout", s16 damage)
+{
+    u32 species;
+    PARAMETRIZE { species = SPECIES_MILTANK; }
+    PARAMETRIZE { species = SPECIES_MILTANK_MILKSHAKE; }
+    GIVEN {
+        PLAYER(species);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_ROLLOUT); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } THEN {
+        EXPECT_EQ(player->statStages[STAT_DEF], DEFAULT_STAT_STAGE + i);
+        EXPECT_EQ((u32)player->volatiles.defenseCurl, i);
+    } FINALLY {
+        EXPECT_GT(results[1].damage, results[0].damage);
+    }
+}

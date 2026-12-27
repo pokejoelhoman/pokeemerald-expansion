@@ -99,6 +99,7 @@ variants.update({
     'HERACROSS_SAPLING': ('SAP_SIPPER', None),
     'NOCTOWL_HOUDINI': ('MESMERIZE', None),
     'STANTLER_RUDOLPH': ('REINDEER_GAMES', None),
+    'MILTANK_MILKSHAKE': ('ROLL_MODEL', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

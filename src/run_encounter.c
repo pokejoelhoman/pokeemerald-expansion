@@ -240,6 +240,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_NAUGHTY, .item = ITEM_SILK_SCARF, .shiny = TRUE,
         .moves = {MOVE_DOUBLE_EDGE, MOVE_HYPNOSIS, MOVE_PSYCHIC, MOVE_JUMP_KICK},
     },
+    [SPECIAL_MILKSHAKE] = {
+        .species = SPECIES_MILTANK_MILKSHAKE, .nickname = COMPOUND_STRING("Milkshake"), .floor = 8,
+        .nature = NATURE_ADAMANT, .item = ITEM_SILK_SCARF,
+        .moves = {MOVE_ROLLOUT, MOVE_ATTRACT, MOVE_MILK_DRINK, MOVE_BODY_SLAM},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

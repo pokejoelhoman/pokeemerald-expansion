@@ -2625,6 +2625,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Lowers foe Attack. Stops recoil."),
         .aiRating = 7,
     },
+    [ABILITY_ROLL_MODEL] =
+    {
+        .name = _("Roll Model"),
+        .description = COMPOUND_STRING("Uses Defense Curl on entry."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

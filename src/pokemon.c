@@ -3315,6 +3315,8 @@ u32 GetSpeciesBaseStatTotal(enum Species species)
 
 const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 {
+    if (species >= SPECIES_QUAGSIRE_QUAGGY && species < SPECIES_CUSTOM_END)
+        species = GetBaseSpecies(species);
     if (RunIsJohto() && species && species <= SPECIES_CELEBI)
         return sJohtoLevelMoves[species];
     if (species == SPECIES_JIGGLYPUFF_MARKER)
@@ -3335,6 +3337,8 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 
 const u16 *GetSpeciesTeachableLearnset(enum Species species)
 {
+    if (species >= SPECIES_QUAGSIRE_QUAGGY && species < SPECIES_CUSTOM_END)
+        species = GetBaseSpecies(species);
     if (RunIsJohto() && species && species <= SPECIES_CELEBI)
         return sJohtoTMMoves[species];
     if (species == SPECIES_MISSINGNO)

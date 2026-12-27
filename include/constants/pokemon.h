@@ -250,6 +250,7 @@ enum __attribute__((packed)) GrowthRate
     GROWTH_MEDIUM_SLOW,
     GROWTH_FAST,
     GROWTH_SLOW,
+    GROWTH_TOP_PERCENTAGE,
 };
 
 // Body colors for Pokédex search

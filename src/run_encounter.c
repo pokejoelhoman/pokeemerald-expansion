@@ -215,6 +215,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_NAUGHTY, .item = ITEM_RARE_CANDY,
         .moves = {MOVE_WATER_GUN, MOVE_WATER_GUN, MOVE_SKY_ATTACK, MOVE_TRI_ATTACK},
     },
+    [SPECIAL_QUAGGY] = {
+        .species = SPECIES_QUAGSIRE_QUAGGY, .nickname = COMPOUND_STRING("Quaggy"), .floor = 14,
+        .nature = NATURE_RELAXED, .item = ITEM_LEFTOVERS,
+        .moves = {MOVE_RECOVER, MOVE_EARTHQUAKE, MOVE_TOXIC, MOVE_ICE_BEAM},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -241,7 +246,7 @@ struct TutorEntry
 
 static void AddTutorMove(struct Pokemon *mon, struct RunTutorList *list, u32 move, u32 source)
 {
-    if (!move || move >= MOVES_COUNT_GEN3 || list->count >= ARRAY_COUNT(list->moves) || MonKnowsMove(mon, move))
+    if (!move || (move >= MOVES_COUNT_GEN3 && source != TUTOR_SPECIAL) || list->count >= ARRAY_COUNT(list->moves) || MonKnowsMove(mon, move))
         return;
     for (u32 i = 0; i < list->count; i++)
         if (list->moves[i] == move)
@@ -312,16 +317,23 @@ u32 RunSpecialFloor(u32 id)
         [SPECIAL_PRIMORDIAL] = 17, [SPECIAL_BUBBLES] = 17, [SPECIAL_HOTHEAD] = 20,
         [SPECIAL_SMILEY] = 11, [SPECIAL_ROCKET] = 5, [SPECIAL_CLONES] = 17, [SPECIAL_MISSINGNO] = 14,
     };
-    return id < SPECIAL_COUNT ? floors[id] : 0;
+    if (id >= SPECIAL_COUNT)
+        return 0;
+    return id < SPECIAL_KANTO_END ? floors[id] : gRunSpecials[id].floor;
 }
 
 u32 RunCurrentSpecial(void)
 {
-    if (RunIsJohto() || (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT))
+    if (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT)
         return SPECIAL_NONE;
     if (!RUN.special || RUN.special >= SPECIAL_COUNT || !gRunSpecials[RUN.special].species)
         return SPECIAL_NONE;
     u32 floor = RunSpecialFloor(RUN.special);
+    if (RunIsJohto())
+        return RUN.special >= SPECIAL_KANTO_END && RUN.floor == floor
+            && RUN.specialStage == floor / RUN_STAGE_SIZE + 1 && !RunBeastAppearance() ? RUN.special : SPECIAL_NONE;
+    if (RUN.special >= SPECIAL_KANTO_END)
+        return SPECIAL_NONE;
     // Pending battles and offers from the three-wild schedule keep their slot.
     if (RUN.wildSlots && RUN.wildSlots != FIRST_TRAINER_SLOTS)
     {
@@ -343,7 +355,20 @@ u32 RunCurrentSpecial(void)
 // beast, its shiny flag or the chance of getting both in the same run.
 static void SeedJohtoWild(void)
 {
-    RUN.specialStage = UniformRoll(4) == 0 ? 1 + UniformRoll(ARRAY_COUNT(RUN.bosses)) : 0;
+    // Choose the encounter first. Shared floors must not dilute individual odds.
+    if (UniformRoll(4) == 0)
+    {
+        u8 choices[SPECIAL_COUNT - SPECIAL_KANTO_END];
+        u32 count = 0;
+        for (u32 id = SPECIAL_KANTO_END; id < SPECIAL_COUNT; id++)
+            if (gRunSpecials[id].species)
+                choices[count++] = id;
+        if (count)
+        {
+            RUN.special = choices[UniformRoll(count)];
+            RUN.specialStage = RunSpecialFloor(RUN.special) / RUN_STAGE_SIZE + 1;
+        }
+    }
     sRandom = LocalRandomSeed(RUN.seed ^ 0x6C3DA41B);
     if (UniformRoll(4))
         return;
@@ -395,7 +420,7 @@ void RunSeedWild(void)
     if (RunIsJohto())
         SeedJohtoWild();
     else if (UniformRoll(4) == 0)
-        RUN.special = 1 + UniformRoll(SPECIAL_COUNT - 1);
+        RUN.special = 1 + UniformRoll(SPECIAL_KANTO_END - 1);
 }
 
 // Switch old saves at the next numbered win, never during a wild checkpoint.

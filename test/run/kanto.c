@@ -27,7 +27,7 @@ TEST("Kanto run: ability names fit beside the recruit portrait")
             EXPECT(GetStringWidth(GetFontIdToFit(name, FONT_NORMAL, 0, 94), name, 0) <= 94);
         }
     }
-    for (u32 id = 1; id < SPECIAL_COUNT; id++)
+    for (u32 id = 1; id < SPECIAL_KANTO_END; id++)
     {
         const u8 *name = gAbilitiesInfo[GetAbilityBySpecies(gRunSpecials[id].species, 0)].name;
         EXPECT(GetStringWidth(GetFontIdToFit(name, FONT_NORMAL, 0, 94), name, 0) <= 94);
@@ -796,7 +796,7 @@ TEST("Kanto run: tutor lists fit, exclude known moves and have no duplicates")
     u32 species = SPECIES_NONE;
     for (u32 i = 1; i <= SPECIES_MEW; i++)
         PARAMETRIZE { species = i; }
-    for (u32 i = SPECIES_PIKACHU_ASH; i < SPECIES_CUSTOM_END; i++)
+    for (u32 i = SPECIES_PIKACHU_ASH; i <= SPECIES_MISSINGNO; i++)
         PARAMETRIZE { species = i; }
     struct Pokemon mon;
     struct RunTutorList list;
@@ -1464,7 +1464,7 @@ TEST("Kanto run: only evolving Goldie grants Intimidate and both stages grow fas
 TEST("Kanto run: every enabled special matches its saved recruit and fixed slot")
 {
     u32 id = 0;
-    for (u32 i = 1; i < SPECIAL_COUNT; i++)
+    for (u32 i = 1; i < SPECIAL_KANTO_END; i++)
         if (gRunSpecials[i].species)
             PARAMETRIZE { id = i; }
     RunStartRegion(RUN_REGION_KANTO);
@@ -1642,14 +1642,14 @@ TEST("Kanto run: Rocket Pay Day adds 45 percent plus 15 per Amulet Coin")
 
 TEST("Kanto run: one quarter of seeds schedule a single special among eight wild slots")
 {
-    u32 hits[SPECIAL_COUNT] = {};
+    u32 hits[SPECIAL_KANTO_END] = {};
     for (u32 seed = 1; seed <= 2048; seed++)
     {
         RUN.seed = seed;
         RUN.phase = RUN_WILD;
         RunSeedWild();
         u32 id = RUN.special;
-        EXPECT(id < SPECIAL_COUNT);
+        EXPECT(id < SPECIAL_KANTO_END);
         hits[id]++;
         u32 slots = RUN.wildSlots;
         RunSeedWild();
@@ -1669,7 +1669,7 @@ TEST("Kanto run: one quarter of seeds schedule a single special among eight wild
     }
     // Broad distribution checks over fixed seeds catch bias and unreachable slots.
     EXPECT(hits[SPECIAL_NONE] > 1450 && hits[SPECIAL_NONE] < 1620);
-    for (u32 i = 1; i < SPECIAL_COUNT; i++)
+    for (u32 i = 1; i < SPECIAL_KANTO_END; i++)
         EXPECT(hits[i] >= 15 && hits[i] <= 75);
 }
 

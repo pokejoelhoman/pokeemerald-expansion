@@ -92,10 +92,15 @@ variants = {
     'BLASTOISE_CLONE': ('CLONE', None),
 }
 kanto = (root / 'src/data/pokemon/species_info/gen_1_families.h').read_text()
+johto = (root / 'src/data/pokemon/species_info/gen_2_families.h').read_text()
+variants.update({
+    'QUAGSIRE_QUAGGY': ('UNAWARE', None),
+})
 forms = []
 for name, (ability, evolution) in variants.items():
     base = name.split('_')[0]
-    block = kanto.split(f'    [SPECIES_{base}] =', 1)[1].split('\n    },', 1)[0]
+    source = johto if f'    [SPECIES_{base}] =' in johto else kanto
+    block = source.split(f'    [SPECIES_{base}] =', 1)[1].split('\n    },', 1)[0]
     block = re.sub(r'        \.evolutions = EVOLUTION\(.*?\),\n', '', block + '\n', flags=re.S)
     block = re.sub(r'        \.(abilities|formSpeciesIdTable|formChangeTable) = .*\n', '', block)
     if name.endswith('_GOLD'):

@@ -868,11 +868,11 @@ TEST("Johto roaming: shiny beast and special can coexist without affecting Kanto
     SetJohto();
     RUN.seed = 135;
     RUN.phase = RUN_WILD;
-    RUN.floor = 8;
     RunSeedWild();
+    for (RUN.floor = 2; RUN.floor < RUN_GAUNTLET && !RunBeastAppearance(); RUN.floor += RUN_STAGE_SIZE) {}
     EXPECT_EQ(RunBeastSpecies(), SPECIES_ENTEI);
     EXPECT(RUN.beastShiny);
-    EXPECT_EQ((u32)RUN.specialStage, 2);
+    EXPECT(RUN.specialStage);
     EXPECT_EQ(RunBeastAppearance(), 1);
     RUN.region = RUN_REGION_KANTO;
     EXPECT_EQ(RunBeastAppearance(), 0);
@@ -1000,4 +1000,99 @@ TEST("Regional launch: a fresh Johto schedule builds all 30 opposing parties")
             EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
         }
     }
+}
+
+TEST("Johto specials: a seeded run has at most one active encounter and never displaces a beast")
+{
+    SetJohto();
+    u32 hits = 0, roster = 0;
+    for (u32 seed = 0; seed < 1024; seed++)
+    {
+        RUN.seed = seed;
+        RunSeedWild();
+        if (!RUN.specialStage)
+        {
+            EXPECT_EQ(RUN.special, SPECIAL_NONE);
+            continue;
+        }
+        EXPECT(RUN.special >= SPECIAL_KANTO_END && RUN.special < SPECIAL_COUNT);
+        roster |= 1u << (RUN.special - SPECIAL_KANTO_END);
+        hits++;
+        RUN.phase = RUN_WILD;
+        u32 seen = 0;
+        for (RUN.floor = 2; RUN.floor < RUN_GAUNTLET; RUN.floor += RUN_STAGE_SIZE)
+        {
+            if (RunCurrentSpecial())
+            {
+                EXPECT_EQ(RunCurrentSpecial(), RUN.special);
+                EXPECT_EQ(RunBeastAppearance(), 0);
+                seen++;
+            }
+        }
+        EXPECT_EQ(seen, 1);
+    }
+    EXPECT(hits > 200 && hits < 310);
+    for (u32 id = SPECIAL_KANTO_END; id < SPECIAL_COUNT; id++)
+        if (gRunSpecials[id].species)
+            EXPECT(roster & (1u << (id - SPECIAL_KANTO_END)));
+}
+
+TEST("Johto specials: replay preserves the partner and its exclusive moves stay recoverable")
+{
+    u32 id = SPECIAL_QUAGGY;
+    for (u32 i = SPECIAL_KANTO_END; i < SPECIAL_COUNT; i++)
+        if (gRunSpecials[i].species)
+            PARAMETRIZE { id = i; }
+    SetJohto();
+    const struct RunSpecialData *data = &gRunSpecials[id];
+    RUN.special = id;
+    RUN.floor = RunSpecialFloor(id);
+    RUN.specialStage = RUN.floor / RUN_STAGE_SIZE + 1;
+    EXPECT(RunHasWildEncounter(RUN.floor));
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
+    RUN.phase = RUN_WILD;
+    EXPECT_EQ(RunCurrentSpecial(), id);
+    RunGenerateWild();
+    struct Pokemon *foe = &gParties[B_TRAINER_OPPONENT_A][0];
+    EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 1);
+    EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), data->species);
+    EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), data->fixedLevel ? data->fixedLevel : RunLevel(RUN.floor));
+    EXPECT_EQ(GetMonData(foe, MON_DATA_IVS), 0x3FFFFFFF);
+    EXPECT_EQ(GetNature(foe), data->nature);
+    EXPECT_EQ(GetMonData(foe, MON_DATA_HELD_ITEM), data->item);
+    EXPECT(GetMonAbility(foe) != ABILITY_NONE);
+    if (id == SPECIAL_QUAGGY)
+        EXPECT_EQ(GetMonAbility(foe), ABILITY_UNAWARE);
+    if (data->shiny)
+        EXPECT(GetMonData(foe, MON_DATA_IS_SHINY));
+    u32 base = GetBaseSpecies(data->species);
+    EXPECT(base && base <= SPECIES_CELEBI);
+    EXPECT(GetSpeciesLevelUpLearnset(data->species) == GetSpeciesLevelUpLearnset(base));
+    EXPECT(GetSpeciesTeachableLearnset(data->species) == GetSpeciesTeachableLearnset(base));
+    RUN.phase = RUN_WILD_RECRUIT;
+    memset(gRunOffers, 0, sizeof(gRunOffers));
+    RunGenerateOffers();
+    struct Pokemon *mon = &gRunOffers[0];
+    EXPECT_EQ(GetMonData(mon, MON_DATA_PERSONALITY), GetMonData(foe, MON_DATA_PERSONALITY));
+    EXPECT_EQ(GetMonData(mon, MON_DATA_SPECIES), data->species);
+    EXPECT_EQ(GetMonAbility(mon), GetMonAbility(foe));
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+    {
+        EXPECT_EQ(GetMonData(foe, MON_DATA_MOVE1 + i), data->moves[i]);
+        EXPECT_EQ(GetMonData(mon, MON_DATA_MOVE1 + i), data->moves[i]);
+        SetMonMoveSlot(mon, MOVE_NONE, i);
+    }
+    struct RunTutorList list;
+    RunTutorMoves(mon, &list);
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+    {
+        bool32 found = FALSE;
+        for (u32 j = 0; j < list.count; j++)
+            found |= list.moves[j] == data->moves[i];
+        EXPECT(found);
+    }
+    RunRecordDeclined(3);
+    EXPECT_EQ(RUN.declinedCount, 0);
+    RUN.region = RUN_REGION_KANTO;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
 }

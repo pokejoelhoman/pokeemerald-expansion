@@ -3,6 +3,8 @@
 #include "item.h"
 #include "item_use.h"
 #include "run_johto.h"
+#include "trainer_tower.h"
+#include "move.h"
 #include "test/test.h"
 
 // Exercise the data layer independently while the Johto circuit is locked.
@@ -226,4 +228,116 @@ TEST("Johto run: Tyrogue chooses its branch at level 20 and Oak follows baby and
         }
     }
     EXPECT_EQ(seen, 63);
+}
+
+TEST("Johto trainers: sixteen distinct classes per seed, no bosses or gauntlet slots")
+{
+    SetJohto();
+    u32 all = 0;
+    for (u32 seed = 0; seed < 16; seed++)
+    {
+        u32 seen = 0, count = 0;
+        for (u32 floor = 1; floor <= RUN_END; floor++)
+        {
+            u32 id = RunJohtoTrainerAt(seed, floor);
+            if (floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0)
+            {
+                EXPECT_EQ(id, JT_COUNT);
+                continue;
+            }
+            EXPECT(id < JT_COUNT);
+            EXPECT(!(seen & (1u << id)));
+            seen |= 1u << id;
+            count++;
+        }
+        EXPECT_EQ(count, 16);
+        all |= seen;
+    }
+    EXPECT_EQ(all, (1u << JT_COUNT) - 1);
+}
+
+TEST("Johto trainers: 232 weighted families, five local exceptions and balanced EV categories")
+{
+    SetJohto();
+    u32 total = 0, exceptions = 0, stats[NUM_STATS] = {};
+    for (u32 id = 0; id < JT_COUNT; id++)
+    {
+        const struct JohtoTrainer *profile = &gJohtoTrainers[id];
+        stats[profile->stat]++;
+        u32 focused = 0;
+        for (u32 i = 0; i < ARRAY_COUNT(profile->families); i++)
+        {
+            const struct JohtoFamily *f = &profile->families[i];
+            if (!f->weight)
+                continue;
+            total++;
+            focused += f->focused;
+            u32 first = f->forms[0];
+            EXPECT(first != SPECIES_NONE);
+            if (f->focused && gJohtoSpecies[first].pool == JOHTO_FULL_ONLY)
+            {
+                exceptions++;
+                EXPECT((id == JT_OFFICER && first == SPECIES_ARCANINE)
+                    || (id == JT_BLACKBELT && first == SPECIES_MACHAMP)
+                    || (id == JT_FISHER && first == SPECIES_GYARADOS)
+                    || ((id == JT_SAGE || id == JT_MEDIUM) && first == SPECIES_GENGAR));
+            }
+            else
+                EXPECT_EQ(f->focused, gJohtoSpecies[first].pool == JOHTO_BOTH);
+            for (u32 j = 0; j < ARRAY_COUNT(f->forms) && f->forms[j]; j++)
+                EXPECT(gJohtoSpecies[f->forms[j]].pool != JOHTO_UNAVAILABLE);
+        }
+        EXPECT(focused > 0);
+    }
+    EXPECT_EQ(total, 232);
+    EXPECT_EQ(exceptions, 5);
+    for (u32 i = 0; i < NUM_STATS; i++)
+        EXPECT_EQ(stats[i], 5);
+}
+
+TEST("Johto trainers: seeded teams use regional stages, identities, moves and regular payouts")
+{
+    u32 id = 0;
+    for (u32 i = 0; i < JT_COUNT; i++) PARAMETRIZE { id = i; }
+    SetJohto();
+    const u8 floors[] = {1, 13, 23};
+    for (u32 f = 0; f < ARRAY_COUNT(floors); f++)
+    {
+        u32 floor = floors[f];
+        RUN.floor = floor;
+        for (RUN.seed = 0; RUN.seed < 1024 && RunJohtoTrainerAt(RUN.seed, floor) != id; RUN.seed++) {}
+        EXPECT(RUN.seed < 1024);
+        RunGenerateEnemy();
+        EXPECT_EQ(gRunOpponent, JOHTO_TRAINER_BASE + id);
+        EXPECT(gRunTrainer < 2);
+        const struct JohtoTrainer *profile = &gJohtoTrainers[id];
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), profile->variants[gRunTrainer].trainerClass);
+        EXPECT_EQ(RunPortrait(gRunOpponent, gRunTrainer), profile->variants[gRunTrainer].portrait);
+        u8 name[32];
+        GetTrainerTowerOpponentName(name);
+        EXPECT_EQ(name[0], profile->variants[gRunTrainer].name[0]);
+        struct RunRewards rewards = RunCalculateRewards((struct RunBonuses){});
+        EXPECT_EQ(rewards.stat, profile->stat);
+        EXPECT_EQ(rewards.evGain, 14);
+        EXPECT_EQ(rewards.baseMoney, 600 + 70 * floor);
+        u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+        EXPECT(count && count <= PARTY_SIZE);
+        bool32 attack = FALSE;
+        for (u32 i = 0; i < count; i++)
+        {
+            struct Pokemon *mon = &gParties[B_TRAINER_OPPONENT_A][i];
+            u32 species = GetMonData(mon, MON_DATA_SPECIES);
+            u32 level = GetMonData(mon, MON_DATA_LEVEL);
+            EXPECT(gJohtoSpecies[species].pool != JOHTO_UNAVAILABLE);
+            EXPECT_EQ(RunStageAtLevel(species, level), species);
+            EXPECT(level <= RunLevel(floor) && level + 2 >= RunLevel(floor));
+            EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
+            for (u32 j = 0; j < MAX_MON_MOVES; j++)
+            {
+                u32 move = GetMonData(mon, MON_DATA_MOVE1 + j);
+                attack |= GetMovePower(move) || move == MOVE_TRANSFORM || move == MOVE_COUNTER || move == MOVE_HIDDEN_POWER;
+            }
+        }
+        EXPECT(attack);
+    }
 }

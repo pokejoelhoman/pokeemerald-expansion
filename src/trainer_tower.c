@@ -1,5 +1,5 @@
 #include "global.h"
-#include "run.h"
+#include "run_johto.h"
 #include "data.h"
 #include "battle.h"
 #include "battle_main.h"
@@ -374,6 +374,8 @@ u8 GetTrainerTowerOpponentClass(void)
     case SPECIAL_NONE: break;
     default: return TRAINER_CLASS_BOSS_FRLG;
     }
+    if (RunIsJohtoTrainer(gRunOpponent))
+        return gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].trainerClass;
     if (gRunOpponent == SLEEPER || gRunOpponent == GHOST_BOSS || gRunOpponent == BIRDS || gRunOpponent == FINAL_BOSS)
         return TRAINER_CLASS_BOSS_FRLG;
     return gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerClass;
@@ -384,6 +386,8 @@ void GetTrainerTowerOpponentName(u8 *dest)
     const u8 *trainer = gRunSpecials[RunCurrentSpecial()].trainer;
     if (trainer)
         StringCopy(dest, trainer);
+    else if (RunIsJohtoTrainer(gRunOpponent))
+        StringCopy(dest, gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].name);
     else if (gRunOpponent < BROCK)
         StringCopy(dest, gTrainers[DIFFICULTY_NORMAL][gRunTrainer].trainerName);
     else if (gRunOpponent == ANNE || gRunOpponent == BLUE_SILPH || gRunOpponent == CHAMPION)
@@ -407,6 +411,8 @@ u8 GetTrainerTowerTrainerFrontSpriteId(void)
 
 u8 RunPortrait(u32 opponent, u32 trainer)
 {
+    if (RunIsJohtoTrainer(opponent))
+        return gJohtoTrainers[opponent - JOHTO_TRAINER_BASE].variants[trainer].portrait;
     switch (opponent)
     {
     case SLEEPER: return TRAINER_PIC_RUN_SNORLAX;

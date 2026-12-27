@@ -13,6 +13,7 @@
 #include "data/run/kanto.h"
 #include "data/run/boss_moves.h"
 #include "data/run/kanto_power.h"
+#include "data/run/johto_trainers.h"
 
 EWRAM_DATA u16 gRunTrainer = 0;
 EWRAM_DATA u8 gRunOpponent = 0;
@@ -575,10 +576,30 @@ static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
         SetMonMoveSlot(mon, chosen[i], i);
 }
 
-static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 strong, bool32 oak)
+static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 strong, bool32 oak, bool32 trainer)
 {
     u16 moves[96];
     u32 count = 0;
+    if (trainer)
+    {
+        if (species == SPECIES_SMEARGLE)
+        {
+            // A plausible Sketch history, with two attacks and two support moves.
+            static const u16 sketches[][4][3] = {
+                {{MOVE_TACKLE, MOVE_PECK, MOVE_SCRATCH}, {MOVE_EMBER, MOVE_WATER_GUN, MOVE_ABSORB},
+                 {MOVE_TAIL_WHIP, MOVE_LEER, MOVE_GROWL}, {MOVE_SAND_ATTACK, MOVE_STRING_SHOT, MOVE_HARDEN}},
+                {{MOVE_HEADBUTT, MOVE_WING_ATTACK, MOVE_ROCK_THROW}, {MOVE_BUBBLE_BEAM, MOVE_SPARK, MOVE_CONFUSION},
+                 {MOVE_THUNDER_WAVE, MOVE_STUN_SPORE, MOVE_CONFUSE_RAY}, {MOVE_PROTECT, MOVE_REFLECT, MOVE_LIGHT_SCREEN}},
+                {{MOVE_RETURN, MOVE_SLUDGE_BOMB, MOVE_BRICK_BREAK}, {MOVE_ICE_BEAM, MOVE_SURF, MOVE_FLAMETHROWER},
+                 {MOVE_TOXIC, MOVE_THUNDER_WAVE, MOVE_SLEEP_POWDER}, {MOVE_PROTECT, MOVE_RECOVER, MOVE_SUBSTITUTE}},
+            };
+            for (u32 i = 0; i < MAX_MON_MOVES; i++)
+                SetMonMoveSlot(mon, sketches[(level >= 20) + (level >= 40)][i][Roll(3)], i);
+            return;
+        }
+        if (species == SPECIES_DELIBIRD)
+            moves[count++] = MOVE_AURORA_BEAM;
+    }
     // Stone evolutions often learn very little after evolving. Oak can keep
     // moves learned as an earlier stage, but never adds coverage from TMs.
     for (u32 stage = species; stage; stage = oak ? PreviousStage(stage) : SPECIES_NONE)
@@ -760,8 +781,8 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         SetMonData(mon, MON_DATA_HELD_ITEM, &oak->item);
     SetMonData(mon, MON_DATA_IVS, &ivs);
     SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
-    if (player || oak || gRunOpponent < BROCK)
-        SetRegularMoves(mon, species, level, strong, oak != NULL);
+    if (player || oak || gRunOpponent < BROCK || RunIsJohtoTrainer(gRunOpponent))
+        SetRegularMoves(mon, species, level, strong, oak != NULL, !player && RunIsJohtoTrainer(gRunOpponent));
     if (player)
         RunApplyBank(mon);
     else
@@ -772,7 +793,7 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         blocked = TYPE_MYSTERY;
         SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
         CalculateMonStats(mon);
-        if (!oak && gRunOpponent >= BROCK)
+        if (!oak && gRunOpponent >= BROCK && !RunIsJohtoTrainer(gRunOpponent))
             SetBossMoves(mon, species, level, gRunOpponent);
     }
     u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
@@ -1062,6 +1083,96 @@ struct EnemyPick
     u8 species, level;
 };
 
+// Reconstruct the shuffle from the run seed without consuming party rolls.
+u32 RunJohtoTrainerAt(u32 seed, u32 floor)
+{
+    if (!floor || floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0)
+        return JT_COUNT;
+    u32 index = floor - 1 - floor / RUN_STAGE_SIZE;
+    u8 bag[JT_COUNT];
+    for (u32 i = 0; i < JT_COUNT; i++)
+        bag[i] = i;
+    rng_value_t saved = sRandom;
+    sRandom = LocalRandomSeed(seed ^ 0xAB328791);
+    u32 pick = 0;
+    for (u32 i = 0; i <= index; i++)
+    {
+        u32 j = i + UniformRoll(JT_COUNT - i);
+        pick = bag[j];
+        bag[j] = bag[i];
+    }
+    sRandom = saved;
+    return pick;
+}
+
+static u32 OrderJohtoFamilies(u8 *order, u32 id)
+{
+    const struct JohtoFamily *families = gJohtoTrainers[id].families;
+    u8 weights[ARRAY_COUNT(gJohtoTrainers[0].families)];
+    u8 uses[ARRAY_COUNT(weights)] = {};
+    u32 total = 0, focused = 0, count = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(weights); i++)
+    {
+        weights[i] = families[i].weight;
+        total += weights[i];
+        if (families[i].focused)
+            focused += weights[i];
+    }
+    while (total)
+    {
+        u32 pick;
+        if (id == JT_TWINS && count == 1)
+            pick = order[0] ^ 1; // Adjacent entries are complementary partners.
+        else
+        {
+            bool32 narrow = focused && Roll(2);
+            u32 roll = UniformRoll(narrow ? focused : total);
+            for (pick = 0; pick < ARRAY_COUNT(weights); pick++)
+            {
+                if (narrow && !families[pick].focused)
+                    continue;
+                if (roll < weights[pick])
+                    break;
+                roll -= weights[pick];
+            }
+        }
+        order[count++] = pick;
+        u32 weight = families[pick].weight;
+        u32 limit = weight >= 30 ? 3 : weight >= 12 ? 2 : 1;
+        if (families[pick].forms[0] == SPECIES_HITMONLEE || families[pick].forms[0] == SPECIES_VAPOREON)
+            limit = 1;
+        u32 next = ++uses[pick] >= limit ? 0 : weight / (1 + uses[pick]);
+        total -= weights[pick] - next;
+        if (families[pick].focused)
+            focused -= weights[pick] - next;
+        weights[pick] = next;
+    }
+    return count;
+}
+
+static u32 JohtoTrainerStage(u32 id, u32 index, u32 level)
+{
+    const struct JohtoFamily *family = &gJohtoTrainers[id].families[index];
+    u8 options[ARRAY_COUNT(family->forms)];
+    u32 n = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(options) && family->forms[i]; i++)
+        if (gJohtoSpecies[family->forms[i]].level <= level)
+            options[n++] = family->forms[i];
+    return n ? options[UniformRoll(n)] : RunStageAtLevel(family->forms[0], level);
+}
+
+static bool32 HasTrainerAttack(u32 species, u32 level)
+{
+    if (species == SPECIES_SMEARGLE || species == SPECIES_DELIBIRD || species == SPECIES_DITTO
+        || species == SPECIES_WOBBUFFET || species == SPECIES_UNOWN)
+        return TRUE;
+    const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
+    for (u32 i = 0; list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
+        if (GetMovePower(list[i].move))
+            return TRUE;
+    return FALSE;
+}
+
 static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 level, bool32 boss)
 {
     // Grow from roughly two ordinary opponents to five. Bosses get an extra slot's worth.
@@ -1071,11 +1182,14 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
     u32 limit = min(PARTY_SIZE, 3 + boss + (level >= 20) + (level >= 35) + (level >= 50));
     u32 count = 0, spent = 0;
 
+    bool32 johto = RunIsJohtoTrainer(gRunOpponent);
+    u32 trainer = gRunOpponent - JOHTO_TRAINER_BASE;
+    bool32 needsAttack = FALSE;
     // Always keep the shuffled lead or signature ace. Try cheaper alternatives when
     // a support would overspend. Only cycle narrow pools after using every entry.
-    for (u32 i = 0; count < limit && spent * 10 < budget * 9; i++)
+    for (u32 i = 0; count < limit && (needsAttack || spent * 10 < budget * 9); i++)
     {
-        if (i % size == 0 && count < i)
+        if ((johto && i >= size) || (i % size == 0 && count < i))
             break;
         u32 lvl = level;
         if (boss)
@@ -1085,14 +1199,18 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
             lvl -= Roll(3);
             lvl = max(5, lvl);
         }
-        u32 species = boss ? RunBossStageAtLevel(pool[i % size], lvl) : RunStageAtLevel(pool[i % size], lvl);
+        u32 species = johto ? JohtoTrainerStage(trainer, pool[i], lvl)
+                           : boss ? RunBossStageAtLevel(pool[i % size], lvl) : RunStageAtLevel(pool[i % size], lvl);
         if (!boss && count != 0 && PreviousStage(species) && Roll(5) == 0)
             species = PreviousStage(species);
 
         // Account for actual level differences separately from the form's rating.
         u32 cost = RunSpeciesPower(species, lvl) * (100 + 5 * lvl - 5 * level) / 100;
-        if (count != 0 && spent + cost > budget + budget / 12)
+        if (needsAttack && !HasTrainerAttack(species, lvl))
             continue;
+        if (!needsAttack && count != 0 && spent + cost > budget + budget / 12)
+            continue;
+        needsAttack = johto && !count && !HasTrainerAttack(species, lvl);
         team[count++] = (struct EnemyPick){species, lvl};
         spent += cost;
     }
@@ -1198,6 +1316,20 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
     u32 level = RunLevel(floor);
     bool32 boss = floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0;
     sRandom = LocalRandomSeed(RUN.seed + floor * 0x85EBCA6B);
+    if (!boss && RunIsJohto())
+    {
+        u32 trainer = RunJohtoTrainerAt(RUN.seed, floor);
+        gRunOpponent = JOHTO_TRAINER_BASE + trainer;
+        gRunTrainer = Roll(2);
+        u8 order[3 * ARRAY_COUNT(gJohtoTrainers[0].families)];
+        u32 size = OrderJohtoFamilies(order, trainer);
+        struct EnemyPick team[PARTY_SIZE];
+        u32 count = PlanEnemyTeam(team, order, size, level, FALSE);
+        bool32 strong = count <= 2 + (level > 25) + (level > 54);
+        for (u32 i = 0; i < count; i++)
+            Generate(&party[i], team[i].species, team[i].level, ENEMY_MON, strong, NULL);
+        return count;
+    }
     u32 id = gRunOpponent = boss ? RunBoss(floor) : Roll(BROCK);
     const struct Encounter *enc = &gRunOpponents[id];
     u32 count;

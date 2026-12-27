@@ -29,4 +29,66 @@ extern const struct JohtoSpecies gJohtoSpecies[SPECIES_CELEBI + 1];
 bool32 RunChooseTyrogueEvolution(u32 slot);
 u32 RunJohtoBossEvolution(u32 species, u32 floor);
 
+enum JohtoTrainerId
+{
+    JT_LASS,
+    JT_FISHER,
+    JT_POKEFAN,
+    JT_TWINS,
+    JT_BEAUTY,
+    JT_BLACKBELT,
+    JT_GRUNT,
+    JT_BIKER,
+    JT_SAILOR,
+    JT_OFFICER,
+    JT_HIKER,
+    JT_CAMPER,
+    JT_POKEMANIAC,
+    JT_BOARDER,
+    JT_SUPERNERD,
+    JT_SCIENTIST,
+    JT_PSYCHIC,
+    JT_FIREBREATHER,
+    JT_GUITARIST,
+    JT_JUGGLER,
+    JT_SAGE,
+    JT_MEDIUM,
+    JT_COOLTRAINER,
+    JT_PICNICKER,
+    JT_SCHOOLBOY,
+    JT_YOUNGSTER,
+    JT_BUGCATCHER,
+    JT_BIRDKEEPER,
+    JT_SWIMMER,
+    JT_BURGLAR,
+    JT_COUNT,
+};
+
+struct JohtoFamily
+{
+    u8 weight;
+    bool8 focused;
+    u8 forms[5];
+};
+
+struct JohtoTrainer
+{
+    u8 stat;
+    struct
+    {
+        u8 trainerClass, portrait;
+        const u8 *name;
+    } variants[2];
+    struct JohtoFamily families[12];
+};
+
+#define JOHTO_TRAINER_BASE (FINAL_BOSS + 1)
+static inline bool32 RunIsJohtoTrainer(u32 id)
+{
+    return id >= JOHTO_TRAINER_BASE && id < JOHTO_TRAINER_BASE + JT_COUNT;
+}
+
+extern const struct JohtoTrainer gJohtoTrainers[JT_COUNT];
+u32 RunJohtoTrainerAt(u32 seed, u32 floor);
+
 #endif

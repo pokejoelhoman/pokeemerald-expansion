@@ -591,8 +591,24 @@ extern const u16 gMonPalette_Snorlax[], gMonPalette_Mewtwo[];
 static const u32 gTrainerFrontPic_RunBirds[] = INCGFX_U32("graphics/trainers/front_pics/run_birds.png", ".4bpp.smol");
 static const u16 gTrainerPalette_RunBirds[] = INCGFX_U16("graphics/trainers/front_pics/run_birds.png", ".gbapal");
 
+static const u32 gTrainerFrontPic_JohtoFirebreather[] = INCGFX_U32("graphics/trainers/front_pics/firebreather_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoFirebreather[] = INCGFX_U16("graphics/trainers/front_pics/firebreather_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoOfficer[] = INCGFX_U32("graphics/trainers/front_pics/officer_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoOfficer[] = INCGFX_U16("graphics/trainers/front_pics/officer_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoSage[] = INCGFX_U32("graphics/trainers/front_pics/sage_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoSage[] = INCGFX_U16("graphics/trainers/front_pics/sage_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoSkierF[] = INCGFX_U32("graphics/trainers/front_pics/skier_f_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoSkierF[] = INCGFX_U16("graphics/trainers/front_pics/skier_f_hns.png", ".gbapal");
+static const u32 gTrainerFrontPic_JohtoSkierM[] = INCGFX_U32("graphics/trainers/front_pics/skier_m_hns.png", ".4bpp.smol");
+static const u16 gTrainerPalette_JohtoSkierM[] = INCGFX_U16("graphics/trainers/front_pics/skier_m_hns.png", ".gbapal");
+
 const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =
 {
+    [TRAINER_PIC_JOHTO_FIREBREATHER] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoFirebreather, gTrainerPalette_JohtoFirebreather)},
+    [TRAINER_PIC_JOHTO_OFFICER] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoOfficer, gTrainerPalette_JohtoOfficer)},
+    [TRAINER_PIC_JOHTO_SAGE] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoSage, gTrainerPalette_JohtoSage)},
+    [TRAINER_PIC_JOHTO_SKIER_F] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoSkierF, gTrainerPalette_JohtoSkierF)},
+    [TRAINER_PIC_JOHTO_SKIER_M] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_JohtoSkierM, gTrainerPalette_JohtoSkierM)},
     [TRAINER_PIC_RUN_BUTTERFREE] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Butterfree, gMonShinyPalette_Butterfree)},
     [TRAINER_PIC_RUN_SQUIRTLE] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Squirtle, gMonPalette_Squirtle)},
     [TRAINER_PIC_RUN_TENTACRUEL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Tentacruel, gMonPalette_Tentacruel)},

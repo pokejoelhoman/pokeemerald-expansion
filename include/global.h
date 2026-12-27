@@ -1128,7 +1128,9 @@ struct RunSave
 {
     u32 version, seed;
     u8 phase, floor, draft, special; // Previously unused Kanto region byte.
-    u8 bosses[8], recruits[3], evs[6];
+    u8 bosses[8];
+    u8 region, reserved[2]; // Former unused recruits[3]. Zero selects Kanto on existing saves.
+    u8 evs[6];
     u8 declinedCount;
     u16 wildSlots; // Uses the previous padding before oakTeam.
     struct OakPartner oakTeam[PARTY_SIZE];

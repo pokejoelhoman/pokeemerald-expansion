@@ -1954,7 +1954,7 @@ void CB2_NewGame(void)
     StopMapMusic();
     ResetSafariZoneFlag();
     NewGameInitData();
-    RunStart();
+    RunChooseRegion();
     ResetInitialPlayerAvatarState();
     PlayTimeCounter_Start();
     ScriptContext_Init();

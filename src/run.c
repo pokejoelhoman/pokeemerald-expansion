@@ -65,6 +65,32 @@ static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
 #define T(x) COMPOUND_STRING(x)
 
+// A region cannot start or resume until it has a schedule generator.
+struct RunRegionConfig
+{
+    const u8 *name, *intro, *heading;
+    void (*shuffle)(void);
+    u16 lab;
+    u8 x, y;
+};
+
+static const struct RunRegionConfig sRegions[RUN_REGION_COUNT] = {
+    [RUN_REGION_KANTO] = {
+        .name = T("Kanto"),
+        .intro = T("Kanto region!"),
+        .heading = T("{COLOR BLUE}KANTO"),
+        .shuffle = RunShuffle,
+        .lab = MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB,
+        .x = 6, .y = 6,
+    },
+    [RUN_REGION_JOHTO] = {.name = T("Johto")},
+};
+
+bool32 RunRegionEnabled(u32 region)
+{
+    return region < ARRAY_COUNT(sRegions) && sRegions[region].shuffle != NULL;
+}
+
 static const u16 sStock[] = {
     ITEM_FULL_HEAL, ITEM_HYPER_POTION, ITEM_MAX_POTION, ITEM_FULL_RESTORE,
     ITEM_REVIVE, ITEM_MAX_REVIVE, ITEM_RARE_CANDY, ITEM_LINKING_CORD,
@@ -219,29 +245,51 @@ static void RestoreMilestones(u32 wins)
         RunAwardMilestone(floor);
 }
 
-void RunStart(void)
+void RunChooseRegion(void)
 {
+    InitUi();
+    // The field callback needs the version marker before a run is selected.
+    RUN.version = RUN_VERSION;
+    RUN.phase = 0;
+    Go(gDifferentSaveFile && gSaveFileStatus == SAVE_STATUS_OK ? OVERWRITE : REGION);
+}
+
+bool32 RunStartRegion(u32 region)
+{
+    if (!RunRegionEnabled(region))
+        return FALSE;
+
     InitUi();
     memset(&RUN, 0, sizeof(RUN));
     RUN.version = RUN_VERSION;
+    RUN.region = region;
     RUN.phase = RUN_DRAFT;
     RUN.floor = 1;
-    RunShuffle();
+    sRegions[region].shuffle();
     ZeroPlayerPartyMons();
     ClearBag();
     SetMoney(&gSaveBlock1Ptr->money, 0);
     RestoreMilestones(0);
     FlagSet(FLAG_SYS_POKEMON_GET);
 
-    Go(gDifferentSaveFile && gSaveFileStatus == SAVE_STATUS_OK ? OVERWRITE : INTRO);
+    Go(INTRO);
+    return TRUE;
+}
+
+bool32 RunCanContinue(void)
+{
+    return RUN.version == RUN_VERSION && RunRegionEnabled(RUN.region)
+        && RUN.floor >= 1 && RUN.floor <= RUN_END
+        && RUN.phase >= RUN_DRAFT && RUN.phase < RUN_PHASE_COUNT;
 }
 
 void RunContinue(void)
 {
     InitUi();
-    if (RUN.version != RUN_VERSION || RUN.floor < 1 || RUN.floor > RUN_END || RUN.phase < RUN_DRAFT || RUN.phase >= RUN_PHASE_COUNT)
+    if (!RunCanContinue())
     {
         RUN.version = RUN_VERSION;
+        RUN.phase = 0;
         Go(INVALID);
         return;
     }
@@ -300,7 +348,8 @@ static void Tower(enum Screen screen)
 
 static void Lab(enum Screen screen)
 {
-    Warp(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB, 6, 6, screen);
+    const struct RunRegionConfig *region = &sRegions[RUN.region];
+    Warp(region->lab, region->x, region->y, screen);
 }
 
 static void Open(MainCallback next)
@@ -1025,7 +1074,7 @@ static void Draw(void)
         Print(4, 8, T("{COLOR BLUE}And so, your adventure begins!"));
         Print(4, 40, T("In this roguelike, you must win"));
         Print(4, 60, T("all 30 battles across the"));
-        Print(4, 80, T("Kanto region!"));
+        Print(4, 80, sRegions[RUN.region].intro);
         Row(120, T("Choose your team"));
         break;
     case OVERWRITE:
@@ -1233,7 +1282,7 @@ static void Draw(void)
         u32 bossBattle = RUN.floor >= RUN_GAUNTLET ? RUN.floor : ((RUN.floor + 2) / RUN_STAGE_SIZE) * RUN_STAGE_SIZE;
         bool32 bossNext = RUN.floor == bossBattle;
         u8 line[48];
-        Print(4, 0, T("{COLOR BLUE}KANTO"));
+        Print(4, 0, sRegions[RUN.region].heading);
         Print(74, 0, T("Next battle"));
         ConvertIntToDecimalStringN(line, RUN.floor, STR_CONV_MODE_LEFT_ALIGN, 3);
         StringAppend(line, T(" / 30"));
@@ -1295,8 +1344,15 @@ static void Draw(void)
         }
         break;
     case REGION:
-        Print(4, 10, T("Choose a region"));
-        Row(52, T("Kanto"));
+        Print(4, 8, T("{COLOR BLUE}Choose a region"));
+        for (u32 i = 0; i < ARRAY_COUNT(sRegions); i++)
+        {
+            Row(38 + 24 * i, sRegions[i].name);
+            if (!RunRegionEnabled(i))
+                Print(92, 38 + 24 * i, T("Coming soon"));
+        }
+        Print(4, 104, RunRegionEnabled(UI.cursor) ? T("A: Start a new run") : T("This region isn't ready yet."));
+        Print(4, 122, T("B: Return to title"));
         break;
     case SAVE_ERROR:
         Print(4, 12, T("Could not save your run."));
@@ -1429,7 +1485,7 @@ static void SelectRow(u32 row)
     {
     case OVERWRITE:
         if (!row) Open(CB2_InitMainMenu);
-        else Go(INTRO);
+        else Go(REGION);
         break;
     case INTRO: Go(DRAFT_SAVE); break;
     case OAK_INTRO: Go(LAUNCH); break;
@@ -1578,9 +1634,12 @@ static void SelectRow(u32 row)
         break;
     case RESULT: Go(REGION); break;
     case REGION:
-        Close();
-        RunStart();
-        Lab(INTRO);
+        if (RunRegionEnabled(row))
+        {
+            Close();
+            RunStartRegion(row);
+            Lab(INTRO);
+        }
         break;
     case SAVE_ERROR: Go(UI.retry); break;
     case FULL_BAG:
@@ -1721,6 +1780,7 @@ void RunField(void)
     {
         switch (UI.screen)
         {
+        case REGION: Open(CB2_InitMainMenu); break;
         case PICK:
             if (RUN.phase == RUN_DRAFT) return;
             ConfirmSkip();

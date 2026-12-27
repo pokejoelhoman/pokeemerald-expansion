@@ -1,6 +1,6 @@
 # Kanto Run
 
-Open the GBA file in an emulator with battery saves enabled. Start a fresh run for this version. Earlier saves lack the recruitment history for Professor Oak’s battle. Choose **New Game**, enter your name, press Start and confirm. The run starts at Oak’s lab.
+Open the GBA file in an emulator with battery saves enabled. Start a fresh run for this version. Earlier saves lack the recruitment history for Professor Oak’s battle. Choose **New Game**, enter your name, press Start and confirm. On the region screen, choose **Kanto** to start at Oak’s lab or press **B** to return to the title. Johto is marked **Coming soon**. Continue resumes an active run in its saved region.
 
 ## Playing a run
 

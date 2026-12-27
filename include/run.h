@@ -33,7 +33,13 @@ extern u8 gRunOpponent;
 extern struct Pokemon gRunOffers[3];
 extern u16 gRunItems[3];
 extern u16 gRunBerry;
-void RunStart(void);
+enum RunRegion {
+    RUN_REGION_KANTO = 0, RUN_REGION_JOHTO, RUN_REGION_COUNT
+};
+bool32 RunRegionEnabled(u32 region);
+bool32 RunStartRegion(u32 region);
+bool32 RunCanContinue(void);
+void RunChooseRegion(void);
 void RunContinue(void);
 void RunField(void);
 void RunBattleReturn(void);

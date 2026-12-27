@@ -68,7 +68,7 @@ TEST("Kanto run: reference curve and shuffled boss schedule")
 
 TEST("Kanto run: Gen 3 rules and unavailable player gimmicks")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     EXPECT_EQ(GetSpeciesType(SPECIES_CLEFABLE, 0), TYPE_NORMAL);
     EXPECT_EQ(GetBattleMoveCategory(MOVE_SHADOW_BALL), DAMAGE_CATEGORY_PHYSICAL);
     EXPECT_EQ(GetBattleMoveCategory(MOVE_BITE), DAMAGE_CATEGORY_SPECIAL);
@@ -434,7 +434,7 @@ TEST("Kanto run: offers, trainers and bosses use the same 1 in 512 shiny cutoff"
 
 TEST("Kanto run: held reward bonuses stack additively across the whole party")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     TEAM_SIZE = PARTY_SIZE;
     const u16 items[] = {ITEM_NONE, ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE, ITEM_AMULET_COIN, ITEM_EXP_SHARE};
     for (u32 i = 0; i < PARTY_SIZE; i++)
@@ -462,7 +462,7 @@ TEST("Kanto run: held reward bonuses stack additively across the whole party")
 
 TEST("Kanto run: each additional holder adds the same base bonus up to six copies")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 10;
     gRunOpponent = BROCK;
     const u16 items[] = {ITEM_EXP_SHARE, ITEM_AMULET_COIN, ITEM_MACHO_BRACE};
@@ -486,7 +486,7 @@ TEST("Kanto run: each additional holder adds the same base bonus up to six copie
 
 TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both bank caps")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 10;
     gRunOpponent = BROCK;
     struct RunRewards normal = RunCalculateRewards((struct RunBonuses){});
@@ -508,7 +508,7 @@ TEST("Kanto run: money bonuses add on top of boss pay and EV boosts respect both
 
 TEST("Kanto run: Mewtwo awards the Master Ball without postgame training")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = RUN_END;
     RunGenerateEnemy();
     EXPECT_EQ(gRunOpponent, FINAL_BOSS);
@@ -528,7 +528,7 @@ TEST("Kanto run: Mewtwo awards the Master Ball without postgame training")
 
 TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 15;
     gRunOpponent = ERIKA;
     TEAM_SIZE = 3;
@@ -551,7 +551,7 @@ TEST("Kanto run: Lucky Egg is personal and adds to the shared EXP bonus")
 
 TEST("Kanto run: Pickup requires an empty slot and gives reproducible consumables")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     TEAM_SIZE = 1;
     CreateMon(&TEAM[0], SPECIES_MEOWTH, 10, 0, OTID_STRUCT_PLAYER_ID);
     EXPECT(RunHeldBonuses().pickup);
@@ -649,7 +649,7 @@ TEST("Kanto run: setup follows the shuffled preview and battle music follows the
         [BIRDS] = MUS_RG_VS_LEGEND, [CHAMPION] = MUS_RG_VS_CHAMPION,
         [FINAL_BOSS] = MUS_RG_VS_MEWTWO,
     };
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     for (u32 i = 0; i < PARTY_SIZE; i++)
         RUN.oakTeam[i].species = SPECIES_CHARMANDER;
     for (u32 floor = 1; floor <= 30; floor++)
@@ -664,7 +664,7 @@ TEST("Kanto run: setup follows the shuffled preview and battle music follows the
 
 TEST("Kanto run: setup music follows each boss only during preparation")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     EXPECT_EQ(RunMenuMusic(), MUS_NONE);
     RUN.phase = RUN_PREP;
     RunContinue();
@@ -693,7 +693,7 @@ TEST("Kanto run: lab and Mart themes give way to the boss theme on the return wa
     struct WarpData lab = {.mapGroup = MAP_GROUP(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB), .mapNum = MAP_NUM(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB)};
     struct WarpData mart = {.mapGroup = MAP_GROUP(MAP_CERULEAN_CITY_MART), .mapNum = MAP_NUM(MAP_CERULEAN_CITY_MART)};
     struct WarpData tower = {.mapGroup = MAP_GROUP(MAP_TRAINER_TOWER_1F), .mapNum = MAP_NUM(MAP_TRAINER_TOWER_1F)};
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 3;
     RUN.bosses[0] = ANNE;
     RUN.phase = RUN_RECRUIT;
@@ -710,7 +710,7 @@ TEST("Kanto run: replacing a partner returns exactly one held item to its pocket
     PARAMETRIZE { held = ITEM_LEFTOVERS; }
     PARAMETRIZE { held = ITEM_LUM_BERRY; }
     SetBagItemsPointers();
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     TEAM_SIZE = PARTY_SIZE;
     CreateMon(&TEAM[3], SPECIES_PIKACHU, 20, 5, OTID_STRUCT_PLAYER_ID);
     CreateMon(&gRunOffers[0], SPECIES_EEVEE, 20, 5, OTID_STRUCT_PLAYER_ID);
@@ -725,7 +725,7 @@ TEST("Kanto run: replacing a partner returns exactly one held item to its pocket
 TEST("Kanto run: a full bag leaves the outgoing partner and held item intact")
 {
     SetBagItemsPointers();
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     TEAM_SIZE = PARTY_SIZE;
     u16 held = ITEM_LUCKY_EGG;
     CreateMon(&TEAM[2], SPECIES_PIKACHU, 20, 5, OTID_STRUCT_PLAYER_ID);
@@ -820,7 +820,7 @@ TEST("Kanto run: tutor lists fit, exclude known moves and have no duplicates")
 
 TEST("Kanto run: a tutor lesson can replace an HM except Puka's signature Surf")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.phase = RUN_TUTOR;
     TEAM_SIZE = 2;
     CreateMon(&TEAM[0], SPECIES_PIKACHU_PUKA, 24, 1, OTID_STRUCT_PLAYER_ID);
@@ -837,7 +837,7 @@ TEST("Kanto run: a tutor lesson can replace an HM except Puka's signature Surf")
 
 TEST("Kanto run: a lesson belongs to the visit and can be used on the same partner next time")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     TEAM_SIZE = 2;
     CreateMon(&TEAM[0], SPECIES_BULBASAUR, 5, 1, OTID_STRUCT_PLAYER_ID);
     CreateMon(&TEAM[1], SPECIES_CHARMANDER, 5, 1, OTID_STRUCT_PLAYER_ID);
@@ -973,7 +973,7 @@ TEST("Kanto run: gauntlet moves stay legal for all Champion variants and rotatin
 
 TEST("Kanto run: twenty-four recruits and fourteen choices include one before Oak")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     u32 recruits = 0, choices = 0, wild = 0;
     for (u32 next = 2; next <= RUN_END; next++)
     {
@@ -1047,7 +1047,7 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
         PARAMETRIZE { seed = i; }
     PARAMETRIZE { seed = 3821569909u; } // Shiny
     PARAMETRIZE { seed = 3821569918u; } // Mew
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.seed = seed;
     RUN.special = SPECIAL_NONE;
     RUN.floor = seed >= 48 ? 23 : 2 + seed % 8 * 3;
@@ -1090,7 +1090,7 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
 
 TEST("Kanto run: five independent global boosts are awarded at five-win intervals")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     u32 battleFlags = gBattleTypeFlags;
     gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
     const u16 flags[] = {B_FLAG_BADGE_BOOST_ATTACK, B_FLAG_BADGE_BOOST_DEFENSE,
@@ -1111,7 +1111,7 @@ TEST("Kanto run: five independent global boosts are awarded at five-win interval
 
 TEST("Kanto run: continuing an old run preserves earned boosts without badges")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 16;
     RUN.phase = RUN_PREP;
     FlagSet(FLAG_BADGE01_GET);
@@ -1125,7 +1125,7 @@ TEST("Kanto run: continuing an old run preserves earned boosts without badges")
     EXPECT(FlagGet(B_FLAG_BADGE_BOOST_SPATK));
     EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_SPDEF));
     EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_SPEED));
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_ATTACK));
     EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_DEFENSE));
     EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_SPATK));
@@ -1327,7 +1327,7 @@ TEST("Kanto run: both useful Growlithe abilities remain available through evolut
 
 TEST("Kanto run: Oak samples declined trainer and boss offers, excluding starters and chosen slots")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RunGenerateOffers();
     RunRecordDeclined(1);
     EXPECT_EQ(RUN.declinedCount, 0);
@@ -1361,7 +1361,7 @@ TEST("Kanto run: Oak evolves six actual partners and uses only natural attacks o
 {
     const u8 offers[] = {SPECIES_GASTLY, SPECIES_MAGIKARP, SPECIES_VULPIX, SPECIES_DRATINI, SPECIES_EEVEE, SPECIES_DITTO};
     const u8 finals[] = {SPECIES_GENGAR, SPECIES_GYARADOS, SPECIES_NINETALES, SPECIES_DRAGONITE, SPECIES_NONE, SPECIES_DITTO};
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.seed = 702;
     RUN.phase = RUN_RECRUIT;
     for (u32 i = 0; i < PARTY_SIZE; i++)
@@ -1467,7 +1467,7 @@ TEST("Kanto run: every enabled special matches its saved recruit and fixed slot"
     for (u32 i = 1; i < SPECIAL_COUNT; i++)
         if (gRunSpecials[i].species)
             PARAMETRIZE { id = i; }
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.special = id;
     RUN.floor = RunSpecialFloor(id);
     RUN.phase = RUN_WILD;
@@ -1514,7 +1514,7 @@ TEST("Kanto run: every enabled special matches its saved recruit and fixed slot"
 
 TEST("Kanto run: MissingNo. is a solo ghost with two Water Guns and Mew's move pools")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.special = SPECIAL_MISSINGNO;
     RUN.floor = RunSpecialFloor(RUN.special);
     RUN.phase = RUN_WILD;
@@ -1556,7 +1556,7 @@ TEST("Kanto run: MissingNo. is a solo ghost with two Water Guns and Mew's move p
 TEST("Kanto run: Item Dupe copies the benched holder's item once on about a quarter of seeds")
 {
     SetBagItemsPointers();
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 14;
     RUN.phase = RUN_READY;
     TEAM_SIZE = 2;
@@ -1600,7 +1600,7 @@ TEST("Kanto run: New Island offers the same three clones after victory and reloa
     const u16 species[] = {SPECIES_VENUSAUR_CLONE, SPECIES_CHARIZARD_CLONE, SPECIES_BLASTOISE_CLONE};
     const u16 moves[] = {MOVE_FRENZY_PLANT, MOVE_BLAST_BURN, MOVE_HYDRO_CANNON};
     const u16 items[] = {ITEM_MIRACLE_SEED, ITEM_CHARCOAL, ITEM_MYSTIC_WATER};
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.special = SPECIAL_CLONES;
     RUN.floor = RunSpecialFloor(RUN.special);
     RUN.phase = RUN_WILD;
@@ -1629,7 +1629,7 @@ TEST("Kanto run: New Island offers the same three clones after victory and reloa
 
 TEST("Kanto run: Rocket Pay Day adds 45 percent plus 15 per Amulet Coin")
 {
-    RunStart();
+    RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 10;
     gRunOpponent = BROCK;
     struct RunBonuses bonuses = {.payDayMultiplier = 3};
@@ -2015,4 +2015,45 @@ SINGLE_BATTLE_TEST("Kanto run: successful Spite and Calm Mind can both trigger J
         ANIMATION(ANIM_TYPE_MOVE, move, player);
         MESSAGE("The opposing Rattata flinched and couldn't move!");
     }
+}
+
+TEST("Kanto run: choosing a region waits for a playable selection")
+{
+    RunChooseRegion();
+    EXPECT(!RunCanContinue());
+    EXPECT(RunRegionEnabled(RUN_REGION_KANTO));
+    EXPECT(!RunRegionEnabled(RUN_REGION_JOHTO));
+    EXPECT(!RunRegionEnabled(RUN_REGION_COUNT));
+    EXPECT(!RunStartRegion(RUN_REGION_JOHTO));
+    EXPECT(!RunCanContinue());
+    EXPECT(RunStartRegion(RUN_REGION_KANTO));
+    EXPECT_EQ(RUN.region, RUN_REGION_KANTO);
+    EXPECT_EQ(RUN.phase, RUN_DRAFT);
+    EXPECT_EQ(RUN.floor, 1);
+    EXPECT(RunCanContinue());
+}
+
+TEST("Kanto run: blocked selections preserve the current run and unsupported saves cannot resume")
+{
+    EXPECT(RunStartRegion(RUN_REGION_KANTO));
+    RUN.phase = RUN_PREP;
+    RUN.floor = 13;
+    RUN.evs[STAT_HP] = 42;
+    u32 seed = RUN.seed;
+    EXPECT(!RunStartRegion(RUN_REGION_JOHTO));
+    EXPECT(!RunStartRegion(255));
+    EXPECT_EQ(RUN.seed, seed);
+    EXPECT_EQ(RUN.evs[STAT_HP], 42);
+    EXPECT_EQ(RUN.floor, 13);
+    EXPECT_EQ(RUN.region, RUN_REGION_KANTO);
+    EXPECT(RunCanContinue());
+    RUN.region = RUN_REGION_JOHTO;
+    EXPECT(!RunCanContinue());
+    RUN.region = 255;
+    EXPECT(!RunCanContinue());
+    RunContinue();
+    EXPECT(!RunCanContinue());
+    EXPECT(RunStartRegion(RUN_REGION_KANTO));
+    EXPECT_EQ(RUN.evs[STAT_HP], 0);
+    EXPECT_EQ(RUN.declinedCount, 0);
 }

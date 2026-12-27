@@ -1205,3 +1205,24 @@ SINGLE_BATTLE_TEST("Johto specials: Shuckie swaps its actual stats on every entr
         EXPECT_EQ(player->defense, 21);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Santa has two 80, two 120 and one 180 power Present rolls", s16 damage)
+{
+    u32 roll = 0;
+    for (u32 j = 0; j < 5; j++)
+        PARAMETRIZE { roll = j; }
+    GIVEN {
+        PLAYER(SPECIES_DELIBIRD_SANTA);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_PRESENT, WITH_RNG(RNG_PRESENT, roll)); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_GT(results[0].damage, 0);
+        EXPECT_EQ(results[0].damage, results[1].damage);
+        EXPECT_GT(results[2].damage, results[1].damage);
+        EXPECT_EQ(results[2].damage, results[3].damage);
+        EXPECT_GT(results[4].damage, results[3].damage);
+    }
+}

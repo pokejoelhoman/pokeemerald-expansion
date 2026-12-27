@@ -9339,6 +9339,12 @@ void SetDynamicMoveCategory(enum BattlerId battlerAtk, enum BattlerId battlerDef
         break;
     case EFFECT_PRESENT:
     {
+        if (GetBattlerAbility(battlerAtk) == ABILITY_SPECIAL_DELIVERY)
+        {
+            static const u8 powers[] = {80, 80, 120, 120, 180};
+            gBattleStruct->presentBasePower = powers[RandomUniform(RNG_PRESENT, 0, ARRAY_COUNT(powers) - 1)];
+            break;
+        }
         gBattleStruct->presentBasePower = 0;
         u32 rand = RandomUniform(RNG_PRESENT, 0, 0xFF);
         if (rand < 102)

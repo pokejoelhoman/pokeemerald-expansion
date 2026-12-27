@@ -2637,6 +2637,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Swaps Attack and Defense on entry."),
         .aiRating = 7,
     },
+    [ABILITY_SPECIAL_DELIVERY] =
+    {
+        .name = _("Special Delivery"),
+        .description = COMPOUND_STRING("Present always deals damage."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

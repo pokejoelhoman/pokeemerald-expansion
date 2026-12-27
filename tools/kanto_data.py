@@ -101,6 +101,7 @@ variants.update({
     'STANTLER_RUDOLPH': ('REINDEER_GAMES', None),
     'MILTANK_MILKSHAKE': ('ROLL_MODEL', None),
     'SHUCKLE_SHUCKIE': ('DONT_MESS', None),
+    'DELIBIRD_SANTA': ('SPECIAL_DELIVERY', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():
@@ -121,8 +122,12 @@ for name, (ability, evolution) in variants.items():
             "tiny eyes and silly grin always give\\n"
             "it away. Its stamina is remarkable."),
 ''' + block[end:]
-    if name == 'CHARIZARD_LAZY':
-        stats = dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100)
+    overrides = {
+        'CHARIZARD_LAZY': dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100),
+        'DELIBIRD_SANTA': dict(Attack=85, SpAttack=95, Speed=100),
+    }
+    if name in overrides:
+        stats = overrides[name]
         for stat, value in stats.items():
             block, n = re.subn(rf'\.base{stat}\s*= .*', f'.base{stat} = {value},', block)
             assert n == 1

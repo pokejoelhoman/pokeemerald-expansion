@@ -250,6 +250,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_BRAVE, .item = ITEM_LEFTOVERS,
         .moves = {MOVE_GYRO_BALL, MOVE_ROCK_SLIDE, MOVE_EARTHQUAKE, MOVE_PROTECT},
     },
+    [SPECIAL_SANTA] = {
+        .species = SPECIES_DELIBIRD_SANTA, .nickname = COMPOUND_STRING("Santa"), .floor = 17,
+        .nature = NATURE_NAIVE, .item = ITEM_NEVER_MELT_ICE,
+        .moves = {MOVE_PRESENT, MOVE_ICE_BEAM, MOVE_FLY, MOVE_EXTREME_SPEED},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

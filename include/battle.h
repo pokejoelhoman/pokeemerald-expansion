@@ -571,7 +571,8 @@ struct PartyState
     u32 isKnockedOff:1;
     u32 freezeTurns:2;
     u32 neverGiveUpUsed:1;
-    u32 padding:2;
+    u32 deliveryUsed:1;
+    u32 deliveryPending:1;
     enum Item usedHeldItem;
 };
 

@@ -1112,14 +1112,37 @@ static void GenerateBeast(struct Pokemon *mon, u32 level, u32 appearance)
     }
 }
 
+static const u16 boosts[] = {
+    ITEM_CHARCOAL, ITEM_MYSTIC_WATER, ITEM_MAGNET, ITEM_MIRACLE_SEED,
+    ITEM_BLACK_BELT, ITEM_NEVER_MELT_ICE, ITEM_TWISTED_SPOON, ITEM_SHARP_BEAK, ITEM_SILK_SCARF,
+    ITEM_HARD_STONE, ITEM_SOFT_SAND, ITEM_POISON_BARB, ITEM_SPELL_TAG, ITEM_METAL_COAT,
+    ITEM_DRAGON_FANG, ITEM_SILVER_POWDER, ITEM_BLACK_GLASSES,
+};
+
+u32 RunSantaDelivery(void)
+{
+    if (!RunIsJohto() || RUN.phase != RUN_READY || !RUN.floor || RUN.floor > RUN_END
+        || (RUN.floor < RUN_GAUNTLET && RUN.floor % RUN_STAGE_SIZE))
+        return ITEM_NONE;
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+    {
+        if (GetMonData(&TEAM[i], MON_DATA_SPECIES) != SPECIES_DELIBIRD_SANTA)
+            continue;
+        sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x724D83AB));
+        u32 gift = Roll(100);
+        if (gift < 25) return ITEM_HYPER_POTION;
+        if (gift < 45) return ITEM_FULL_HEAL;
+        if (gift < 60) return ITEM_RARE_CANDY;
+        if (gift < 70) return ITEM_FULL_RESTORE;
+        if (gift < 80) return boosts[Roll(ARRAY_COUNT(boosts))];
+        if (gift < 95) return ITEM_REVIVE;
+        return ITEM_MAX_REVIVE;
+    }
+    return ITEM_NONE;
+}
+
 void RunGenerateOffers(void)
 {
-    static const u16 boosts[] = {
-        ITEM_CHARCOAL, ITEM_MYSTIC_WATER, ITEM_MAGNET, ITEM_MIRACLE_SEED,
-        ITEM_BLACK_BELT, ITEM_NEVER_MELT_ICE, ITEM_TWISTED_SPOON, ITEM_SHARP_BEAK, ITEM_SILK_SCARF,
-        ITEM_HARD_STONE, ITEM_SOFT_SAND, ITEM_POISON_BARB, ITEM_SPELL_TAG, ITEM_METAL_COAT,
-        ITEM_DRAGON_FANG, ITEM_SILVER_POWDER, ITEM_BLACK_GLASSES,
-    };
     static const u16 utility[] = {
         ITEM_QUICK_CLAW, ITEM_SHELL_BELL, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND,
         ITEM_SCOPE_LENS, ITEM_KINGS_ROCK, ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_MENTAL_HERB,

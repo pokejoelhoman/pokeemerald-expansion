@@ -65,6 +65,7 @@ struct RunTutorList
 };
 void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list);
 bool32 RunTeachMove(u32 slot, u32 move, u32 moveSlot);
+u32 RunSantaDelivery(void);
 u32 RunPickupItem(void);
 u16 RunDuplicateItem(u16 item);
 u32 RunSlotXp(const struct RunRewards *rewards, struct RunBonuses bonuses, u32 slot);
@@ -91,6 +92,7 @@ enum RunSpecial {
     SPECIAL_KANTO_END,
     SPECIAL_QUAGGY = SPECIAL_KANTO_END, SPECIAL_PICASSO, SPECIAL_SAPLING, SPECIAL_HOUDINI,
     SPECIAL_RUDOLPH, SPECIAL_MILKSHAKE, SPECIAL_SHUCKIE, SPECIAL_SANTA, SPECIAL_WOBBA, SPECIAL_JOEY,
+    SPECIAL_AMPHY, SPECIAL_KENYA, SPECIAL_PEBBLES, SPECIAL_ONE_PUNCH, SPECIAL_ALPH, SPECIAL_OMELETTE,
     SPECIAL_COUNT
 };
 struct RunSpecialData

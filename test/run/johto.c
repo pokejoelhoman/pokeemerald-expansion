@@ -1331,3 +1331,24 @@ SINGLE_BATTLE_TEST("Johto specials: level 16 Joey uses level 42 for damage", s16
         EXPECT_EQ(results[0].damage, results[1].damage);
     }
 }
+
+TEST("Johto specials: Santa delivers one reproducible gift only on boss wins")
+{
+    SetJohto();
+    RUN.floor = 3;
+    RUN.phase = RUN_READY;
+    TEAM_SIZE = 0;
+    EXPECT_EQ(RunSantaDelivery(), ITEM_NONE);
+    CreateMon(&TEAM[0], SPECIES_DELIBIRD_SANTA, 20, 1, OTID_STRUCT_PLAYER_ID);
+    TEAM_SIZE = 1;
+    for (RUN.floor = 1; RUN.floor <= RUN_END; RUN.floor++)
+    {
+        u32 item = RunSantaDelivery();
+        EXPECT_EQ(item != ITEM_NONE, RUN.floor >= RUN_GAUNTLET || RUN.floor % 3 == 0);
+        EXPECT_EQ(item, RunSantaDelivery());
+    }
+    RUN.floor = 6;
+    RUN.region = RUN_REGION_KANTO;
+    EXPECT_EQ(RunSantaDelivery(), ITEM_NONE);
+    TEAM_SIZE = 0;
+}

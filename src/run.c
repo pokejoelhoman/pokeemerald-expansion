@@ -55,7 +55,7 @@ struct RunUi {
     u8 tutorCursor;
     struct RunTutorList tutor;
     u8 learnIndex;
-    u16 pickup, returnedItem, duplicated;
+    u16 delivery, pickup, returnedItem, duplicated;
     MainCallback next;
     bool8 gainedLevel, gainedExp;
     u8 reportSound, expFrames;
@@ -723,6 +723,9 @@ static void Pay(void)
     UI.prize = RunIsJohtoTrainer(id) ? ITEM_NONE : gRunOpponents[id].item;
     if (UI.prize)
         AddBagItem(UI.prize, 1);
+    UI.delivery = RunSantaDelivery();
+    if (UI.delivery && !AddBagItem(UI.delivery, 1))
+        UI.delivery = ITEM_NONE;
     UI.pickup = UI.bonuses.pickup ? RunPickupItem() : ITEM_NONE;
     if (UI.pickup != ITEM_NONE && !AddBagItem(UI.pickup, 1))
         UI.pickup = ITEM_NONE;
@@ -1384,6 +1387,12 @@ static void Draw(void)
             Print(4, y, GetItemName(UI.prize));
             if (GetItemPocket(UI.prize) == POCKET_TM_HM)
                 Print(64, y, GetMoveName(GetItemTMHMMoveId(UI.prize)));
+        }
+        if (UI.delivery)
+        {
+            y += 17;
+            Print(4, y, T("{COLOR BLUE}Santa"));
+            Print(66, y, GetItemName(UI.delivery));
         }
         if (UI.pickup)
         {

@@ -3,6 +3,7 @@
 #include "item.h"
 #include "item_use.h"
 #include "load_save.h"
+#include "text.h"
 #include "run_johto.h"
 #include "trainer_tower.h"
 #include "move.h"
@@ -806,4 +807,19 @@ SINGLE_BATTLE_TEST("Regional friendship: Return and Frustration use opposite bos
         EXPECT_EQ(results[4].damage, results[10].damage);
         EXPECT_GT(results[6].damage, results[4].damage);
     }
+}
+
+TEST("Johto Mart: all 57 machine descriptions fit the three-line item panel")
+{
+    u32 item = 0;
+    for (u32 i = ITEM_TM01; i <= ITEM_TM50; i++) PARAMETRIZE { item = i; }
+    for (u32 i = ITEM_HM01; i <= ITEM_HM07; i++) PARAMETRIZE { item = i; }
+    SetJohto();
+    const u8 *description = GetItemDescription(item);
+    EXPECT(description && *description != EOS);
+    EXPECT(GetStringWidth(FONT_NORMAL, description, 0) <= 14 * 8 - 3);
+    u32 lines = 1;
+    for (; *description != EOS; description++)
+        lines += *description == CHAR_NEWLINE;
+    EXPECT(lines <= 3);
 }

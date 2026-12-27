@@ -926,8 +926,67 @@ enum Move GetJohtoMachineMove(enum Item item)
 const u8 *GetItemDescription(enum Item itemId)
 {
     enum Move move = GetJohtoMachineMove(itemId);
-    if (move != MOVE_NONE)
-        return GetMoveDescription(move);
+    // Move summaries are wider than the three-line Mart and Bag panel.
+    // Reuse the original item text only when the move itself matches.
+    switch (move)
+    {
+    case MOVE_NONE:
+        break;
+    case MOVE_DYNAMIC_PUNCH:
+        return COMPOUND_STRING("A powerful punch\nthat confuses\nif it hits.");
+    case MOVE_HEADBUTT:
+        return COMPOUND_STRING("A headbutt that\nmay make the\nfoe flinch.");
+    case MOVE_CURSE:
+        return COMPOUND_STRING("Ghosts lose HP to\ncurse the foe.\nOthers bulk up.");
+    case MOVE_ROLLOUT:
+        return COMPOUND_STRING("Hits for 5 turns,\ngrowing stronger\nwith each hit.");
+    case MOVE_ZAP_CANNON:
+        return COMPOUND_STRING("An electric blast\nthat paralyzes\nif it hits.");
+    case MOVE_ROCK_SMASH:
+        return COMPOUND_STRING("A punch that may\nlower the foe's\nDefense.");
+    case MOVE_PSYCH_UP:
+        return COMPOUND_STRING("Copies the foe's\nstat changes.");
+    case MOVE_SWEET_SCENT:
+        return COMPOUND_STRING("A sweet scent\nlowers the foe's\nevasiveness.");
+    case MOVE_SNORE:
+        return COMPOUND_STRING("May cause a flinch.\nOnly works while\nasleep.");
+    case MOVE_ICY_WIND:
+        return COMPOUND_STRING("An icy gust that\nlowers the foe's\nSpeed.");
+    case MOVE_ENDURE:
+        return COMPOUND_STRING("Survive attacks\nthis turn with\nat least 1 HP.");
+    case MOVE_DRAGON_BREATH:
+        return COMPOUND_STRING("A powerful breath\nthat may paralyze\nthe foe.");
+    case MOVE_MUD_SLAP:
+        return COMPOUND_STRING("Flings mud to hurt\nthe foe and lower\nits accuracy.");
+    case MOVE_ICE_PUNCH:
+        return COMPOUND_STRING("An icy punch that\nmay freeze the foe.");
+    case MOVE_SWAGGER:
+        return COMPOUND_STRING("Confuses the foe\nbut sharply raises\nits Attack.");
+    case MOVE_SLEEP_TALK:
+        return COMPOUND_STRING("Uses a random\nmove while the\nuser sleeps.");
+    case MOVE_SWIFT:
+        return COMPOUND_STRING("Fires stars that\nignore accuracy\nand evasion.");
+    case MOVE_DEFENSE_CURL:
+        return COMPOUND_STRING("Raises Defense\nand boosts the\npower of Rollout.");
+    case MOVE_THUNDER_PUNCH:
+        return COMPOUND_STRING("An electric punch\nthat may paralyze\nthe foe.");
+    case MOVE_DREAM_EATER:
+        return COMPOUND_STRING("Drains HP from\na sleeping foe\nto heal the user.");
+    case MOVE_DETECT:
+        return COMPOUND_STRING("Blocks attacks.\nMay fail if used\nin succession.");
+    case MOVE_THIEF:
+        return COMPOUND_STRING("A Dark attack.\nHeld items stay\nwith their owners.");
+    case MOVE_FIRE_PUNCH:
+        return COMPOUND_STRING("A fiery punch that\nmay burn the foe.");
+    case MOVE_FURY_CUTTER:
+        return COMPOUND_STRING("Successive hits\ngrow stronger\nuntil one misses.");
+    case MOVE_NIGHTMARE:
+        return COMPOUND_STRING("A sleeping foe\nloses HP each turn\nuntil it wakes.");
+    case MOVE_WHIRLPOOL:
+        return COMPOUND_STRING("Traps the foe in\na whirlpool for\n2 to 5 turns.");
+    default:
+        return gItemsInfo[GetTMHMItemIdFromMoveId(move)].description;
+    }
     return gItemsInfo[SanitizeItemId(itemId)].description;
 }
 

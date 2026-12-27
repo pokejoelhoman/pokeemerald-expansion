@@ -420,7 +420,7 @@ static void ShowTrainerPartner(enum BattlerId battler, u32 primary)
     u16 pic;
     if (primary == TRAINER_PIC_JOHTO_LUGIA)
         pic = TRAINER_PIC_JOHTO_HO_OH;
-    else if (primary == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && RunCurrentSpecial() == SPECIAL_ROCKET)
+    else if (primary == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && (RunCurrentSpecial() == SPECIAL_ROCKET || RunCurrentSpecial() == SPECIAL_WOBBA))
         pic = TRAINER_PIC_ROCKET_GRUNT_F_FRLG;
     else
         return;

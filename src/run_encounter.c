@@ -262,6 +262,8 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
     [SPECIAL_WOBBA] = {
         .species = SPECIES_WOBBUFFET_WOBBA, .nickname = COMPOUND_STRING("Wobba!"), .floor = 14,
         .nature = NATURE_BOLD, .item = ITEM_LEFTOVERS,
+        .trainer = COMPOUND_STRING("James"), .portrait = TRAINER_PIC_ROCKET_GRUNT_M_FRLG,
+        .support = {SPECIES_ARBOK, SPECIES_WEEZING},
         .moves = {MOVE_COUNTER, MOVE_MIRROR_COAT, MOVE_ENCORE, MOVE_DESTINY_BOND},
     },
     [SPECIAL_JOEY] = {

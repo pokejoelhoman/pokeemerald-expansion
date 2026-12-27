@@ -3069,7 +3069,7 @@ static const u8 *BattleStringGetOpponentClassByTrainerId(u16 trainerId)
         toCpy = gTrainerClasses[GetFrontierOpponentClass(trainerId)].name;
     else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && gMapHeader.regionMapSectionId == MAPSEC_TRAINER_TOWER_2)
         // Split the duo across the class and name fields to fit the trainer name limit.
-        toCpy = RunCurrentSpecial() == SPECIAL_ROCKET ? COMPOUND_STRING("Jessie &")
+        toCpy = (RunCurrentSpecial() == SPECIAL_ROCKET || RunCurrentSpecial() == SPECIAL_WOBBA) ? COMPOUND_STRING("Jessie &")
                                                      : gTrainerClasses[GetTrainerTowerOpponentClass()].name;
     else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL))
         toCpy = gTrainerClasses[GetTrainerHillOpponentClass(trainerId)].name;

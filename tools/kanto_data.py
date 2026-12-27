@@ -97,6 +97,7 @@ variants.update({
     'QUAGSIRE_QUAGGY': ('UNAWARE', None),
     'SMEARGLE_PICASSO': ('PRANKSTER', None),
     'HERACROSS_SAPLING': ('SAP_SIPPER', None),
+    'NOCTOWL_HOUDINI': ('MESMERIZE', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

@@ -6728,6 +6728,10 @@ static inline u32 CalcMoveBasePowerAfterModifiers(struct DamageContext *ctx)
         if (IS_BATTLER_OF_TYPE(battlerAtk, moveType))
             modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));
         break;
+    case ABILITY_MESMERIZE:
+        if (moveType == TYPE_PSYCHIC)
+            modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));
+        break;
     case ABILITY_BUBBLE_POWER:
         if (move == MOVE_BUBBLE || move == MOVE_BUBBLE_BEAM || move == MOVE_WATER_PULSE)
             modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));
@@ -10755,7 +10759,8 @@ u32 GetTotalAccuracy(struct BattleCalcValues *cv, u32 weather)
         buff = MAX_STAT_STAGE;
 
     u32 moveAcc = GetMoveAccuracy(cv->move);
-    if (cv->abilities[battlerAtk] == ABILITY_LULLABY && cv->move == MOVE_SING)
+    if ((cv->abilities[battlerAtk] == ABILITY_LULLABY && cv->move == MOVE_SING)
+     || (cv->abilities[battlerAtk] == ABILITY_MESMERIZE && cv->move == MOVE_HYPNOSIS))
         moveAcc = 100; // Base accuracy only. Apply normal accuracy and evasion stages below.
     u32 attackerWeather = GetAttackerWeather(cv->holdEffects[battlerAtk], cv->abilities[battlerAtk], weather);
 

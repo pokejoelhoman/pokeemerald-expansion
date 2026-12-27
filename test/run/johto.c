@@ -1130,3 +1130,23 @@ SINGLE_BATTLE_TEST("Johto specials: Sap Drain restores half the damage and Sap S
         EXPECT_EQ(player->statStages[STAT_ATK], DEFAULT_STAT_STAGE + 1);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Houdini boosts Psychic damage without boosting Normal", s16 damage)
+{
+    u32 species, move;
+    PARAMETRIZE { species = SPECIES_NOCTOWL; move = MOVE_PSYCHIC; }
+    PARAMETRIZE { species = SPECIES_NOCTOWL_HOUDINI; move = MOVE_PSYCHIC; }
+    PARAMETRIZE { species = SPECIES_NOCTOWL; move = MOVE_TACKLE; }
+    PARAMETRIZE { species = SPECIES_NOCTOWL_HOUDINI; move = MOVE_TACKLE; }
+    GIVEN {
+        PLAYER(species);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_GT(results[1].damage, results[0].damage);
+        EXPECT_EQ(results[2].damage, results[3].damage);
+    }
+}

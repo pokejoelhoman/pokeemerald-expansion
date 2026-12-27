@@ -230,6 +230,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_JOLLY, .item = ITEM_SILVER_POWDER,
         .moves = {MOVE_MEGAHORN, MOVE_BRICK_BREAK, MOVE_ROCK_SLIDE, MOVE_SAP_DRAIN},
     },
+    [SPECIAL_HOUDINI] = {
+        .species = SPECIES_NOCTOWL_HOUDINI, .nickname = COMPOUND_STRING("Houdini"), .floor = 8,
+        .nature = NATURE_MODEST, .item = ITEM_TWISTED_SPOON, .shiny = TRUE,
+        .moves = {MOVE_HYPNOSIS, MOVE_DREAM_EATER, MOVE_PSYCHIC, MOVE_REFLECT},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

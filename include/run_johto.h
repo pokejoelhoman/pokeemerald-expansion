@@ -143,4 +143,7 @@ u8 RunLeaderPortrait(u32 species);
 const u8 *RunLeaderName(u32 species);
 u32 RunJohtoLeaderAt(u32 seed, u32 slot);
 
+u32 RunBeastAppearance(void);
+u32 RunBeastSpecies(void);
+
 #endif

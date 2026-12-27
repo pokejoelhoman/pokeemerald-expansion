@@ -1129,7 +1129,12 @@ struct RunSave
     u32 version, seed;
     u8 phase, floor, draft, special; // Previously unused Kanto region byte.
     u8 bosses[8];
-    u8 region, reserved[2]; // Former unused recruits[3]. Zero selects Kanto on existing saves.
+    u8 region;
+    u8 beastSlots; // One bit per Johto wild encounter, earliest first.
+    u8 beast:2; // 0 = none, 1..3 = Raikou, Entei, Suicune.
+    u8 beastShiny:1;
+    u8 specialStage:4; // Johto only, one-based. Zero means no reservation.
+    u8 reserved:1;
     u8 evs[6];
     u8 declinedCount;
     u16 wildSlots; // Uses the previous padding before oakTeam.

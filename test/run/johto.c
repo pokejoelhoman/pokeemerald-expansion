@@ -823,3 +823,58 @@ TEST("Johto Mart: all 57 machine descriptions fit the three-line item panel")
         lines += *description == CHAR_NEWLINE;
     EXPECT(lines <= 3);
 }
+
+TEST("Johto roaming: three distinct sightings, no collisions and deterministic retries")
+{
+    u32 block = 0;
+    for (u32 i = 0; i < 16; i++) PARAMETRIZE { block = i; }
+    SetJohto();
+    for (u32 seed = 32 * block; seed < 32 * (block + 1); seed++)
+    {
+        RUN.seed = seed;
+        RunSeedWild();
+        u32 species = RunBeastSpecies(), slots = RUN.beastSlots, special = RUN.specialStage;
+        EXPECT(!species || (species >= SPECIES_RAIKOU && species <= SPECIES_SUICUNE));
+        EXPECT(special <= ARRAY_COUNT(RUN.bosses));
+        RUN.phase = RUN_WILD;
+        u32 seen = 0;
+        for (RUN.floor = 1; RUN.floor <= RUN_END; RUN.floor++)
+        {
+            u32 n = RunBeastAppearance();
+            if (!n)
+                continue;
+            seen++;
+            EXPECT_EQ(n, seen);
+            EXPECT(RunHasWildEncounter(RUN.floor));
+            EXPECT(RUN.floor / RUN_STAGE_SIZE + 1 != special);
+            RUN.phase = RUN_READY;
+            EXPECT_EQ(RunBeastAppearance(), 0);
+            RUN.phase = RUN_WILD;
+            EXPECT_EQ(RunBeastAppearance(), seen);
+        }
+        EXPECT_EQ(seen, species ? 3 : 0);
+        RunSeedWild();
+        EXPECT_EQ(RUN.beastSlots, slots);
+        EXPECT_EQ((u32)RUN.specialStage, special);
+        EXPECT_EQ(RunBeastSpecies(), species);
+    }
+}
+
+TEST("Johto roaming: shiny beast and special can coexist without affecting Kanto")
+{
+    SetJohto();
+    RUN.seed = 135;
+    RUN.phase = RUN_WILD;
+    RUN.floor = 8;
+    RunSeedWild();
+    EXPECT_EQ(RunBeastSpecies(), SPECIES_ENTEI);
+    EXPECT(RUN.beastShiny);
+    EXPECT_EQ((u32)RUN.specialStage, 2);
+    EXPECT_EQ(RunBeastAppearance(), 1);
+    RUN.region = RUN_REGION_KANTO;
+    EXPECT_EQ(RunBeastAppearance(), 0);
+    RunSeedWild();
+    EXPECT_EQ(RUN.beastSlots, 0);
+    EXPECT_EQ((u32)RUN.specialStage, 0);
+    EXPECT_EQ((u32)RUN.beastShiny, 0);
+}

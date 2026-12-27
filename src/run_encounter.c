@@ -339,11 +339,63 @@ u32 RunCurrentSpecial(void)
     return RUN.floor == floor ? RUN.special : SPECIAL_NONE;
 }
 
+// Use separate streams so changes to the special roster never reroll the
+// beast, its shiny flag or the chance of getting both in the same run.
+static void SeedJohtoWild(void)
+{
+    RUN.specialStage = UniformRoll(4) == 0 ? 1 + UniformRoll(ARRAY_COUNT(RUN.bosses)) : 0;
+    sRandom = LocalRandomSeed(RUN.seed ^ 0x6C3DA41B);
+    if (UniformRoll(4))
+        return;
+    RUN.beast = 1 + UniformRoll(3);
+    RUN.beastShiny = UniformRoll(512) == 0;
+
+    u8 available[ARRAY_COUNT(RUN.bosses)];
+    u32 count = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(available); i++)
+        if (i + 1 != RUN.specialStage)
+            available[count++] = i;
+    for (u32 i = 0; i < 3; i++)
+    {
+        u32 pick = UniformRoll(count);
+        RUN.beastSlots |= 1u << available[pick];
+        available[pick] = available[--count];
+    }
+}
+
+u32 RunBeastSpecies(void)
+{
+    if (!RunIsJohto() || !RUN.beast)
+        return SPECIES_NONE;
+    return SPECIES_RAIKOU + RUN.beast - 1;
+}
+
+u32 RunBeastAppearance(void)
+{
+    if (!RunBeastSpecies() || (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT)
+        || !RunHasWildEncounter(RUN.floor))
+        return 0;
+
+    // Derive progress from the saved floor, so a reset cannot advance a sighting.
+    u32 bit = 1u << (RUN.floor / RUN_STAGE_SIZE);
+    if (!(RUN.beastSlots & bit))
+        return 0;
+    u32 appearance = 1;
+    for (u32 earlier = RUN.beastSlots & (bit - 1); earlier; earlier &= earlier - 1)
+        appearance++;
+    return appearance;
+}
+
 void RunSeedWild(void)
 {
     sRandom = LocalRandomSeed(RUN.seed ^ 0xB9AC51ED);
     RUN.wildSlots = FIRST_TRAINER_SLOTS;
-    RUN.special = !RunIsJohto() && UniformRoll(4) == 0 ? 1 + UniformRoll(SPECIAL_COUNT - 1) : SPECIAL_NONE;
+    RUN.beastSlots = RUN.beast = RUN.beastShiny = RUN.specialStage = 0;
+    RUN.special = SPECIAL_NONE;
+    if (RunIsJohto())
+        SeedJohtoWild();
+    else if (UniformRoll(4) == 0)
+        RUN.special = 1 + UniformRoll(SPECIAL_COUNT - 1);
 }
 
 // Switch old saves at the next numbered win, never during a wild checkpoint.

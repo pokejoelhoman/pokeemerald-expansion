@@ -2,6 +2,7 @@
 #include "battle.h"
 #include "item.h"
 #include "item_use.h"
+#include "load_save.h"
 #include "run_johto.h"
 #include "trainer_tower.h"
 #include "move.h"
@@ -723,5 +724,86 @@ TEST("Johto tutor: every species fits the scrollable list without duplicate or k
         EXPECT(!MonKnowsMove(&mon, list.moves[i]));
         for (u32 j = 0; j < i; j++)
             EXPECT(list.moves[i] != list.moves[j]);
+    }
+}
+
+TEST("Regional friendship: wins follow fainted and unused party members through evolution, saves and replacement")
+{
+    u32 region = 0;
+    PARAMETRIZE { region = RUN_REGION_KANTO; }
+    PARAMETRIZE { region = RUN_REGION_JOHTO; }
+    SetJohto();
+    RUN.region = region;
+    TEAM_SIZE = 2;
+    CreateMon(&TEAM[0], SPECIES_PIKACHU, 20, 1, OTID_STRUCT_PLAYER_ID);
+    CreateMon(&TEAM[1], SPECIES_BULBASAUR, 20, 1, OTID_STRUCT_PLAYER_ID);
+    u32 hp = 0;
+    SetMonData(&TEAM[1], MON_DATA_HP, &hp);
+    u32 friendship = GetMonData(&TEAM[1], MON_DATA_FRIENDSHIP);
+    RUN.phase = RUN_READY;
+    RunRecordBossWin(); // Ordinary trainer.
+    RUN.floor = 3;
+    RUN.phase = RUN_WILD;
+    RunRecordBossWin();
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_RUN_BOSS_WINS), 0);
+    RUN.phase = RUN_READY;
+    RunRecordBossWin();
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_RUN_BOSS_WINS), 1);
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_RUN_BOSS_WINS), 1);
+    u32 evolved = SPECIES_IVYSAUR;
+    SetMonData(&TEAM[1], MON_DATA_SPECIES, &evolved);
+    SavePlayerParty();
+    memset(TEAM, 0, sizeof(TEAM));
+    LoadPlayerParty();
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_SPECIES), SPECIES_IVYSAUR);
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_RUN_BOSS_WINS), 1);
+    struct Pokemon recruit;
+    CreateMon(&recruit, SPECIES_EEVEE, 20, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT(RunReplacePartner(0, &recruit));
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_RUN_BOSS_WINS), 0);
+    const u8 returns[] = {40, 60, 80, 102};
+    const u8 frustrations[] = {102, 80, 60, 40};
+    for (RUN.floor = RUN_GAUNTLET; RUN.floor <= RUN_END; RUN.floor++)
+    {
+        u32 stage = min(3, RUN.floor - RUN_GAUNTLET);
+        EXPECT_EQ(RunFriendshipPower(&TEAM[0], MOVE_RETURN), returns[stage]);
+        EXPECT_EQ(RunFriendshipPower(&TEAM[0], MOVE_FRUSTRATION), frustrations[stage]);
+        RunRecordBossWin();
+        EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_RUN_BOSS_WINS), min(3, RUN.floor - RUN_GAUNTLET + 1));
+        EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_RUN_BOSS_WINS), min(3, RUN.floor - RUN_GAUNTLET + 2));
+    }
+    EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_FRIENDSHIP), friendship);
+}
+
+#include "test/battle.h"
+
+SINGLE_BATTLE_TEST("Regional friendship: Return and Frustration use opposite boss-win curves in battle", s16 damage)
+{
+    enum Move move = MOVE_RETURN;
+    u8 wins = 0;
+    for (u32 n = 0; n < 4; n++)
+    {
+        PARAMETRIZE { move = MOVE_RETURN; wins = n; }
+        PARAMETRIZE { move = MOVE_FRUSTRATION; wins = 3 - n; }
+    }
+    PARAMETRIZE { move = MOVE_QUICK_ATTACK; }
+    PARAMETRIZE { move = MOVE_SWIFT; }
+    PARAMETRIZE { move = MOVE_STRENGTH; }
+    GIVEN {
+        RUN.version = RUN_VERSION;
+        PLAYER(SPECIES_WOBBUFFET) { Friendship(0); }
+        SetMonData(&PLAYER_PARTY[0], MON_DATA_RUN_BOSS_WINS, &wins);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        for (u32 j = 0; j < 4; j++)
+            EXPECT_EQ(results[j * 2].damage, results[j * 2 + 1].damage);
+        EXPECT_EQ(results[0].damage, results[8].damage);
+        EXPECT_EQ(results[2].damage, results[9].damage);
+        EXPECT_EQ(results[4].damage, results[10].damage);
+        EXPECT_GT(results[6].damage, results[4].damage);
     }
 }

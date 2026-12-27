@@ -2417,6 +2417,9 @@ u32 GetBoxMonData3(struct BoxPokemon *boxMon, s32 field, u8 *data)
                 }
             }
             break;
+        case MON_DATA_RUN_BOSS_WINS:
+            retVal = GetSubstruct0(boxMon)->runBossWins;
+            break;
         case MON_DATA_EVOLUTION_TRACKER:
             {
                 struct PokemonSubstruct1 *substruct1 = GetSubstruct1(boxMon);
@@ -2848,6 +2851,9 @@ void SetBoxMonData(struct BoxPokemon *boxMon, s32 field, const void *dataArg)
             break;
         case MON_DATA_TERA_TYPE:
             SET8(GetSubstruct0(boxMon)->teraType);
+            break;
+        case MON_DATA_RUN_BOSS_WINS:
+            SET8(GetSubstruct0(boxMon)->runBossWins);
             break;
         case MON_DATA_EVOLUTION_TRACKER:
         {

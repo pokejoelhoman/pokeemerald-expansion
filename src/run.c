@@ -674,8 +674,34 @@ u32 RunNextPhase(u32 nextFloor, bool32 recruited)
     return nextFloor >= RUN_GAUNTLET || nextFloor % RUN_STAGE_SIZE == 0 ? RUN_REWARD : RUN_PREP;
 }
 
+// Count only numbered boss victories. This runs once during payout, before
+// the save checkpoint and before any new partner can join the team.
+void RunRecordBossWin(void)
+{
+    if (RUN.phase != RUN_READY || !RUN.floor || RUN.floor > RUN_END
+        || (RUN.floor < RUN_GAUNTLET && RUN.floor % RUN_STAGE_SIZE != 0))
+        return;
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+    {
+        u8 wins = GetMonData(&TEAM[i], MON_DATA_RUN_BOSS_WINS);
+        if (wins < 3)
+        {
+            wins++;
+            SetMonData(&TEAM[i], MON_DATA_RUN_BOSS_WINS, &wins);
+        }
+    }
+}
+
+u32 RunFriendshipPower(struct Pokemon *mon, u32 move)
+{
+    static const u8 power[] = {40, 60, 80, 102};
+    u32 wins = GetMonData(mon, MON_DATA_RUN_BOSS_WINS);
+    return power[move == MOVE_RETURN ? wins : 3 - wins];
+}
+
 static void Pay(void)
 {
+    RunRecordBossWin();
     u32 id = gRunOpponent;
     u32 before = GetMoney(&gSaveBlock1Ptr->money);
     AddMoney(&gSaveBlock1Ptr->money, UI.rewards.money);
@@ -1001,7 +1027,8 @@ static const u8 *MoveEffectText(enum Move move)
 static void DrawMoveDetails(struct Pokemon *mon, enum Move move)
 {
     enum Type type = GetMoveType(move);
-    u32 power = GetMovePower(move);
+    u32 power = move == MOVE_RETURN || move == MOVE_FRUSTRATION
+        ? RunFriendshipPower(mon, move) : GetMovePower(move);
     u32 accuracy = GetMoveAccuracy(move);
     bool32 status = GetMoveCategory(move) == DAMAGE_CATEGORY_STATUS;
 
@@ -1512,6 +1539,8 @@ bool32 RunReplacePartner(u32 slot, const struct Pokemon *recruit)
         return FALSE;
 
     TEAM[slot] = *recruit;
+    u8 wins = 0;
+    SetMonData(&TEAM[slot], MON_DATA_RUN_BOSS_WINS, &wins);
     UI.returnedItem = held;
     return TRUE;
 }
@@ -1552,6 +1581,8 @@ static void TakeOffer(void)
     else
     {
         TEAM[TEAM_SIZE] = *mon;
+        u8 wins = 0;
+        SetMonData(&TEAM[TEAM_SIZE], MON_DATA_RUN_BOSS_WINS, &wins);
         CalculatePlayerPartyCount();
     }
     RunRecordDeclined(UI.pick);

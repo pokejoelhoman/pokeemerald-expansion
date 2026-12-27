@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run.h"
 #include "assertf.h"
 #include "battle.h"
 #include "battle_anim.h"
@@ -6328,10 +6329,13 @@ static inline u32 CalcMoveBasePower(struct DamageContext *ctx)
         basePower = sFlailHpScaleToPowerTable[i + 1];
         break;
     case EFFECT_RETURN:
-        basePower = 10 * (gBattleMons[battlerAtk].friendship) / 25;
-        break;
     case EFFECT_FRUSTRATION:
-        basePower = 10 * (MAX_FRIENDSHIP - gBattleMons[battlerAtk].friendship) / 25;
+        if (RUN.version == RUN_VERSION && BattlerIsPlayer(battlerAtk))
+            basePower = RunFriendshipPower(GetBattlerMon(battlerAtk), move);
+        else if (moveEffect == EFFECT_RETURN)
+            basePower = 10 * gBattleMons[battlerAtk].friendship / 25;
+        else
+            basePower = 10 * (MAX_FRIENDSHIP - gBattleMons[battlerAtk].friendship) / 25;
         break;
     case EFFECT_FURY_CUTTER:
         basePower = CalcFuryCutterBasePower(battlerAtk, basePower);

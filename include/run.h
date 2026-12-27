@@ -113,5 +113,7 @@ u32 RunXP(u32 floor);
 u32 RunLevel(u32 floor);
 u32 RunBoss(u32 floor);
 u32 RunPrice(u32 item);
+void RunRecordBossWin(void);
+u32 RunFriendshipPower(struct Pokemon *mon, u32 move);
 void RunShopClosed(void);
 #endif

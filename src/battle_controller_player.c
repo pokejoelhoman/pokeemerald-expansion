@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run.h"
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_arena.h"
@@ -1800,6 +1801,8 @@ static void MoveSelectionDisplayMoveDescription(enum BattlerId battler)
     struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct*)(&gBattleResources->bufferA[battler][4]);
     enum Move move = moveInfo->moves[gMoveSelectionCursor[battler]];
     u16 pwr = GetMovePower(move);
+    if ((move == MOVE_RETURN || move == MOVE_FRUSTRATION) && RUN.version == RUN_VERSION && BattlerIsPlayer(battler))
+        pwr = RunFriendshipPower(GetBattlerMon(battler), move);
     u16 acc = GetMoveAccuracy(move);
     enum DamageCategory cat = GetBattleMoveCategory(move);
 

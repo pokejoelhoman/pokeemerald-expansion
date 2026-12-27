@@ -4188,6 +4188,8 @@ static void PrintMovePowerAndAccuracy(enum Move moveIndex, bool32 payday)
         FillWindowPixelRect(PSS_LABEL_WINDOW_MOVES_POWER_ACC, PIXEL_FILL(0), 53, 0, 19, 32);
 
         u32 power = GetMovePower(moveIndex);
+        if ((moveIndex == MOVE_RETURN || moveIndex == MOVE_FRUSTRATION) && RUN.version == RUN_VERSION)
+            power = RunFriendshipPower(&sMonSummaryScreen->currentMon, moveIndex);
         if (payday)
             power *= 3;
         if (power < 2)

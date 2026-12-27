@@ -220,6 +220,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_RELAXED, .item = ITEM_LEFTOVERS,
         .moves = {MOVE_RECOVER, MOVE_EARTHQUAKE, MOVE_TOXIC, MOVE_ICE_BEAM},
     },
+    [SPECIAL_PICASSO] = {
+        .species = SPECIES_SMEARGLE_PICASSO, .nickname = COMPOUND_STRING("Picasso"), .floor = 11,
+        .nature = NATURE_TIMID, .item = ITEM_LEFTOVERS, .shiny = TRUE,
+        .moves = {MOVE_SPORE, MOVE_STEALTH_ROCK, MOVE_SPIKES, MOVE_STICKY_WEB},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

@@ -95,6 +95,7 @@ kanto = (root / 'src/data/pokemon/species_info/gen_1_families.h').read_text()
 johto = (root / 'src/data/pokemon/species_info/gen_2_families.h').read_text()
 variants.update({
     'QUAGSIRE_QUAGGY': ('UNAWARE', None),
+    'SMEARGLE_PICASSO': ('PRANKSTER', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

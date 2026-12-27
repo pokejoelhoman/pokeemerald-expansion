@@ -1096,3 +1096,17 @@ TEST("Johto specials: replay preserves the partner and its exclusive moves stay 
     RUN.region = RUN_REGION_KANTO;
     EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Picasso outspeeds a faster Dark foe with Spore")
+{
+    GIVEN {
+        PLAYER(SPECIES_SMEARGLE_PICASSO) { Speed(10); }
+        OPPONENT(SPECIES_UMBREON) { Speed(100); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SPORE); MOVE(opponent, MOVE_TACKLE); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_SPORE, player);
+        STATUS_ICON(opponent, sleep: TRUE);
+        NOT ANIMATION(ANIM_TYPE_MOVE, MOVE_TACKLE, opponent);
+    }
+}

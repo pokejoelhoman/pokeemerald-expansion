@@ -9622,7 +9622,7 @@ bool32 IsSheerForceAffected(enum Move move, enum Ability ability)
 
 bool32 BlocksPrankster(enum Move move, enum BattlerId battlerPrankster, enum BattlerId battlerDef, bool32 checkTarget)
 {
-    if (GetConfig(B_PRANKSTER_DARK_TYPES) < GEN_7)
+    if (gBattleMons[battlerPrankster].species == SPECIES_SMEARGLE_PICASSO || GetConfig(B_PRANKSTER_DARK_TYPES) < GEN_7)
         return FALSE;
     if (!gProtectStructs[battlerPrankster].pranksterElevated)
         return FALSE;

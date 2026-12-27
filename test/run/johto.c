@@ -5,6 +5,7 @@
 #include "run_johto.h"
 #include "trainer_tower.h"
 #include "move.h"
+#include "constants/songs.h"
 #include "test/test.h"
 
 // Exercise the data layer independently while the Johto circuit is locked.
@@ -339,5 +340,157 @@ TEST("Johto trainers: seeded teams use regional stages, identities, moves and re
             }
         }
         EXPECT(attack);
+    }
+}
+
+TEST("Johto bosses: eight different bosses and regional machine rewards")
+{
+    static const u16 moves[] = {
+        MOVE_FLY, MOVE_FURY_CUTTER, MOVE_ROLLOUT, MOVE_SHADOW_BALL, MOVE_DYNAMIC_PUNCH,
+        MOVE_IRON_TAIL, MOVE_ICY_WIND, MOVE_DRAGON_BREATH, MOVE_PSYCHIC, MOVE_TOXIC,
+        MOVE_STRENGTH, MOVE_CURSE, MOVE_FIRE_BLAST, MOVE_GIGA_DRAIN, MOVE_STEEL_WING,
+        MOVE_SLUDGE_BOMB, MOVE_THUNDER, MOVE_SURF, MOVE_EARTHQUAKE, MOVE_WATERFALL,
+    };
+    SetJohto();
+    RunShuffle();
+    u32 seen = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
+    {
+        u32 id = RunBoss(i * RUN_STAGE_SIZE + 1);
+        EXPECT(RunIsJohtoBoss(id));
+        EXPECT_EQ(id, RunBoss((i + 1) * RUN_STAGE_SIZE));
+        EXPECT(!(seen & (1u << (id - JB_FIRST))));
+        seen |= 1u << (id - JB_FIRST);
+    }
+    EXPECT_EQ(JB_COUNT, 21);
+    for (u32 i = 0; i < ARRAY_COUNT(moves); i++)
+    {
+        u32 item = gRunOpponents[JB_FIRST + i].item;
+        EXPECT_EQ(GetItemTMHMMoveId(item), moves[i]);
+        EXPECT_EQ(GetTMHMMoveId(GetItemTMHMIndex(item)), moves[i]);
+    }
+    EXPECT_EQ(gRunOpponents[JB_SILVER].item, ITEM_FULL_RESTORE);
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_HM06), MOVE_WHIRLPOOL);
+    RUN.region = RUN_REGION_KANTO;
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM01), MOVE_FOCUS_PUNCH);
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_TM24), MOVE_THUNDERBOLT);
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_HM06), MOVE_ROCK_SMASH);
+}
+
+TEST("Johto bosses: all 21 rosters can fight and replay at each of the eight stages")
+{
+    u32 id = 0, floor = 0;
+    for (u32 i = JB_FIRST; i < JB_END; i++)
+        for (u32 j = RUN_STAGE_SIZE; j < RUN_GAUNTLET; j += RUN_STAGE_SIZE)
+            PARAMETRIZE { id = i; floor = j; }
+    SetJohto();
+    RUN.floor = floor;
+    RUN.seed = id * 0x41C64E6D + floor;
+    RUN.bosses[floor / RUN_STAGE_SIZE - 1] = id;
+    RunGenerateEnemy();
+    EXPECT_EQ(gRunOpponent, id);
+    EXPECT_EQ(RunPortrait(id, gRunTrainer), gRunOpponents[id].trainer);
+    EXPECT_EQ(GetTrainerTowerOpponentClass(), RunJohtoBossClass(id));
+    EXPECT(RunJohtoBossEnvironment(id) < BATTLE_ENVIRONMENT_COUNT);
+    struct RunRewards rewards = RunCalculateRewards((struct RunBonuses){});
+    EXPECT_EQ(rewards.evGain, 20);
+    EXPECT_EQ(rewards.baseMoney, 2 * (600 + 70 * floor));
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    EXPECT(count >= 2 && count <= PARTY_SIZE);
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    u32 explosive = 0;
+    for (u32 i = 0; i < count; i++)
+    {
+        struct Pokemon *mon = &party[i];
+        u32 species = GetMonData(mon, MON_DATA_SPECIES);
+        u32 level = GetMonData(mon, MON_DATA_LEVEL);
+        EXPECT(species && species <= SPECIES_CELEBI && gJohtoSpecies[species].pool != JOHTO_UNAVAILABLE);
+        EXPECT(level >= RunLevel(floor) && level <= RunLevel(floor) + 2);
+        EXPECT(GetMonData(mon, MON_DATA_MOVE1) != MOVE_NONE);
+        if (id == JB_KIMONO_GIRLS)
+        {
+            EXPECT(count <= 5);
+            EXPECT(RunStageAtLevel(species, 1) == SPECIES_EEVEE && species != SPECIES_EEVEE);
+            for (u32 j = 0; j < i; j++)
+                EXPECT(species != GetMonData(&party[j], MON_DATA_SPECIES));
+        }
+        else if (id == JB_RED_GYARADOS)
+        {
+            EXPECT_EQ(species, i ? SPECIES_MAGIKARP : SPECIES_GYARADOS);
+            if (!i)
+            {
+                EXPECT(GetMonData(mon, MON_DATA_IS_SHINY));
+                EXPECT_EQ(GetMonData(mon, MON_DATA_IVS), 0x3FFFFFFF);
+                EXPECT(GetMonData(mon, MON_DATA_HELD_ITEM) != ITEM_MYSTIC_WATER);
+            }
+        }
+        else
+        {
+            EXPECT_EQ(RunBossStageAtLevel(species, level), species);
+            if (!i)
+            {
+                u32 ace = id == JB_SILVER ? RunSilverStarter(RUN.seed) : gRunOpponents[id].pool[0];
+                EXPECT_EQ(species, RunBossStageAtLevel(ace, level));
+            }
+        }
+        for (u32 j = 0; j < MAX_MON_MOVES; j++)
+        {
+            u32 move = GetMonData(mon, MON_DATA_MOVE1 + j);
+            explosive += move == MOVE_SELF_DESTRUCT || move == MOVE_EXPLOSION;
+            if (move && !CanLearnTeachableMove(species, move))
+            {
+                const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
+                bool32 found = FALSE;
+                for (u32 k = 0; list[k].move != LEVEL_UP_MOVE_END && list[k].level <= level; k++)
+                    found |= list[k].move == move;
+                EXPECT(found);
+            }
+        }
+    }
+    EXPECT(explosive <= (id == JB_PETREL ? 1 + (RunLevel(floor) >= 35) : 0));
+    RUN.floor++;
+    RUN.phase = RUN_RECRUIT;
+    RunGenerateOffers();
+    for (u32 i = 0; i < 3; i++)
+    {
+        u32 species = GetMonData(&gRunOffers[i], MON_DATA_SPECIES);
+        EXPECT(species && species <= SPECIES_CELEBI);
+        if (id == JB_SUDOWOODO)
+        {
+            EXPECT_EQ(species, SPECIES_SUDOWOODO);
+            EXPECT_EQ(GetMonData(&gRunOffers[i], MON_DATA_HELD_ITEM), ITEM_HARD_STONE);
+        }
+        else if (id != JB_RED_GYARADOS)
+            for (u32 j = 0; j < i; j++)
+                EXPECT(species != GetMonData(&gRunOffers[j], MON_DATA_SPECIES));
+        if (i == 2)
+            break;
+        u32 index = i;
+        while (index < count && GetMonData(&party[index], MON_DATA_PERSONALITY) != GetMonData(&gRunOffers[i], MON_DATA_PERSONALITY))
+            index++;
+        EXPECT(index < count && (i || !index));
+        const u32 fields[] = {MON_DATA_SPECIES, MON_DATA_IVS, MON_DATA_IS_SHINY, MON_DATA_LEVEL,
+            MON_DATA_HELD_ITEM, MON_DATA_MOVE1, MON_DATA_MOVE2, MON_DATA_MOVE3, MON_DATA_MOVE4};
+        for (u32 j = 0; j < ARRAY_COUNT(fields); j++)
+            EXPECT_EQ(GetMonData(&party[index], fields[j]), GetMonData(&gRunOffers[i], fields[j]));
+    }
+}
+
+TEST("Johto bosses: setup and battle themes follow the seeded opponent")
+{
+    SetJohto();
+    for (u32 id = JB_FIRST; id < JB_END; id++)
+    {
+        RUN.bosses[0] = id;
+        RUN.floor = 1;
+        u32 theme = RunSetupMusic();
+        if (id == JB_SILVER)
+            EXPECT_EQ(theme, MUS_RG_VICTORY_ROAD);
+        else
+            EXPECT(theme >= MUS_HG_VIOLET && theme <= MUS_HG_ROUTE38);
+        RUN.floor = 3;
+        EXPECT_EQ(RunSetupMusic(), theme);
+        EXPECT_EQ(RunBattleMusic(id), id <= JB_KAREN ? MUS_RG_VS_GYM_LEADER
+                : id == JB_SUDOWOODO || id == JB_RED_GYARADOS ? MUS_RG_VS_WILD : MUS_RG_VS_TRAINER);
     }
 }

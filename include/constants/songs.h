@@ -547,6 +547,21 @@
 #define PH_NURSE_HELD               608
 #define PH_NURSE_SOLO               609
 
+#define MUS_HG_VIOLET               610
+#define MUS_HG_AZALEA               611
+#define MUS_HG_GOLDENROD            612
+#define MUS_HG_ECRUTEAK             613
+#define MUS_HG_CIANWOOD             614
+#define MUS_HG_LIGHTHOUSE           615
+#define MUS_HG_ICE_PATH             616
+#define MUS_HG_DRAGONS_DEN          617
+#define MUS_HG_POKEMON_LEAGUE       618
+#define MUS_HG_TEAM_ROCKET_HQ       619
+#define MUS_HG_BURNED_TOWER         620
+#define MUS_HG_DANCE_THEATER        621
+#define MUS_HG_NATIONAL_PARK        622
+#define MUS_HG_ROUTE38              623
+
 #define MUS_ROUTE118                0x7FFF  // Map is split into 2 music sections. controlled by GetCurrLocationDefaultMusic().
 
 #define MUS_NONE                    0xFFFF

@@ -14,6 +14,7 @@
 #include "data/run/boss_moves.h"
 #include "data/run/kanto_power.h"
 #include "data/run/johto_trainers.h"
+#include "data/run/johto_bosses.h"
 
 EWRAM_DATA u16 gRunTrainer = 0;
 EWRAM_DATA u8 gRunOpponent = 0;
@@ -362,6 +363,20 @@ void RunShuffle(void)
 {
     RUN.seed = Random32();
     sRandom = LocalRandomSeed(RUN.seed);
+    if (RunIsJohto())
+    {
+        u8 bag[JB_COUNT];
+        for (u32 i = 0; i < JB_COUNT; i++)
+            bag[i] = JB_FIRST + i;
+        for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
+        {
+            u32 j = UniformRoll(JB_COUNT - i);
+            RUN.bosses[i] = bag[j];
+            bag[j] = bag[JB_COUNT - i - 1];
+        }
+        RunSeedWild();
+        return;
+    }
     u8 bosses[] = {
         BROCK, MISTY, SURGE, ERIKA, KOGA, SABRINA, BLAINE, VIRIDIAN,
         ANNE, LORELEI, BRUNO, AGATHA, LANCE, KOICHI, SLEEPER, GHOST_BOSS,
@@ -489,7 +504,7 @@ static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
         }
         return;
     }
-    if (boss >= ACE_M)
+    if (boss >= ACE_M && boss <= FINAL_BOSS)
     {
         for (u32 i = 0; i < MAX_MON_MOVES; i++)
         {
@@ -507,7 +522,14 @@ static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
 
     const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
     enum { MAX_NATURAL = 32 };
-    u16 pool[MAX_NATURAL + 1 + ARRAY_COUNT(sBossMachines)];
+    static const struct { u16 move; u8 level; } johtoMachines[] = {
+        {MOVE_MUD_SLAP, 10}, {MOVE_FURY_CUTTER, 10}, {MOVE_ROCK_SMASH, 10},
+        {MOVE_SWIFT, 15}, {MOVE_ICY_WIND, 15}, {MOVE_HEADBUTT, 15},
+        {MOVE_CURSE, 15}, {MOVE_DRAGON_BREATH, 20}, {MOVE_FLY, 20},
+        {MOVE_FIRE_PUNCH, 25}, {MOVE_THUNDER_PUNCH, 25}, {MOVE_ICE_PUNCH, 25},
+        {MOVE_WATERFALL, 25}, {MOVE_DYNAMIC_PUNCH, 25}, {MOVE_RETURN, 30},
+    };
+    u16 pool[MAX_NATURAL + 1 + ARRAY_COUNT(sBossMachines) + ARRAY_COUNT(johtoMachines)];
     u32 count = 0;
     for (u32 i = 0; i < MAX_NATURAL && list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
         pool[count++] = list[i].move;
@@ -519,13 +541,20 @@ static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
         if (level >= sBossMachines[i].level && CanLearnTeachableMove(species, sBossMachines[i].move))
             pool[count++] = sBossMachines[i].move;
 
+    if (RunIsJohtoBoss(boss))
+        for (u32 i = 0; i < ARRAY_COUNT(johtoMachines); i++)
+            if (level >= johtoMachines[i].level && CanLearnTeachableMove(species, johtoMachines[i].move))
+                pool[count++] = johtoMachines[i].move;
+
     u32 attack = GetMonData(mon, MON_DATA_ATK);
     u32 spAttack = GetMonData(mon, MON_DATA_SPATK);
     u16 chosen[MAX_MON_MOVES] = {};
     u32 slots = 0, machines = 0, attacks = 0;
     // Even the strongest shuffled sets leave a slot for a natural move.
     u32 limit = level < 25 ? 1 : level < 40 ? 2 : 3;
-    if (boss < ARRAY_COUNT(sSignatureLevel) && sSignatureLevel[boss] && level >= sSignatureLevel[boss])
+    u32 signatureLevel = RunIsJohtoBoss(boss) ? sJohtoBossRules[boss - JB_FIRST].signatureLevel
+                         : boss < ARRAY_COUNT(sSignatureLevel) ? sSignatureLevel[boss] : 0;
+    if (signatureLevel && level >= signatureLevel)
     {
         u32 signature = GetItemTMHMMoveId(gRunOpponents[boss].item);
         if (CanLearnTeachableMove(species, signature))
@@ -545,8 +574,19 @@ static void SetBossMoves(struct Pokemon *mon, u32 species, u32 level, u32 boss)
             if (i >= natural && machines >= limit)
                 break;
             u32 score = BossMoveScore(move, species, attack, spAttack);
+            // Variable-power Present can score zero even though it is Delibird's only move.
+            if (RunIsJohtoBoss(boss) && move == MOVE_PRESENT)
+                score = 45;
             if (!score)
                 continue;
+            if (boss == JB_ARCHER && GetMovePower(move))
+                score += 20;
+            if (boss == JB_ARIANA && (InflictsMajorStatus(move) || move == MOVE_GIGA_DRAIN
+                || move == MOVE_SYNTHESIS || move == MOVE_MOONLIGHT))
+                score += 30;
+            if (boss == JB_PROTON && (move == MOVE_CONFUSE_RAY || move == MOVE_QUICK_ATTACK
+                || move == MOVE_BITE || move == MOVE_THUNDER_WAVE || move == MOVE_SUPERSONIC))
+                score += 30;
             bool32 damaging = GetMovePower(move) != 0;
             score += Roll(9) + (i < natural ? 8 : 0);
             if (damaging && !attacks)
@@ -734,6 +774,8 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
 {
     bool32 player = role == PLAYER_OFFER;
     u32 shiny = Roll(512) == 0;
+    if (!player && gRunOpponent == JB_RED_GYARADOS && species == SPECIES_GYARADOS)
+        shiny = TRUE;
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
     bool32 baby = RunIsJohto() && species <= SPECIES_CELEBI && gJohtoSpecies[species].babyNature;
@@ -1173,6 +1215,89 @@ static bool32 HasTrainerAttack(u32 species, u32 level)
     return FALSE;
 }
 
+u8 RunJohtoBossClass(u32 id)
+{
+    return sJohtoBossRules[id - JB_FIRST].trainerClass;
+}
+
+u8 RunJohtoBossEnvironment(u32 id)
+{
+    return sJohtoBossRules[id - JB_FIRST].environment;
+}
+
+// The rival's choice must survive retries and agree with his gauntlet team.
+u32 RunSilverStarter(u32 seed)
+{
+    static const u8 starters[] = {SPECIES_MEGANIUM, SPECIES_TYPHLOSION, SPECIES_FERALIGATR};
+    rng_value_t saved = sRandom;
+    sRandom = LocalRandomSeed(seed ^ 0x68A2ED39);
+    u32 starter = starters[UniformRoll(ARRAY_COUNT(starters))];
+    sRandom = saved;
+    return starter;
+}
+
+static u32 JohtoBossStage(u32 id, u32 target, u32 level)
+{
+    if (id == JB_KIMONO_GIRLS || (id == JB_RED_GYARADOS && target == SPECIES_GYARADOS))
+        return target;
+    return RunBossStageAtLevel(target, level);
+}
+
+// Distinct evolved branches count as different partners. At low levels the
+// three Hitmons collapse to a single Tyrogue, for example.
+static u32 BossPartnerKey(u32 id, u32 species)
+{
+    if (!RunIsJohtoBoss(id))
+        return RunStageAtLevel(species, 1);
+    // Split evolutions with different roles are separate recruitment options.
+    if (id == JB_KIMONO_GIRLS || id == JB_RED_GYARADOS || species == SPECIES_HITMONLEE
+        || species == SPECIES_HITMONCHAN || species == SPECIES_HITMONTOP || species == SPECIES_BELLOSSOM)
+        return species;
+    return RunStageAtLevel(species, 1);
+}
+
+static u32 OrderJohtoBoss(u8 *pool, const u8 *roster, u32 size, u32 level, u32 id)
+{
+    const struct JohtoBossRules *rules = &sJohtoBossRules[id - JB_FIRST];
+    u8 uses[SPECIES_CELEBI + 1] = {};
+    u8 weights[ARRAY_COUNT(rules->weights)];
+    u32 ace = id == JB_KIMONO_GIRLS ? UniformRoll(size) : 0;
+    pool[0] = roster[ace];
+    uses[BossPartnerKey(id, JohtoBossStage(id, pool[0], level + 2))]++;
+    u32 count = 1;
+    while (count < ARRAY_COUNT(gRunOpponents[0].pool))
+    {
+        u32 full = 0, focused = 0;
+        for (u32 i = 0; i < size; i++)
+        {
+            u32 key = BossPartnerKey(id, JohtoBossStage(id, roster[i], level));
+            u32 limit = key == rules->repeat ? rules->limit : 1;
+            u32 weight = rules->weights[i];
+            weights[i] = !weight || uses[key] >= limit ? 0 : max(1, weight / (1 + uses[key]));
+            full += weights[i];
+            if (gJohtoSpecies[roster[i]].pool == JOHTO_BOTH)
+                focused += weights[i];
+        }
+        if (!full)
+            break;
+        bool32 narrow = focused && Roll(2);
+        u32 roll = UniformRoll(narrow ? focused : full);
+        for (u32 i = 0; i < size; i++)
+        {
+            if (narrow && gJohtoSpecies[roster[i]].pool != JOHTO_BOTH)
+                continue;
+            if (roll < weights[i])
+            {
+                pool[count++] = roster[i];
+                uses[BossPartnerKey(id, JohtoBossStage(id, roster[i], level))]++;
+                break;
+            }
+            roll -= weights[i];
+        }
+    }
+    return count;
+}
+
 static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 level, bool32 boss)
 {
     // Grow from roughly two ordinary opponents to five. Bosses get an extra slot's worth.
@@ -1189,7 +1314,7 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
     // a support would overspend. Only cycle narrow pools after using every entry.
     for (u32 i = 0; count < limit && (needsAttack || spent * 10 < budget * 9); i++)
     {
-        if ((johto && i >= size) || (i % size == 0 && count < i))
+        if (((johto || RunIsJohtoBoss(gRunOpponent)) && i >= size) || (i % size == 0 && count < i))
             break;
         u32 lvl = level;
         if (boss)
@@ -1200,6 +1325,7 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
             lvl = max(5, lvl);
         }
         u32 species = johto ? JohtoTrainerStage(trainer, pool[i], lvl)
+                           : RunIsJohtoBoss(gRunOpponent) ? JohtoBossStage(gRunOpponent, pool[i], lvl)
                            : boss ? RunBossStageAtLevel(pool[i % size], lvl) : RunStageAtLevel(pool[i % size], lvl);
         if (!boss && count != 0 && PreviousStage(species) && Roll(5) == 0)
             species = PreviousStage(species);
@@ -1223,11 +1349,11 @@ static void BossOffers(u32 id, struct Pokemon *party, u32 count, const u8 *pool,
 {
     u32 level = RunLevel(RUN.floor);
     u32 ace = GetMonData(&party[0], MON_DATA_SPECIES);
-    u32 family = RunStageAtLevel(ace, 1);
+    u32 family = BossPartnerKey(id, ace);
     u8 candidates[PARTY_SIZE];
     u32 n = 0;
     for (u32 i = 1; i < count; i++)
-        if (RunStageAtLevel(GetMonData(&party[i], MON_DATA_SPECIES), 1) != family)
+        if (BossPartnerKey(id, GetMonData(&party[i], MON_DATA_SPECIES)) != family)
             candidates[n++] = i;
     u32 partner = n ? candidates[UniformRoll(n)] : 1 + UniformRoll(count - 1);
     gRunOffers[0] = party[0];
@@ -1241,7 +1367,11 @@ static void BossOffers(u32 id, struct Pokemon *party, u32 count, const u8 *pool,
 
     u32 other = GetMonData(&party[partner], MON_DATA_SPECIES);
     u32 third;
-    if (id == SLEEPER)
+    if (id == JB_SUDOWOODO)
+        third = SPECIES_SUDOWOODO;
+    else if (id == JB_RED_GYARADOS)
+        third = SPECIES_MAGIKARP;
+    else if (id == SLEEPER)
         third = SPECIES_SNORLAX;
     else if (id == GHOST_BOSS)
     {
@@ -1255,16 +1385,17 @@ static void BossOffers(u32 id, struct Pokemon *party, u32 count, const u8 *pool,
         n = 0;
         for (u32 i = 0; i < size; i++)
         {
-            u32 base = RunStageAtLevel(pool[i], 1);
-            if (base != family && base != RunStageAtLevel(other, 1))
-                choices[n++] = pool[i];
+            u32 target = id == JB_KIMONO_GIRLS ? pool[i] : RunStageAtLevel(pool[i], level);
+            u32 base = BossPartnerKey(id, target);
+            if (base != family && base != BossPartnerKey(id, other))
+                choices[n++] = target;
         }
-        third = RunStageAtLevel(choices[UniformRoll(n)], level);
+        third = choices[UniformRoll(n)];
     }
     Generate(&gRunOffers[2], third, level, PLAYER_OFFER, FALSE, NULL);
-    if (id == SLEEPER)
+    if (id == SLEEPER || id == JB_SUDOWOODO)
     {
-        u16 item = ITEM_LEFTOVERS;
+        u16 item = id == SLEEPER ? ITEM_LEFTOVERS : ITEM_HARD_STONE;
         SetMonData(&gRunOffers[2], MON_DATA_HELD_ITEM, &item);
     }
 }
@@ -1377,10 +1508,13 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         else if (id == BLUE_SILPH)
             size = 5;
     }
+    if (id == JB_SILVER)
+        pool[0] = RunSilverStarter(RUN.seed);
     u8 roster[ARRAY_COUNT(enc->pool)];
     memcpy(roster, pool, sizeof(roster));
     u32 rosterSize = size;
-    size = OrderFamilies(pool, size, id);
+    size = RunIsJohtoBoss(id) ? OrderJohtoBoss(pool, roster, size, level, id)
+                             : OrderFamilies(pool, size, id);
     struct EnemyPick team[PARTY_SIZE];
     if (floor >= RUN_GAUNTLET)
     {
@@ -1412,24 +1546,55 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
     {
         bool32 hasPartner = FALSE;
         for (u32 i = 1; i < count; i++)
-            if (id == SLEEPER || RunStageAtLevel(team[i].species, 1) != RunStageAtLevel(team[0].species, 1))
+            if (id == SLEEPER || id == JB_SUDOWOODO
+                || BossPartnerKey(id, team[i].species) != BossPartnerKey(id, team[0].species))
                 hasPartner = TRUE;
         if (!hasPartner)
         {
             // Replace a duplicate if the team consists entirely of the ace family.
             count = max(2, count);
-            team[count - 1] = (struct EnemyPick){RunBossStageAtLevel(roster[id == SLEEPER ? 0 : 1], level), level};
+            u32 partner = roster[id == SLEEPER ? 0 : 1];
+            if (RunIsJohtoBoss(id))
+            {
+                partner = pool[1];
+                for (u32 i = 1; i < size; i++)
+                    if (BossPartnerKey(id, JohtoBossStage(id, pool[i], level)) != BossPartnerKey(id, team[0].species))
+                    {
+                        partner = pool[i];
+                        break;
+                    }
+            }
+            team[count - 1] = (struct EnemyPick){JohtoBossStage(id, partner, level), level};
         }
     }
 
+    u32 explosiveSlots = level < 35 ? 1 : 2;
     bool32 strong = boss || count <= 2 + (level > 25) + (level > 54);
     for (u32 i = 0; i < count; i++)
     {
         u32 species = team[i].species, lvl = team[i].level;
         struct Pokemon *mon = &party[i];
         Generate(mon, species, lvl, replay ? BOSS_REPLAY : ENEMY_MON, strong, NULL);
+        if (id == JB_PETREL && explosiveSlots && Roll(2))
+        {
+            const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
+            u32 move = MOVE_NONE;
+            for (u32 j = 0; list[j].move != LEVEL_UP_MOVE_END && list[j].level <= lvl; j++)
+                if (list[j].move == MOVE_SELF_DESTRUCT || list[j].move == MOVE_EXPLOSION)
+                    move = list[j].move;
+            if (move)
+            {
+                u32 slot = 0;
+                while (slot < MAX_MON_MOVES - 1 && GetMonData(mon, MON_DATA_MOVE1 + slot))
+                    slot++;
+                SetMonMoveSlot(mon, move, slot);
+                explosiveSlots--;
+            }
+        }
         u16 item = ITEM_NONE;
-        if (id == SLEEPER)
+        if (id == JB_SUDOWOODO)
+            item = ITEM_HARD_STONE;
+        else if (id == SLEEPER)
             item = ITEM_LEFTOVERS;
         else if (id == GHOST_BOSS && i == 0)
             item = ITEM_THICK_CLUB;

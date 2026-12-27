@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run_johto.h"
 #include "data.h"
 #include "main.h"
 #include "battle.h"
@@ -768,6 +769,8 @@ enum BattleEnvironments BattleSetup_GetEnvironmentId(void)
     u16 tileBehavior;
     s16 x, y;
 
+    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && RunIsJohtoBoss(gRunOpponent))
+        return RunJohtoBossEnvironment(gRunOpponent);
     if (ShouldUseFishingEnvironmentInBattle())
         GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
     else

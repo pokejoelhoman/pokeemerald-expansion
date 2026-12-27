@@ -1,5 +1,6 @@
 #include "global.h"
 #include "run_johto.h"
+#include "move.h"
 #include "item.h"
 #include "berry.h"
 #include "pokeball.h"
@@ -856,8 +857,77 @@ u32 GetItemHoldEffectParam(enum Item itemId)
     return gItemsInfo[SanitizeItemId(itemId)].holdEffectParam;
 }
 
+enum Move GetJohtoMachineMove(enum Item item)
+{
+    static const u16 machines[] = {
+        [ITEM_TM01 - ITEM_TM01] = MOVE_DYNAMIC_PUNCH,
+        [ITEM_TM02 - ITEM_TM01] = MOVE_HEADBUTT,
+        [ITEM_TM03 - ITEM_TM01] = MOVE_CURSE,
+        [ITEM_TM04 - ITEM_TM01] = MOVE_ROLLOUT,
+        [ITEM_TM05 - ITEM_TM01] = MOVE_ROAR,
+        [ITEM_TM06 - ITEM_TM01] = MOVE_TOXIC,
+        [ITEM_TM07 - ITEM_TM01] = MOVE_ZAP_CANNON,
+        [ITEM_TM08 - ITEM_TM01] = MOVE_ROCK_SMASH,
+        [ITEM_TM09 - ITEM_TM01] = MOVE_PSYCH_UP,
+        [ITEM_TM10 - ITEM_TM01] = MOVE_HIDDEN_POWER,
+        [ITEM_TM11 - ITEM_TM01] = MOVE_SUNNY_DAY,
+        [ITEM_TM12 - ITEM_TM01] = MOVE_SWEET_SCENT,
+        [ITEM_TM13 - ITEM_TM01] = MOVE_SNORE,
+        [ITEM_TM14 - ITEM_TM01] = MOVE_BLIZZARD,
+        [ITEM_TM15 - ITEM_TM01] = MOVE_HYPER_BEAM,
+        [ITEM_TM16 - ITEM_TM01] = MOVE_ICY_WIND,
+        [ITEM_TM17 - ITEM_TM01] = MOVE_PROTECT,
+        [ITEM_TM18 - ITEM_TM01] = MOVE_RAIN_DANCE,
+        [ITEM_TM19 - ITEM_TM01] = MOVE_GIGA_DRAIN,
+        [ITEM_TM20 - ITEM_TM01] = MOVE_ENDURE,
+        [ITEM_TM21 - ITEM_TM01] = MOVE_FRUSTRATION,
+        [ITEM_TM22 - ITEM_TM01] = MOVE_SOLAR_BEAM,
+        [ITEM_TM23 - ITEM_TM01] = MOVE_IRON_TAIL,
+        [ITEM_TM24 - ITEM_TM01] = MOVE_DRAGON_BREATH,
+        [ITEM_TM25 - ITEM_TM01] = MOVE_THUNDER,
+        [ITEM_TM26 - ITEM_TM01] = MOVE_EARTHQUAKE,
+        [ITEM_TM27 - ITEM_TM01] = MOVE_RETURN,
+        [ITEM_TM28 - ITEM_TM01] = MOVE_DIG,
+        [ITEM_TM29 - ITEM_TM01] = MOVE_PSYCHIC,
+        [ITEM_TM30 - ITEM_TM01] = MOVE_SHADOW_BALL,
+        [ITEM_TM31 - ITEM_TM01] = MOVE_MUD_SLAP,
+        [ITEM_TM32 - ITEM_TM01] = MOVE_DOUBLE_TEAM,
+        [ITEM_TM33 - ITEM_TM01] = MOVE_ICE_PUNCH,
+        [ITEM_TM34 - ITEM_TM01] = MOVE_SWAGGER,
+        [ITEM_TM35 - ITEM_TM01] = MOVE_SLEEP_TALK,
+        [ITEM_TM36 - ITEM_TM01] = MOVE_SLUDGE_BOMB,
+        [ITEM_TM37 - ITEM_TM01] = MOVE_SANDSTORM,
+        [ITEM_TM38 - ITEM_TM01] = MOVE_FIRE_BLAST,
+        [ITEM_TM39 - ITEM_TM01] = MOVE_SWIFT,
+        [ITEM_TM40 - ITEM_TM01] = MOVE_DEFENSE_CURL,
+        [ITEM_TM41 - ITEM_TM01] = MOVE_THUNDER_PUNCH,
+        [ITEM_TM42 - ITEM_TM01] = MOVE_DREAM_EATER,
+        [ITEM_TM43 - ITEM_TM01] = MOVE_DETECT,
+        [ITEM_TM44 - ITEM_TM01] = MOVE_REST,
+        [ITEM_TM45 - ITEM_TM01] = MOVE_ATTRACT,
+        [ITEM_TM46 - ITEM_TM01] = MOVE_THIEF,
+        [ITEM_TM47 - ITEM_TM01] = MOVE_STEEL_WING,
+        [ITEM_TM48 - ITEM_TM01] = MOVE_FIRE_PUNCH,
+        [ITEM_TM49 - ITEM_TM01] = MOVE_FURY_CUTTER,
+        [ITEM_TM50 - ITEM_TM01] = MOVE_NIGHTMARE,
+        [ITEM_HM01 - ITEM_TM01] = MOVE_CUT,
+        [ITEM_HM02 - ITEM_TM01] = MOVE_FLY,
+        [ITEM_HM03 - ITEM_TM01] = MOVE_SURF,
+        [ITEM_HM04 - ITEM_TM01] = MOVE_STRENGTH,
+        [ITEM_HM05 - ITEM_TM01] = MOVE_FLASH,
+        [ITEM_HM06 - ITEM_TM01] = MOVE_WHIRLPOOL,
+        [ITEM_HM07 - ITEM_TM01] = MOVE_WATERFALL,
+    };
+    if (!RunIsJohto() || item < ITEM_TM01 || item > ITEM_HM07)
+        return MOVE_NONE;
+    return machines[item - ITEM_TM01];
+}
+
 const u8 *GetItemDescription(enum Item itemId)
 {
+    enum Move move = GetJohtoMachineMove(itemId);
+    if (move != MOVE_NONE)
+        return GetMoveDescription(move);
     return gItemsInfo[SanitizeItemId(itemId)].description;
 }
 

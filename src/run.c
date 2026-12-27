@@ -144,6 +144,33 @@ u16 RunSetupMusic(void)
         [FINAL_BOSS] = MAP_CERULEAN_CAVE_B1F,
     };
     u32 boss = RunBoss(RUN.floor);
+    if (RunIsJohtoBoss(boss))
+    {
+        static const u16 locationsJohto[JB_COUNT] = {
+            [JB_FALKNER - JB_FIRST] = MUS_HG_VIOLET,
+            [JB_BUGSY - JB_FIRST] = MUS_HG_AZALEA,
+            [JB_WHITNEY - JB_FIRST] = MUS_HG_GOLDENROD,
+            [JB_MORTY - JB_FIRST] = MUS_HG_ECRUTEAK,
+            [JB_CHUCK - JB_FIRST] = MUS_HG_CIANWOOD,
+            [JB_JASMINE - JB_FIRST] = MUS_HG_LIGHTHOUSE,
+            [JB_PRYCE - JB_FIRST] = MUS_HG_ICE_PATH,
+            [JB_CLAIR - JB_FIRST] = MUS_HG_DRAGONS_DEN,
+            [JB_WILL - JB_FIRST] = MUS_HG_POKEMON_LEAGUE,
+            [JB_KOGA - JB_FIRST] = MUS_HG_POKEMON_LEAGUE,
+            [JB_BRUNO - JB_FIRST] = MUS_HG_POKEMON_LEAGUE,
+            [JB_KAREN - JB_FIRST] = MUS_HG_POKEMON_LEAGUE,
+            [JB_ARCHER - JB_FIRST] = MUS_HG_TEAM_ROCKET_HQ,
+            [JB_ARIANA - JB_FIRST] = MUS_HG_TEAM_ROCKET_HQ,
+            [JB_PROTON - JB_FIRST] = MUS_HG_TEAM_ROCKET_HQ,
+            [JB_PETREL - JB_FIRST] = MUS_HG_TEAM_ROCKET_HQ,
+            [JB_EUSINE - JB_FIRST] = MUS_HG_BURNED_TOWER,
+            [JB_KIMONO_GIRLS - JB_FIRST] = MUS_HG_DANCE_THEATER,
+            [JB_SUDOWOODO - JB_FIRST] = MUS_HG_NATIONAL_PARK,
+            [JB_RED_GYARADOS - JB_FIRST] = MUS_HG_ROUTE38,
+            [JB_SILVER - JB_FIRST] = MUS_RG_VICTORY_ROAD,
+        };
+        return locationsJohto[boss - JB_FIRST];
+    }
     u16 map = boss >= BROCK && boss < ARRAY_COUNT(locations) ? locations[boss] : MAP_TRAINER_TOWER_1F;
     return Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(map), MAP_NUM(map))->music;
 }
@@ -167,10 +194,13 @@ u16 RunMenuMusic(void)
 
 u16 RunBattleMusic(u32 opponent)
 {
+    if (opponent >= JB_FALKNER && opponent <= JB_KAREN)
+        return MUS_RG_VS_GYM_LEADER;
     if ((opponent >= BROCK && opponent <= VIRIDIAN) || (opponent >= LORELEI && opponent <= LANCE))
         return MUS_RG_VS_GYM_LEADER;
     switch (opponent)
     {
+    case JB_SUDOWOODO: case JB_RED_GYARADOS:
     case SLEEPER: case GHOST_BOSS: return MUS_RG_VS_WILD;
     case BIRDS: return MUS_RG_VS_LEGEND;
     case CHAMPION: return MUS_RG_VS_CHAMPION;

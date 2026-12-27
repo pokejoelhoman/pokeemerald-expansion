@@ -40,6 +40,7 @@ const struct Encounter gRunOpponents[] =
     ENTRY(BIRDS,"Legendary birds",BIRD_KEEPER_SEBASTIAN,SPATK,FULL_RESTORE,144,145,146),
     ENTRY(CHAMPION,"Champion Blue",CHAMPION_FIRST_SQUIRTLE,SPEED,FULL_RESTORE,18,65,112,59,103,9),
     ENTRY(FINAL_BOSS,"Mewtwo",SCIENTIST_TED,SPATK,MASTER_BALL,150),
+    #include "johto_rosters.h"
 };
 #undef ENTRY
 

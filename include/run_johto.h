@@ -91,4 +91,41 @@ static inline bool32 RunIsJohtoTrainer(u32 id)
 extern const struct JohtoTrainer gJohtoTrainers[JT_COUNT];
 u32 RunJohtoTrainerAt(u32 seed, u32 floor);
 
+enum JohtoBoss
+{
+    JB_FIRST = JOHTO_TRAINER_BASE + JT_COUNT,
+    JB_FALKNER = JB_FIRST,
+    JB_BUGSY,
+    JB_WHITNEY,
+    JB_MORTY,
+    JB_CHUCK,
+    JB_JASMINE,
+    JB_PRYCE,
+    JB_CLAIR,
+    JB_WILL,
+    JB_KOGA,
+    JB_BRUNO,
+    JB_KAREN,
+    JB_ARCHER,
+    JB_ARIANA,
+    JB_PROTON,
+    JB_PETREL,
+    JB_EUSINE,
+    JB_KIMONO_GIRLS,
+    JB_SUDOWOODO,
+    JB_RED_GYARADOS,
+    JB_SILVER,
+    JB_END,
+    JB_COUNT = JB_END - JB_FIRST,
+};
+
+static inline bool32 RunIsJohtoBoss(u32 id)
+{
+    return id >= JB_FIRST && id < JB_END;
+}
+
+u32 RunSilverStarter(u32 seed);
+u8 RunJohtoBossClass(u32 id);
+u8 RunJohtoBossEnvironment(u32 id);
+
 #endif

@@ -374,6 +374,8 @@ u8 GetTrainerTowerOpponentClass(void)
     case SPECIAL_NONE: break;
     default: return TRAINER_CLASS_BOSS_FRLG;
     }
+    if (RunIsJohtoBoss(gRunOpponent))
+        return RunJohtoBossClass(gRunOpponent);
     if (RunIsJohtoTrainer(gRunOpponent))
         return gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].trainerClass;
     if (gRunOpponent == SLEEPER || gRunOpponent == GHOST_BOSS || gRunOpponent == BIRDS || gRunOpponent == FINAL_BOSS)
@@ -411,6 +413,8 @@ u8 GetTrainerTowerTrainerFrontSpriteId(void)
 
 u8 RunPortrait(u32 opponent, u32 trainer)
 {
+    if (RunIsJohtoBoss(opponent))
+        return gRunOpponents[opponent].trainer;
     if (RunIsJohtoTrainer(opponent))
         return gJohtoTrainers[opponent - JOHTO_TRAINER_BASE].variants[trainer].portrait;
     switch (opponent)

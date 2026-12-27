@@ -131,8 +131,13 @@ static inline enum TMHMIndex GetItemTMHMIndex(enum Item item)
     }
 }
 
+enum Move GetJohtoMachineMove(enum Item item);
+
 static inline enum Move GetItemTMHMMoveId(enum Item item)
 {
+    enum Move regional = GetJohtoMachineMove(item);
+    if (regional != MOVE_NONE)
+        return regional;
     switch (item)
     {
     /* Expands to:
@@ -179,7 +184,7 @@ static inline enum Item GetTMHMItemId(enum TMHMIndex index)
 
 static inline enum Move GetTMHMMoveId(enum TMHMIndex index)
 {
-    return gTMHMItemMoveIds[index].moveId;
+    return GetItemTMHMMoveId(GetTMHMItemId(index));
 }
 
 #define GET_BERRY_ID(_berry) case ITEM_##_berry##_BERRY: return BERRY_ID_##_berry;

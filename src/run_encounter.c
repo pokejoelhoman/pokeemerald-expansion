@@ -245,6 +245,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_ADAMANT, .item = ITEM_SILK_SCARF,
         .moves = {MOVE_ROLLOUT, MOVE_ATTRACT, MOVE_MILK_DRINK, MOVE_BODY_SLAM},
     },
+    [SPECIAL_SHUCKIE] = {
+        .species = SPECIES_SHUCKLE_SHUCKIE, .nickname = COMPOUND_STRING("Shuckie"), .floor = 14,
+        .nature = NATURE_BRAVE, .item = ITEM_LEFTOVERS,
+        .moves = {MOVE_GYRO_BALL, MOVE_ROCK_SLIDE, MOVE_EARTHQUAKE, MOVE_PROTECT},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

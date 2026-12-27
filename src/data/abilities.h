@@ -2631,6 +2631,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Uses Defense Curl on entry."),
         .aiRating = 7,
     },
+    [ABILITY_DONT_MESS] =
+    {
+        .name = _("Don't Mess"),
+        .description = COMPOUND_STRING("Swaps Attack and Defense on entry."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

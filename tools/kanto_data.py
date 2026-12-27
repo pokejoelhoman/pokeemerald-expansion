@@ -100,6 +100,7 @@ variants.update({
     'NOCTOWL_HOUDINI': ('MESMERIZE', None),
     'STANTLER_RUDOLPH': ('REINDEER_GAMES', None),
     'MILTANK_MILKSHAKE': ('ROLL_MODEL', None),
+    'SHUCKLE_SHUCKIE': ('DONT_MESS', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

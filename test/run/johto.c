@@ -1186,3 +1186,22 @@ SINGLE_BATTLE_TEST("Johto specials: Milkshake enters curled and powers up the fi
         EXPECT_GT(results[1].damage, results[0].damage);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Shuckie swaps its actual stats on every entry")
+{
+    GIVEN {
+        PLAYER(SPECIES_SHUCKLE_SHUCKIE) { Attack(21); Defense(233); }
+        PLAYER(SPECIES_RATTATA);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { SWITCH(player, 1); }
+        TURN { SWITCH(player, 0); }
+    } SCENE {
+        ABILITY_POPUP(player, ABILITY_DONT_MESS);
+        ABILITY_POPUP(player, ABILITY_DONT_MESS);
+    } THEN {
+        EXPECT(player->volatiles.powerTrick);
+        EXPECT_EQ(player->attack, 233);
+        EXPECT_EQ(player->defense, 21);
+    }
+}

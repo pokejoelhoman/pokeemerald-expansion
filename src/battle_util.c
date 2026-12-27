@@ -3266,6 +3266,17 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 effect++;
             }
             break;
+        case ABILITY_DONT_MESS:
+            if (shouldAbilityTrigger && !gBattleMons[battler].volatiles.powerTrick)
+            {
+                u32 temp;
+                gBattleMons[battler].volatiles.powerTrick = TRUE;
+                SWAP(gBattleMons[battler].attack, gBattleMons[battler].defense, temp);
+                gBattlerAbility = battler;
+                BattleScriptCall(BattleScript_AbilityPopUp);
+                effect++;
+            }
+            break;
         case ABILITY_CHAMPION:
             if (shouldAbilityTrigger && !gBattleMons[battler].volatiles.criticalHitBoost)
             {

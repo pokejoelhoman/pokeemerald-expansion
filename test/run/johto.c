@@ -1110,3 +1110,23 @@ SINGLE_BATTLE_TEST("Johto specials: Picasso outspeeds a faster Dark foe with Spo
         NOT ANIMATION(ANIM_TYPE_MOVE, MOVE_TACKLE, opponent);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Sap Drain restores half the damage and Sap Sipper absorbs Grass")
+{
+    s16 damage, healing;
+    GIVEN {
+        PLAYER(SPECIES_HERACROSS_SAPLING) { MaxHP(500); HP(100); }
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_SAP_DRAIN); MOVE(opponent, MOVE_ABSORB); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &damage);
+        HP_BAR(player, captureDamage: &healing);
+        ABILITY_POPUP(player, ABILITY_SAP_SIPPER);
+    } THEN {
+        EXPECT_EQ(GetMovePower(MOVE_SAP_DRAIN), 80);
+        EXPECT_EQ(GetMovePower(MOVE_LEECH_LIFE), 20);
+        EXPECT_EQ(-healing, damage / 2);
+        EXPECT_EQ(player->statStages[STAT_ATK], DEFAULT_STAT_STAGE + 1);
+    }
+}

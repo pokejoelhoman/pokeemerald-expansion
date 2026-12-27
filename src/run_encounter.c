@@ -225,6 +225,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_TIMID, .item = ITEM_LEFTOVERS, .shiny = TRUE,
         .moves = {MOVE_SPORE, MOVE_STEALTH_ROCK, MOVE_SPIKES, MOVE_STICKY_WEB},
     },
+    [SPECIAL_SAPLING] = {
+        .species = SPECIES_HERACROSS_SAPLING, .nickname = COMPOUND_STRING("Sapling"), .floor = 11,
+        .nature = NATURE_JOLLY, .item = ITEM_SILVER_POWDER,
+        .moves = {MOVE_MEGAHORN, MOVE_BRICK_BREAK, MOVE_ROCK_SLIDE, MOVE_SAP_DRAIN},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

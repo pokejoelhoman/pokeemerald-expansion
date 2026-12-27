@@ -757,6 +757,9 @@ static u32 WildNature(u32 species)
             return gJohtoSpecies[species].babyNature - 1;
         switch (species)
         {
+        case SPECIES_ENTEI:
+            return NATURE_HARDY;
+        case SPECIES_RAIKOU: case SPECIES_SUICUNE:
         case SPECIES_ESPEON: case SPECIES_PIKACHU: case SPECIES_RAICHU:
         case SPECIES_JYNX: case SPECIES_ELECTABUZZ: case SPECIES_MAGMAR:
         case SPECIES_SLOWKING: case SPECIES_CHIKORITA: case SPECIES_BAYLEEF:
@@ -831,7 +834,7 @@ enum GenerationRole { ENEMY_MON, PLAYER_OFFER, BOSS_REPLAY };
 static void Generate(struct Pokemon *mon, u32 species, u32 level, enum GenerationRole role, bool32 strong, const struct OakPartner *oak)
 {
     bool32 player = role == PLAYER_OFFER;
-    u32 shiny = Roll(512) == 0;
+    u32 shiny = player && species == RunBeastSpecies() ? RUN.beastShiny : Roll(512) == 0;
     if (!player && gRunOpponent == JB_RED_GYARADOS && species == SPECIES_GYARADOS)
         shiny = TRUE;
     u32 pid = Roll(65536) << 16;
@@ -985,6 +988,53 @@ static void GenerateSpecial(struct Pokemon *mon, const struct RunSpecialData *da
 
 static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay);
 
+static void ImproveWildIVs(struct Pokemon *mon)
+{
+    // Fold the original five-bit roll into 16..31, then keep the better
+    // of two independent rolls. A shiny's perfect 31 can never decrease.
+    for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
+    {
+        u32 first = GetMonData(mon, field) | 16;
+        u32 second = 16 + Roll(16);
+        u32 iv = max(first, second);
+        SetMonData(mon, field, &iv);
+    }
+    CalculateMonStats(mon);
+    u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
+    SetMonData(mon, MON_DATA_HP, &hp);
+}
+
+// The first two sightings never take a turn. Only build the recruitable
+// moveset at the final encounter, using its floor seed again on recruitment.
+static void GenerateBeast(struct Pokemon *mon, u32 level, u32 appearance)
+{
+    u32 species = RunBeastSpecies();
+    if (appearance < 3)
+    {
+        u32 shiny = RUN.beastShiny;
+        CreateMon(mon, species, level, RUN.seed, OTID_STRUCT_PLAYER_ID);
+        SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
+        return;
+    }
+
+    Generate(mon, species, level, PLAYER_OFFER, FALSE, NULL);
+    ImproveWildIVs(mon);
+    SetMonMoveSlot(mon, MOVE_BITE, 1);
+    if (species == SPECIES_SUICUNE)
+    {
+        SetMonMoveSlot(mon, MOVE_SURF, 0);
+        SetMonMoveSlot(mon, MOVE_ICE_BEAM, 2);
+        SetMonMoveSlot(mon, Roll(2) ? MOVE_RAIN_DANCE : MOVE_PROTECT, 3);
+    }
+    else
+    {
+        bool32 fire = species == SPECIES_ENTEI;
+        SetMonMoveSlot(mon, fire ? MOVE_FLAMETHROWER : MOVE_THUNDERBOLT, 0);
+        SetMonMoveSlot(mon, Roll(2) ? MOVE_DIG : MOVE_IRON_TAIL, 2);
+        SetMonMoveSlot(mon, fire ? MOVE_SUNNY_DAY : level >= 51 ? MOVE_REFLECT : MOVE_PROTECT, 3);
+    }
+}
+
 void RunGenerateOffers(void)
 {
     static const u16 boosts[] = {
@@ -1014,6 +1064,12 @@ void RunGenerateOffers(void)
         if (special == SPECIAL_CLONES)
             for (u32 i = 0; i < ARRAY_COUNT(sOtherClones); i++)
                 GenerateSpecial(&gRunOffers[i + 1], &sOtherClones[i], level);
+        return;
+    }
+    u32 appearance = RunBeastAppearance();
+    if (appearance)
+    {
+        GenerateBeast(&gRunOffers[0], level, appearance);
         return;
     }
     if (RUN.phase == RUN_RECRUIT && RUN.floor > 1 && (RUN.floor - 1) % RUN_STAGE_SIZE == 0)
@@ -1085,19 +1141,7 @@ void RunGenerateOffers(void)
     }
     if (wild)
     {
-        // Fold the original five-bit roll into 16..31, then keep the better
-        // of two independent rolls. A shiny's perfect 31 can never decrease.
-        struct Pokemon *mon = &gRunOffers[0];
-        for (u32 field = MON_DATA_HP_IV; field <= MON_DATA_SPDEF_IV; field++)
-        {
-            u32 first = GetMonData(mon, field) | 16;
-            u32 second = 16 + Roll(16);
-            u32 iv = max(first, second);
-            SetMonData(mon, field, &iv);
-        }
-        CalculateMonStats(mon);
-        u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
-        SetMonData(mon, MON_DATA_HP, &hp);
+        ImproveWildIVs(&gRunOffers[0]);
         return;
     }
     gRunBerry = berries[Roll(ARRAY_COUNT(berries))];

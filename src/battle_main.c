@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run_johto.h"
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_ai_main.h"
@@ -3353,6 +3354,16 @@ static void DoBattleIntro(void)
         }
         break;
     case BATTLE_INTRO_STATE_PRINT_PLAYER_SEND_OUT_TEXT:
+        // Resolve a roaming sighting before any player send-out or entry abilities.
+        if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && !IsTrainerBattle() && RunBeastFlees())
+        {
+            if (gBattleControllerExecFlags)
+                return;
+            gBattlerAttacker = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+            gBattleOutcome = B_OUTCOME_MON_FLED;
+            HandleEndTurn_MonFled();
+            return;
+        }
         if (!HasAnyBattleFlags(BATTLE_TYPE_SAFARI))
         {
             if (HasAnyBattleFlags(BATTLE_TYPE_RECORDED_LINK) && !HasAnyBattleFlags(BATTLE_TYPE_RECORDED_IS_MASTER))

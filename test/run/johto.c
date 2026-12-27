@@ -878,3 +878,44 @@ TEST("Johto roaming: shiny beast and special can coexist without affecting Kanto
     EXPECT_EQ((u32)RUN.specialStage, 0);
     EXPECT_EQ((u32)RUN.beastShiny, 0);
 }
+
+TEST("Johto roaming: two escapes then one exact recruit with battle moves and stable shininess")
+{
+    const u16 attacks[] = {MOVE_THUNDERBOLT, MOVE_FLAMETHROWER, MOVE_SURF};
+    for (u32 i = 0; i < 6; i++)
+    {
+        SetJohto();
+        RUN.seed = 43 + i;
+        RUN.beast = 1 + i % 3;
+        RUN.beastSlots = 0x83;
+        RUN.beastShiny = i >= 3;
+        RUN.phase = RUN_WILD;
+        struct Pokemon *foe = &gParties[B_TRAINER_OPPONENT_A][0];
+        for (u32 sighting = 1; sighting <= 3; sighting++)
+        {
+            RUN.floor = sighting == 1 ? 2 : sighting == 2 ? 5 : 23;
+            RunGenerateWild();
+            EXPECT_EQ(RunBeastAppearance(), sighting);
+            EXPECT_EQ(RunBeastFlees(), sighting < 3);
+            EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), SPECIES_RAIKOU + i % 3);
+            EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(RUN.floor));
+            EXPECT_EQ(GetMonData(foe, MON_DATA_IS_SHINY), i >= 3);
+        }
+        RUN.phase = RUN_WILD_RECRUIT;
+        RunGenerateOffers();
+        struct Pokemon *offer = &gRunOffers[0];
+        EXPECT_EQ(GetMonData(offer, MON_DATA_MOVE1), attacks[i % 3]);
+        EXPECT_EQ(GetMonData(offer, MON_DATA_HELD_ITEM), ITEM_NONE);
+        EXPECT_EQ(GetMonData(offer, MON_DATA_IVS), GetMonData(foe, MON_DATA_IVS));
+        EXPECT_EQ(GetMonData(offer, MON_DATA_PERSONALITY), GetMonData(foe, MON_DATA_PERSONALITY));
+        EXPECT_EQ(GetMonData(offer, MON_DATA_IS_SHINY), i >= 3);
+        for (u32 f = MON_DATA_HP_IV; f <= MON_DATA_SPDEF_IV; f++)
+            EXPECT(GetMonData(offer, f) >= (i >= 3 ? 31 : 16));
+        for (u32 f = MON_DATA_MOVE1; f <= MON_DATA_MOVE4; f++)
+        {
+            u32 move = GetMonData(offer, f);
+            EXPECT(move != MOVE_NONE && move != MOVE_ROAR);
+            EXPECT_EQ(move, GetMonData(foe, f));
+        }
+    }
+}

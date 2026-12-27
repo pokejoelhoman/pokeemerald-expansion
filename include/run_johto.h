@@ -146,4 +146,10 @@ u32 RunJohtoLeaderAt(u32 seed, u32 slot);
 u32 RunBeastAppearance(void);
 u32 RunBeastSpecies(void);
 
+static inline bool32 RunBeastFlees(void)
+{
+    u32 appearance = RunBeastAppearance();
+    return appearance == 1 || appearance == 2;
+}
+
 #endif

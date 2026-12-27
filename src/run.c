@@ -86,7 +86,13 @@ static const struct RunRegionConfig sRegions[RUN_REGION_COUNT] = {
         .lab = MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB,
         .x = 6, .y = 6,
     },
-    [RUN_REGION_JOHTO] = {.name = T("Johto"), .heading = T("{COLOR BLUE}JOHTO")},
+    [RUN_REGION_JOHTO] = {
+        .name = T("Johto"),
+        .heading = T("{COLOR BLUE}JOHTO"),
+        // Use a valid recruitment warp for testing until Elm's lab is connected.
+        .lab = MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB,
+        .x = 6, .y = 6,
+    },
 };
 
 bool32 RunRegionEnabled(u32 region)
@@ -454,6 +460,12 @@ void RunBattleReturn(void)
     {
         FlagClear(WE_FLAG_NO_RUNNING);
         FlagClear(WE_FLAG_NO_CATCHING);
+        if (gBattleOutcome == B_OUTCOME_MON_FLED && RunBeastFlees())
+        {
+            Go(SAVE_PREP);
+            SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
+            return;
+        }
         if (gBattleOutcome == B_OUTCOME_WON)
         {
             HealPlayerParty();

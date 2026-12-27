@@ -769,6 +769,8 @@ enum BattleEnvironments BattleSetup_GetEnvironmentId(void)
     u16 tileBehavior;
     s16 x, y;
 
+    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && RunBeastAppearance())
+        return BATTLE_ENVIRONMENT_GRASS;
     if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && (RunIsJohtoBoss(gRunOpponent) || RunIsJohtoFinale(gRunOpponent)))
         return RunJohtoBossEnvironment(gRunOpponent);
     if (ShouldUseFishingEnvironmentInBattle())

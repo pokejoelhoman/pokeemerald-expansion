@@ -1073,6 +1073,13 @@ TEST("Johto specials: replay preserves the partner and its exclusive moves stay 
         EXPECT_EQ(count, 3);
         EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_BUG_CATCHER_FRLG);
     }
+    if (id == SPECIAL_PICASSO)
+    {
+        EXPECT_EQ(count, 3);
+        for (u32 i = 0; i < 2; i++)
+            EXPECT(GetMovePower(GetMonData(&party[i], MON_DATA_MOVE1)) > 0);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_PAINTER_FRLG);
+    }
     if (id == SPECIAL_QUAGGY)
         EXPECT_EQ(GetMonAbility(foe), ABILITY_UNAWARE);
     if (data->shiny)

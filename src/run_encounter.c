@@ -223,6 +223,8 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
     [SPECIAL_PICASSO] = {
         .species = SPECIES_SMEARGLE_PICASSO, .nickname = COMPOUND_STRING("Picasso"), .floor = 11,
         .nature = NATURE_TIMID, .item = ITEM_LEFTOVERS, .shiny = TRUE,
+        .trainer = COMPOUND_STRING("Jack"), .portrait = TRAINER_PIC_PAINTER_FRLG,
+        .support = {SPECIES_SMEARGLE, SPECIES_SMEARGLE},
         .moves = {MOVE_SPORE, MOVE_STEALTH_ROCK, MOVE_SPIKES, MOVE_STICKY_WEB},
     },
     [SPECIAL_SAPLING] = {
@@ -751,7 +753,7 @@ static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 
 {
     u16 moves[96];
     u32 count = 0;
-    if (trainer)
+    if (trainer || (species == SPECIES_SMEARGLE && RunCurrentSpecial() == SPECIAL_PICASSO))
     {
         if (species == SPECIES_SMEARGLE)
         {

@@ -9323,6 +9323,32 @@
       "border_filepath": "data/layouts/OneIsland_KindleRoad_EmberSpa_Frlg/border.bin",
       "blockdata_filepath": "data/layouts/OneIsland_KindleRoad_EmberSpa_Frlg/map.bin",
       "layout_version": "frlg"
+    },
+    {
+      "id": "LAYOUT_NEW_BARK_TOWN",
+      "name": "NewBarkTown_Layout",
+      "width": 30,
+      "height": 39,
+      "border_width": 2,
+      "border_height": 2,
+      "primary_tileset": "gTileset_JohtoGeneral",
+      "secondary_tileset": "gTileset_NewBarkTown",
+      "border_filepath": "data/layouts/NewBarkTown_hns/border.bin",
+      "blockdata_filepath": "data/layouts/NewBarkTown_hns/map.bin",
+      "layout_version": "frlg"
+    },
+    {
+      "id": "LAYOUT_NEW_BARK_TOWN_LAB",
+      "name": "NewBarkTown_Lab_Layout",
+      "width": 40,
+      "height": 14,
+      "border_width": 2,
+      "border_height": 2,
+      "primary_tileset": "gTileset_JohtoBuilding",
+      "secondary_tileset": "gTileset_ElmLab",
+      "border_filepath": "data/layouts/NewBarkTown_Lab_hns/border.bin",
+      "blockdata_filepath": "data/layouts/NewBarkTown_Lab_hns/map.bin",
+      "layout_version": "frlg"
     }
   ]
 }

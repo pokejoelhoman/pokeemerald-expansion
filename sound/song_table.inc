@@ -631,6 +631,8 @@ gSongTable::
 	song mus_hg_national_park, MUSIC_PLAYER_BGM, 0
 	song mus_hg_route38, MUSIC_PLAYER_BGM, 0
 	song mus_hg_bell_tower, MUSIC_PLAYER_BGM, 0
+	song mus_hg_new_bark, MUSIC_PLAYER_BGM, 0
+	song mus_hg_elm_lab, MUSIC_PLAYER_BGM, 0
 
 	.align 2
 dummy_song_header:

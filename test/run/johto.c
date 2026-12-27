@@ -8,6 +8,9 @@
 #include "trainer_tower.h"
 #include "move.h"
 #include "party_menu.h"
+#include "overworld.h"
+#include "constants/maps.h"
+#include "constants/event_objects.h"
 #include "string_util.h"
 #include "constants/songs.h"
 #include "test/test.h"
@@ -918,4 +921,17 @@ TEST("Johto roaming: two escapes then one exact recruit with battle moves and st
             EXPECT_EQ(move, GetMonData(foe, f));
         }
     }
+}
+
+TEST("Johto opening: New Bark Town and Elm's lab have separate maps and themes")
+{
+    const struct MapHeader *town = Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(MAP_NEW_BARK_TOWN), MAP_NUM(MAP_NEW_BARK_TOWN));
+    const struct MapHeader *lab = Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(MAP_NEW_BARK_TOWN_LAB), MAP_NUM(MAP_NEW_BARK_TOWN_LAB));
+    const struct MapHeader *oak = Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB), MAP_NUM(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB));
+    EXPECT_EQ(town->music, MUS_HG_NEW_BARK);
+    EXPECT_EQ(lab->music, MUS_HG_ELM_LAB);
+    EXPECT_EQ(oak->music, MUS_RG_OAK_LAB);
+    EXPECT(town->mapLayout != lab->mapLayout && lab->mapLayout != oak->mapLayout);
+    EXPECT_EQ(lab->events->objectEventCount, 4);
+    EXPECT_EQ((u32)lab->events->objectEvents[0].graphicsId, OBJ_EVENT_GFX_ELM);
 }

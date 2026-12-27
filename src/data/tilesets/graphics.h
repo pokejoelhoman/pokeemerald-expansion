@@ -3037,4 +3037,50 @@ const u16 ALIGNED(4) gTilesetPalettes_General_Frlg[][16] =
 
 const u32 gTilesetTiles_General_Frlg[] = INCGFX_U32("data/tilesets/primary/general_frlg/tiles.png", ".4bpp.smol");
 
+const u32 gTilesetTiles_JohtoGeneral[] = INCGFX_U32("data/tilesets/primary/johto_general_hns/tiles.png", ".4bpp.smol");
+const u16 ALIGNED(4) gTilesetPalettes_JohtoGeneral[][16] =
+{
+    [0] = INCGFX_U16("data/tilesets/primary/johto_general_hns/palettes/00.pal", ".gbapal"),
+    [1] = INCGFX_U16("data/tilesets/primary/johto_general_hns/palettes/01.pal", ".gbapal"),
+    [2] = INCGFX_U16("data/tilesets/primary/johto_general_hns/palettes/02.pal", ".gbapal"),
+    [3] = INCGFX_U16("data/tilesets/primary/johto_general_hns/palettes/03.pal", ".gbapal"),
+    [4] = INCGFX_U16("data/tilesets/primary/johto_general_hns/palettes/04.pal", ".gbapal"),
+    [5] = INCGFX_U16("data/tilesets/primary/johto_general_hns/palettes/05.pal", ".gbapal"),
+    [6] = INCGFX_U16("data/tilesets/primary/johto_general_hns/palettes/06.pal", ".gbapal"),
+};
+
+const u32 gTilesetTiles_JohtoBuilding[] = INCGFX_U32("data/tilesets/primary/johto_building_hns/tiles.png", ".4bpp.smol");
+const u16 ALIGNED(4) gTilesetPalettes_JohtoBuilding[][16] =
+{
+    [0] = INCGFX_U16("data/tilesets/primary/johto_building_hns/palettes/00.pal", ".gbapal"),
+    [1] = INCGFX_U16("data/tilesets/primary/johto_building_hns/palettes/01.pal", ".gbapal"),
+    [2] = INCGFX_U16("data/tilesets/primary/johto_building_hns/palettes/02.pal", ".gbapal"),
+    [3] = INCGFX_U16("data/tilesets/primary/johto_building_hns/palettes/03.pal", ".gbapal"),
+    [4] = INCGFX_U16("data/tilesets/primary/johto_building_hns/palettes/04.pal", ".gbapal"),
+    [5] = INCGFX_U16("data/tilesets/primary/johto_building_hns/palettes/05.pal", ".gbapal"),
+    [6] = INCGFX_U16("data/tilesets/primary/johto_building_hns/palettes/06.pal", ".gbapal"),
+};
+
+const u32 gTilesetTiles_NewBarkTown[] = INCGFX_U32("data/tilesets/secondary/new_bark_town_hns/tiles.png", ".4bpp.smol");
+const u16 ALIGNED(4) gTilesetPalettes_NewBarkTown[][16] =
+{
+    [7] = INCGFX_U16("data/tilesets/secondary/new_bark_town_hns/palettes/07.pal", ".gbapal"),
+    [8] = INCGFX_U16("data/tilesets/secondary/new_bark_town_hns/palettes/08.pal", ".gbapal"),
+    [9] = INCGFX_U16("data/tilesets/secondary/new_bark_town_hns/palettes/09.pal", ".gbapal"),
+    [10] = INCGFX_U16("data/tilesets/secondary/new_bark_town_hns/palettes/10.pal", ".gbapal"),
+    [11] = INCGFX_U16("data/tilesets/secondary/new_bark_town_hns/palettes/11.pal", ".gbapal"),
+    [12] = INCGFX_U16("data/tilesets/secondary/new_bark_town_hns/palettes/12.pal", ".gbapal"),
+};
+
+const u32 gTilesetTiles_ElmLab[] = INCGFX_U32("data/tilesets/secondary/house_lab_hns/tiles.png", ".4bpp.smol");
+const u16 ALIGNED(4) gTilesetPalettes_ElmLab[][16] =
+{
+    [7] = INCGFX_U16("data/tilesets/secondary/house_lab_hns/palettes/07.pal", ".gbapal"),
+    [8] = INCGFX_U16("data/tilesets/secondary/house_lab_hns/palettes/08.pal", ".gbapal"),
+    [9] = INCGFX_U16("data/tilesets/secondary/house_lab_hns/palettes/09.pal", ".gbapal"),
+    [10] = INCGFX_U16("data/tilesets/secondary/house_lab_hns/palettes/10.pal", ".gbapal"),
+    [11] = INCGFX_U16("data/tilesets/secondary/house_lab_hns/palettes/11.pal", ".gbapal"),
+    [12] = INCGFX_U16("data/tilesets/secondary/house_lab_hns/palettes/12.pal", ".gbapal"),
+};
+
 #endif // IS_FRLG

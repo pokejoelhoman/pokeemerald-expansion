@@ -564,6 +564,8 @@
 
 #define MUS_HG_BELL_TOWER           624
 
+#define MUS_HG_NEW_BARK             625
+#define MUS_HG_ELM_LAB              626
 #define MUS_ROUTE118                0x7FFF  // Map is split into 2 music sections. controlled by GetCurrLocationDefaultMusic().
 
 #define MUS_NONE                    0xFFFF

@@ -19,7 +19,7 @@
 #include "overworld.h"
 #include "palette.h"
 #include "party_menu.h"
-#include "run.h"
+#include "run_johto.h"
 #include "save.h"
 #include "script.h"
 #include "script_pokemon_util.h"
@@ -39,7 +39,7 @@ enum Screen {
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, TUTOR_DONE,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, TUTOR_PARTY, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, TUTOR_LIST, TUTOR_CONFIRM,
-    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_EMPTY, DUPE_NOTICE
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_EMPTY, DUPE_NOTICE, TYROGUE_CHOICE
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -60,6 +60,7 @@ struct RunUi {
     u8 returnScreen, returnCursor;
     bool8 giveNickname;
     u8 nickname[POKEMON_NAME_LENGTH + 1];
+    u8 bossEvolution[PARTY_SIZE];
 };
 static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
@@ -96,6 +97,13 @@ static const u16 sStock[] = {
     ITEM_REVIVE, ITEM_MAX_REVIVE, ITEM_RARE_CANDY, ITEM_LINKING_CORD,
     ITEM_FIRE_STONE, ITEM_WATER_STONE, ITEM_THUNDER_STONE, ITEM_LEAF_STONE,
     ITEM_MOON_STONE, ITEM_SUN_STONE, ITEM_NONE
+};
+static const u16 sJohtoStock[] = {
+    ITEM_FULL_HEAL, ITEM_HYPER_POTION, ITEM_MAX_POTION, ITEM_FULL_RESTORE,
+    ITEM_REVIVE, ITEM_MAX_REVIVE, ITEM_RARE_CANDY, ITEM_LINKING_CORD,
+    ITEM_FIRE_STONE, ITEM_WATER_STONE, ITEM_THUNDER_STONE, ITEM_LEAF_STONE,
+    ITEM_MOON_STONE, ITEM_SUN_STONE, ITEM_KINGS_ROCK, ITEM_METAL_COAT,
+    ITEM_DRAGON_SCALE, ITEM_UPGRADE, ITEM_NONE
 };
 static const u16 sMachines[] = {
     ITEM_TM01, ITEM_TM02, ITEM_TM03, ITEM_TM04, ITEM_TM05, ITEM_TM06, ITEM_TM07, ITEM_TM08, ITEM_TM09, ITEM_TM10,
@@ -182,6 +190,8 @@ u32 RunPrice(u32 item)
     case ITEM_REVIVE: return 1500;
     case ITEM_MAX_REVIVE: return 3000;
     case ITEM_RARE_CANDY: return 4000;
+    case ITEM_KINGS_ROCK: case ITEM_METAL_COAT: case ITEM_DRAGON_SCALE: case ITEM_UPGRADE:
+        return RunIsJohto() ? 3000 : 0;
     case ITEM_LINKING_CORD: case ITEM_FIRE_STONE: case ITEM_WATER_STONE:
     case ITEM_THUNDER_STONE: case ITEM_LEAF_STONE: case ITEM_MOON_STONE:
     case ITEM_SUN_STONE: return 2500;
@@ -494,6 +504,27 @@ struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
     return rewards;
 }
 
+u32 RunJohtoBossEvolution(u32 species, u32 floor)
+{
+    if (!RunIsJohto() || species > SPECIES_CELEBI || !floor || floor >= RUN_END)
+        return SPECIES_NONE;
+    if (floor < RUN_GAUNTLET && floor % RUN_STAGE_SIZE != 0)
+        return SPECIES_NONE;
+    return gJohtoSpecies[species].bossEvolution;
+}
+
+// A Rare Candy and a battle level-up use the same three-way choice.
+bool32 RunChooseTyrogueEvolution(u32 slot)
+{
+    if (!RunIsJohto() || slot >= TEAM_SIZE || GetMonData(&TEAM[slot], MON_DATA_SPECIES) != SPECIES_TYROGUE
+        || GetMonData(&TEAM[slot], MON_DATA_LEVEL) < 20)
+        return FALSE;
+    UI.slot = slot;
+    UI.returnScreen = UI.screen;
+    Go(TYROGUE_CHOICE);
+    return TRUE;
+}
+
 static void StartLevels(void)
 {
     UI.gainedLevel = UI.gainedExp = FALSE;
@@ -539,6 +570,8 @@ static void Progress(void)
             }
         }
         UI.learnIndex = 0;
+        if (RunChooseTyrogueEvolution(UI.slot))
+            return;
         bool32 cancel = TRUE;
         enum Species to = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO);
         if (to)
@@ -561,6 +594,16 @@ static void Progress(void)
     else
     {
         SetMonData(mon, MON_DATA_EXP, &target);
+        if (UI.bossEvolution[UI.slot])
+        {
+            u32 to = UI.bossEvolution[UI.slot];
+            UI.bossEvolution[UI.slot] = SPECIES_NONE; // Cancellation lasts until the next boss.
+            CalculateMonStats(mon);
+            Close();
+            gCB2_AfterEvolution = CB2_ReturnToFieldFadeFromBlack;
+            BeginEvolutionScene(mon, to, TRUE, UI.slot);
+            return;
+        }
         UI.slot++;
     }
     CalculateMonStats(mon);
@@ -1070,6 +1113,13 @@ static void Draw(void)
         Print(4, 42, T("{COLOR BLUE}Saving your run..."));
         Print(4, 66, T("Please don't turn off the power."));
         break;
+    case TYROGUE_CHOICE:
+        Print(4, 8, T("What should Tyrogue become?"));
+        Row(36, T("Hitmonlee"));
+        Row(60, T("Hitmonchan"));
+        Row(84, T("Hitmontop"));
+        Row(108, T("Keep Tyrogue"));
+        break;
     case INTRO:
         Print(4, 8, T("{COLOR BLUE}And so, your adventure begins!"));
         Print(4, 40, T("In this roguelike, you must win"));
@@ -1487,6 +1537,18 @@ static void SelectRow(u32 row)
         if (!row) Open(CB2_InitMainMenu);
         else Go(REGION);
         break;
+    case TYROGUE_CHOICE:
+    {
+        static const u16 paths[] = {SPECIES_HITMONLEE, SPECIES_HITMONCHAN, SPECIES_HITMONTOP};
+        Go(UI.returnScreen);
+        if (row < ARRAY_COUNT(paths))
+        {
+            Close();
+            gCB2_AfterEvolution = CB2_ReturnToFieldFadeFromBlack;
+            BeginEvolutionScene(&TEAM[UI.slot], paths[row], TRUE, UI.slot);
+        }
+        break;
+    }
     case INTRO: Go(DRAFT_SAVE); break;
     case OAK_INTRO: Go(LAUNCH); break;
     case PICK:
@@ -1617,7 +1679,7 @@ static void SelectRow(u32 row)
         {
             Close();
             Go(SHOP);
-            CreatePokemartMenu(row ? sMachines : sStock);
+            CreatePokemartMenu(row ? sMachines : (RunIsJohto() ? sJohtoStock : sStock));
         }
         break;
     case PREP:
@@ -1716,6 +1778,10 @@ void RunField(void)
         Close();
         Go(BUSY);
         gSaveBlock2Ptr->optionsBattleStyle = OPTIONS_BATTLE_STYLE_SET;
+        // Record the stage before battle. A Zubat that becomes Golbat during
+        // the payout must wait until another boss victory to become Crobat.
+        for (u32 i = 0; i < TEAM_SIZE; i++)
+            UI.bossEvolution[i] = RunJohtoBossEvolution(GetMonData(&TEAM[i], MON_DATA_SPECIES), RUN.floor);
         UI.bonuses = RunHeldBonuses();
         RunLaunch();
         return;
@@ -1780,6 +1846,7 @@ void RunField(void)
     {
         switch (UI.screen)
         {
+        case TYROGUE_CHOICE: Go(UI.returnScreen); break;
         case REGION: Open(CB2_InitMainMenu); break;
         case PICK:
             if (RUN.phase == RUN_DRAFT) return;

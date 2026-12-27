@@ -1,4 +1,5 @@
 #include "global.h"
+#include "run_johto.h"
 #include "malloc.h"
 #include "apprentice.h"
 #include "battle.h"
@@ -3212,6 +3213,8 @@ enum Type GetSpeciesType(enum Species species, u8 slot)
     return gSpeciesInfo[SanitizeSpeciesId(species)].types[slot];
 }
 
+#include "data/run/johto_species.h"
+
 static bool32 IsKantoRunAbility(enum Ability ability)
 {
     // No wild encounters, fleeing or doubles. Lightning Rod only redirects in Gen 3.
@@ -3223,6 +3226,8 @@ static bool32 IsKantoRunAbility(enum Ability ability)
 enum Ability GetSpeciesAbility(enum Species species, u8 slot)
 {
     species = SanitizeSpeciesId(species);
+    if (RunIsJohto() && species && species <= SPECIES_CELEBI)
+        return slot < 2 ? gJohtoSpecies[species].abilities[slot] : ABILITY_NONE;
     const enum Ability *abilities = gSpeciesInfo[species].abilities;
     if (species > SPECIES_MEW)
         return abilities[slot];
@@ -3299,9 +3304,13 @@ u32 GetSpeciesBaseStatTotal(enum Species species)
 }
 
 #include "data/run/learnsets.inc"
+#include "data/run/johto_levelmoves.inc"
+#include "data/run/johto_tmmoves.inc"
 
 const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 {
+    if (RunIsJohto() && species && species <= SPECIES_CELEBI)
+        return sJohtoLevelMoves[species];
     if (species == SPECIES_JIGGLYPUFF_MARKER)
         return sJigglypuffMarkerMoves;
     if (species == SPECIES_WIGGLYTUFF_MARKER)
@@ -3320,6 +3329,8 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 
 const u16 *GetSpeciesTeachableLearnset(enum Species species)
 {
+    if (RunIsJohto() && species && species <= SPECIES_CELEBI)
+        return sJohtoTMMoves[species];
     if (species == SPECIES_MISSINGNO)
         species = SPECIES_MEW;
     else if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END)
@@ -3354,7 +3365,11 @@ bool32 SpeciesHasEggMove(enum Species species, enum Move move)
 
 const struct Evolution *GetSpeciesEvolutions(enum Species species)
 {
-    const struct Evolution *evolutions = gSpeciesInfo[SanitizeSpeciesId(species)].evolutions;
+    const struct Evolution *evolutions;
+    if (RunIsJohto() && species <= SPECIES_CELEBI)
+        evolutions = sJohtoEvolutions[species];
+    else
+        evolutions = gSpeciesInfo[SanitizeSpeciesId(species)].evolutions;
     if (evolutions == NULL)
         return gSpeciesInfo[SPECIES_NONE].evolutions;
     return evolutions;
@@ -4648,7 +4663,7 @@ enum Species GetEvolutionTargetSpecies(struct Pokemon *mon, enum EvolutionMode m
     if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END
         && targetSpecies >= SPECIES_PIKACHU_ASH && targetSpecies < SPECIES_CUSTOM_END)
         return targetSpecies;
-    return targetSpecies <= SPECIES_MEW ? targetSpecies : SPECIES_NONE;
+    return targetSpecies <= (RunIsJohto() ? SPECIES_CELEBI : SPECIES_MEW) ? targetSpecies : SPECIES_NONE;
 }
 
 bool8 IsMonPastEvolutionLevel(struct Pokemon *mon)

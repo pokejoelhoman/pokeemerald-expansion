@@ -1,5 +1,5 @@
 #include "global.h"
-#include "run.h"
+#include "run_johto.h"
 #include "malloc.h"
 #include "battle.h"
 #include "battle_anim.h"
@@ -6070,6 +6070,12 @@ static void PartyMenuTryEvolution(u8 taskId)
     sInitialLevel = 0;
     sFinalLevel = 0;
 
+    if (RunChooseTyrogueEvolution(gPartyMenu.slotId))
+    {
+        sPartyMenuInternal->exitCallback = CB2_ReturnToFieldFadeFromBlack;
+        Task_ClosePartyMenu(taskId);
+        return;
+    }
     targetSpecies = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &canStopEvo, CHECK_EVO);
 
     if (targetSpecies != SPECIES_NONE)

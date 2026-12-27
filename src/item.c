@@ -1,5 +1,5 @@
 #include "global.h"
-#include "run.h"
+#include "run_johto.h"
 #include "item.h"
 #include "berry.h"
 #include "pokeball.h"
@@ -876,13 +876,23 @@ enum Pocket GetItemPocket(enum Item itemId)
     return gItemsInfo[SanitizeItemId(itemId)].pocket;
 }
 
+static bool32 IsJohtoEvolutionItem(enum Item item)
+{
+    return RunIsJohto() && (item == ITEM_KINGS_ROCK || item == ITEM_METAL_COAT
+        || item == ITEM_DRAGON_SCALE || item == ITEM_UPGRADE);
+}
+
 enum ItemType GetItemType(enum Item itemId)
 {
+    if (IsJohtoEvolutionItem(itemId))
+        return ITEM_USE_PARTY_MENU;
     return gItemsInfo[SanitizeItemId(itemId)].type;
 }
 
 ItemUseFunc GetItemFieldFunc(enum Item itemId)
 {
+    if (IsJohtoEvolutionItem(itemId))
+        return ItemUseOutOfBattle_EvolutionStone;
     return gItemsInfo[SanitizeItemId(itemId)].fieldUseFunc;
 }
 

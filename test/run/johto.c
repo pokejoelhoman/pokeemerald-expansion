@@ -1,0 +1,229 @@
+#include "global.h"
+#include "battle.h"
+#include "item.h"
+#include "item_use.h"
+#include "run_johto.h"
+#include "test/test.h"
+
+// Exercise the data layer independently while the Johto circuit is locked.
+static void SetJohto(void)
+{
+    memset(&RUN, 0, sizeof(RUN));
+    RUN.version = RUN_VERSION;
+    RUN.region = RUN_REGION_JOHTO;
+    RUN.phase = RUN_DRAFT;
+    RUN.floor = 1;
+}
+
+TEST("Johto run: all species have consistent stage paths, powers, moves and Emerald abilities")
+{
+    SetJohto();
+    u32 focused = 0, fullOnly = 0, babies = 0, stages = 0, dual = 0;
+    for (u32 s = 1; s <= SPECIES_CELEBI; s++)
+    {
+        const struct JohtoSpecies *entry = &gJohtoSpecies[s];
+        focused += entry->pool == JOHTO_BOTH;
+        fullOnly += entry->pool == JOHTO_FULL_ONLY;
+        babies += entry->babyNature != 0;
+        dual += GetSpeciesAbility(s, 1) != ABILITY_NONE;
+        EXPECT_EQ(GetSpeciesAbility(s, 2), ABILITY_NONE);
+        for (u32 slot = 0; slot < 2; slot++)
+        {
+            u32 a = GetSpeciesAbility(s, slot);
+            EXPECT(a < ABILITIES_COUNT_GEN3 || (s == SPECIES_DITTO && a == ABILITY_IMPOSTER));
+        }
+        if (entry->pool)
+            EXPECT(GetSpeciesAbility(s, 0) != ABILITY_NONE);
+        EXPECT(RunSpeciesPower(s, 5) > 0);
+        EXPECT(RunSpeciesPower(s, 70) > 0);
+        for (const struct LevelUpMove *m = GetSpeciesLevelUpLearnset(s); m->move != LEVEL_UP_MOVE_END; m++)
+            EXPECT(m->move > MOVE_NONE && m->move < MOVES_COUNT_GEN3);
+        for (const u16 *m = GetSpeciesTeachableLearnset(s); *m != MOVE_UNAVAILABLE; m++)
+            EXPECT(*m > MOVE_NONE && *m < MOVES_COUNT_GEN3);
+        if (!entry->previous)
+            continue;
+        stages++;
+        EXPECT_EQ(entry->pool, gJohtoSpecies[entry->previous].pool);
+        EXPECT_EQ(RunStageAtLevel(s, entry->level), s);
+        EXPECT(RunStageAtLevel(s, entry->level - 1) != s);
+        EXPECT_EQ(RunBossStageAtLevel(s, entry->bossLevel), s);
+        EXPECT(RunBossStageAtLevel(s, entry->bossLevel - 1) != s);
+    }
+    EXPECT_EQ(focused, 175);
+    EXPECT_EQ(fullOnly, 65);
+    EXPECT_EQ(babies, 8);
+    EXPECT_EQ(stages, 122);
+    EXPECT_EQ(dual, 73);
+    EXPECT_EQ(RunSpeciesPower(SPECIES_HERACROSS, 5), 235);
+    EXPECT_EQ(RunSpeciesPower(SPECIES_TYRANITAR, 20), 205);
+    EXPECT_EQ(RunSpeciesPower(SPECIES_TYRANITAR, 25), 193);
+    EXPECT_EQ(RunSpeciesPower(SPECIES_TYRANITAR, 100), 145);
+    EXPECT_EQ(RunSpeciesPower(SPECIES_TREECKO, 5), 0);
+}
+
+TEST("Johto run: species draws use overlapping pools without duplicates, with stable replay and baby bonuses")
+{
+    u32 batch = 0;
+    for (u32 i = 0; i < 16; i++) PARAMETRIZE { batch = i; }
+    SetJohto();
+    RUN.floor = batch % 2 ? 24 : 1;
+    u32 restricted = 0;
+    for (u32 seed = 0; seed < 48; seed++)
+    {
+        RUN.seed = batch * 48 + seed;
+        RunGenerateOffers();
+        u32 first = GetMonData(&gRunOffers[0], MON_DATA_PERSONALITY);
+        for (u32 i = 0; i < 3; i++)
+        {
+            struct Pokemon *mon = &gRunOffers[i];
+            u32 s = GetMonData(mon, MON_DATA_SPECIES);
+            EXPECT(s && s <= SPECIES_CELEBI);
+            EXPECT(gJohtoSpecies[s].pool || s == SPECIES_CELEBI);
+            EXPECT_EQ(RunStageAtLevel(s, RunLevel(RUN.floor)), s);
+            EXPECT(s != GetMonData(&gRunOffers[(i + 1) % 3], MON_DATA_SPECIES));
+            restricted += gJohtoSpecies[s].pool == JOHTO_FULL_ONLY;
+            if (gJohtoSpecies[s].babyNature)
+            {
+                EXPECT_EQ(GetNature(mon) + 1, gJohtoSpecies[s].babyNature);
+                for (u32 f = MON_DATA_HP_IV; f <= MON_DATA_SPDEF_IV; f++)
+                    EXPECT(GetMonData(mon, f) >= 24);
+            }
+        }
+        RunGenerateOffers();
+        EXPECT_EQ(GetMonData(&gRunOffers[0], MON_DATA_PERSONALITY), first);
+    }
+    // About 13% of draws, not half. Both pools include focused species.
+    EXPECT(restricted > 4 && restricted < 40);
+}
+
+TEST("Johto run: wild recruitment reproduces the exact encounter, without Kanto specials")
+{
+    SetJohto();
+    RUN.phase = RUN_WILD;
+    RUN.special = SPECIAL_GOLDIE;
+    RUN.floor = 2;
+    EXPECT_EQ(RunCurrentSpecial(), SPECIAL_NONE);
+    RunGenerateWild();
+    struct Pokemon *foe = &gParties[B_TRAINER_OPPONENT_A][0];
+    RUN.phase = RUN_WILD_RECRUIT;
+    RunGenerateOffers();
+    EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), GetMonData(&gRunOffers[0], MON_DATA_SPECIES));
+    EXPECT_EQ(GetMonData(foe, MON_DATA_IVS), GetMonData(&gRunOffers[0], MON_DATA_IVS));
+    EXPECT_EQ(GetMonData(foe, MON_DATA_PERSONALITY), GetMonData(&gRunOffers[0], MON_DATA_PERSONALITY));
+    for (u32 f = MON_DATA_HP_IV; f <= MON_DATA_SPDEF_IV; f++)
+        EXPECT(GetMonData(foe, f) >= 16);
+}
+
+TEST("Johto run: friendship evolution needs a boss win and never ordinary friendship or a level")
+{
+    SetJohto();
+    const u16 pairs[][2] = {
+        {SPECIES_PICHU, SPECIES_PIKACHU}, {SPECIES_CLEFFA, SPECIES_CLEFAIRY},
+        {SPECIES_IGGLYBUFF, SPECIES_JIGGLYPUFF}, {SPECIES_TOGEPI, SPECIES_TOGETIC},
+        {SPECIES_GOLBAT, SPECIES_CROBAT}, {SPECIES_CHANSEY, SPECIES_BLISSEY},
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(pairs); i++)
+    {
+        u32 s = pairs[i][0];
+        struct Pokemon mon;
+        CreateMon(&mon, s, 50, 1, OTID_STRUCT_PLAYER_ID);
+        u32 maxFriendship = 255;
+        SetMonData(&mon, MON_DATA_FRIENDSHIP, &maxFriendship);
+        bool32 cancel = TRUE;
+        EXPECT_EQ(GetEvolutionTargetSpecies(&mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO), SPECIES_NONE);
+        EXPECT_EQ(RunJohtoBossEvolution(s, 2), SPECIES_NONE);
+        EXPECT_EQ(RunJohtoBossEvolution(s, 3), pairs[i][1]);
+        EXPECT_EQ(RunJohtoBossEvolution(s, 25), pairs[i][1]);
+        EXPECT_EQ(RunJohtoBossEvolution(s, 29), pairs[i][1]);
+        EXPECT_EQ(RunJohtoBossEvolution(s, 30), SPECIES_NONE);
+    }
+    EXPECT_EQ(RunJohtoBossEvolution(SPECIES_ZUBAT, 3), SPECIES_NONE);
+}
+
+TEST("Johto run: item evolutions, branching paths and regional isolation")
+{
+    SetJohto();
+    const u16 paths[][3] = {
+        {SPECIES_EEVEE, ITEM_SUN_STONE, SPECIES_ESPEON},
+        {SPECIES_EEVEE, ITEM_MOON_STONE, SPECIES_UMBREON},
+        {SPECIES_GLOOM, ITEM_SUN_STONE, SPECIES_BELLOSSOM},
+        {SPECIES_SUNKERN, ITEM_SUN_STONE, SPECIES_SUNFLORA},
+        {SPECIES_POLIWHIRL, ITEM_KINGS_ROCK, SPECIES_POLITOED},
+        {SPECIES_SLOWPOKE, ITEM_KINGS_ROCK, SPECIES_SLOWKING},
+        {SPECIES_ONIX, ITEM_METAL_COAT, SPECIES_STEELIX},
+        {SPECIES_SCYTHER, ITEM_METAL_COAT, SPECIES_SCIZOR},
+        {SPECIES_SEADRA, ITEM_DRAGON_SCALE, SPECIES_KINGDRA},
+        {SPECIES_PORYGON, ITEM_UPGRADE, SPECIES_PORYGON2},
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(paths); i++)
+    {
+        struct Pokemon mon;
+        CreateMon(&mon, paths[i][0], 5, 1, OTID_STRUCT_PLAYER_ID);
+        bool32 cancel = TRUE;
+        EXPECT_EQ(GetEvolutionTargetSpecies(&mon, EVO_MODE_ITEM_USE, paths[i][1], NULL, &cancel, CHECK_EVO), paths[i][2]);
+        EXPECT(GetItemFieldFunc(paths[i][1]) == ItemUseOutOfBattle_EvolutionStone);
+        EXPECT_EQ(RunPrice(paths[i][1]), i < 4 ? 2500 : 3000);
+    }
+    EXPECT_EQ(GetSpeciesType(SPECIES_TOGEPI, 0), TYPE_NORMAL);
+    EXPECT_EQ(GetSpeciesType(SPECIES_AZUMARILL, 1), TYPE_WATER);
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_DITTO, 0), ABILITY_IMPOSTER);
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_SCIZOR, 1), ABILITY_NONE);
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_AZUMARILL, 1), ABILITY_HUGE_POWER);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_PIKACHU, 5), SPECIES_PICHU);
+    EXPECT_EQ(RunBossStageAtLevel(SPECIES_KINGDRA, 32), SPECIES_KINGDRA);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_KINGDRA, 32), SPECIES_SEADRA);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_TYRANITAR, 54), SPECIES_PUPITAR);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_TYRANITAR, 55), SPECIES_TYRANITAR);
+    EXPECT(RunStartRegion(RUN_REGION_KANTO));
+    EXPECT_EQ(RunPrice(ITEM_METAL_COAT), 0);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_PIKACHU, 5), SPECIES_PIKACHU);
+    EXPECT_EQ(RunSpeciesPower(SPECIES_HERACROSS, 5), 0);
+    EXPECT_EQ(RunJohtoBossEvolution(SPECIES_GOLBAT, 3), SPECIES_NONE);
+    EXPECT(GetItemFieldFunc(ITEM_METAL_COAT) != ItemUseOutOfBattle_EvolutionStone);
+}
+
+TEST("Johto run: Oak never samples player-only species")
+{
+    SetJohto();
+    RUN.phase = RUN_RECRUIT;
+    const u16 rejected[] = {SPECIES_CELEBI, SPECIES_RAIKOU, SPECIES_ENTEI, SPECIES_SUICUNE};
+    for (u32 i = 0; i < ARRAY_COUNT(rejected); i++)
+    {
+        CreateMon(&gRunOffers[0], rejected[i], 5, 1, OTID_STRUCT_PLAYER_ID);
+        CreateMon(&gRunOffers[1], SPECIES_TOGEPI, 5, 1, OTID_STRUCT_PLAYER_ID);
+        RunRecordDeclined(2);
+        EXPECT_EQ(RUN.declinedCount, i + 1);
+        EXPECT_EQ(RUN.oakTeam[i].species, SPECIES_TOGEPI);
+    }
+}
+
+TEST("Johto run: Tyrogue chooses its branch at level 20 and Oak follows baby and split lines")
+{
+    SetJohto();
+    CreateMon(&TEAM[0], SPECIES_TYROGUE, 19, 1, OTID_STRUCT_PLAYER_ID);
+    TEAM_SIZE = 1;
+    EXPECT(!RunChooseTyrogueEvolution(0));
+    CreateMon(&TEAM[0], SPECIES_TYROGUE, 20, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT(RunChooseTyrogueEvolution(0));
+    RUN.floor = RUN_GAUNTLET;
+    const u8 team[] = {SPECIES_PICHU, SPECIES_CHANSEY, SPECIES_ZUBAT, SPECIES_TYROGUE, SPECIES_EEVEE, SPECIES_SCYTHER};
+    for (u32 i = 0; i < PARTY_SIZE; i++)
+        RUN.oakTeam[i].species = team[i];
+    RunGenerateEnemy();
+    u32 seen = 0;
+    for (u32 i = 0; i < PARTY_SIZE; i++)
+    {
+        u32 s = GetMonData(&gParties[B_TRAINER_OPPONENT_A][i], MON_DATA_SPECIES);
+        switch (s)
+        {
+        case SPECIES_RAICHU: seen |= 1; break;
+        case SPECIES_BLISSEY: seen |= 2; break;
+        case SPECIES_CROBAT: seen |= 4; break;
+        case SPECIES_HITMONLEE: case SPECIES_HITMONCHAN: case SPECIES_HITMONTOP: seen |= 8; break;
+        case SPECIES_VAPOREON: case SPECIES_FLAREON: case SPECIES_JOLTEON:
+        case SPECIES_ESPEON: case SPECIES_UMBREON: seen |= 16; break;
+        case SPECIES_SCIZOR: seen |= 32; break;
+        }
+    }
+    EXPECT_EQ(seen, 63);
+}

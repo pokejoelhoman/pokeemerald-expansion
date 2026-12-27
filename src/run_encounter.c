@@ -7,7 +7,7 @@
 #include "party_menu.h"
 #include "random.h"
 #include "trainer_util.h"
-#include "run.h"
+#include "run_johto.h"
 #include "constants/items.h"
 #include "constants/trainers.h"
 #include "data/run/kanto.h"
@@ -42,6 +42,13 @@ static u32 UniformRoll(u32 count)
     return value % count;
 }
 
+static u32 PreviousStage(u32 species)
+{
+    if (RunIsJohto())
+        return species <= SPECIES_CELEBI ? gJohtoSpecies[species].previous : SPECIES_NONE;
+    return species < ARRAY_COUNT(sStage) ? sStage[species].previous : SPECIES_NONE;
+}
+
 void RunRecordDeclined(u32 chosen)
 {
     if (RUN.phase != RUN_RECRUIT)
@@ -54,6 +61,12 @@ void RunRecordDeclined(u32 chosen)
     {
         if (i == chosen)
             continue;
+        if (RunIsJohto())
+        {
+            u32 species = GetMonData(&gRunOffers[i], MON_DATA_SPECIES);
+            if (species > SPECIES_CELEBI || !gJohtoSpecies[species].pool)
+                continue; // Includes Celebi and the three roaming beasts.
+        }
         u32 slot = RUN.declinedCount++;
         if (slot >= PARTY_SIZE)
             slot = UniformRoll(RUN.declinedCount);
@@ -73,6 +86,21 @@ void RunRecordDeclined(u32 chosen)
 
 static u32 OakEvolution(u32 species)
 {
+    if (RunIsJohto())
+    {
+        // Babies can evolve backwards in Dex order. Pick only direct children.
+        for (;;)
+        {
+            u8 children[5]; // Eevee has the most branches.
+            u32 count = 0;
+            for (u32 next = 1; next <= SPECIES_CELEBI; next++)
+                if (gJohtoSpecies[next].previous == species && species != SPECIES_NONE)
+                    children[count++] = next;
+            if (!count)
+                return species;
+            species = children[UniformRoll(count)];
+        }
+    }
     static const u8 eeveelutions[] = {SPECIES_VAPOREON, SPECIES_JOLTEON, SPECIES_FLAREON};
     if (species == SPECIES_EEVEE)
         return eeveelutions[UniformRoll(ARRAY_COUNT(eeveelutions))];
@@ -283,7 +311,7 @@ u32 RunSpecialFloor(u32 id)
 
 u32 RunCurrentSpecial(void)
 {
-    if (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT)
+    if (RunIsJohto() || (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT))
         return SPECIAL_NONE;
     if (!RUN.special || RUN.special >= SPECIAL_COUNT || !gRunSpecials[RUN.special].species)
         return SPECIAL_NONE;
@@ -309,7 +337,7 @@ void RunSeedWild(void)
 {
     sRandom = LocalRandomSeed(RUN.seed ^ 0xB9AC51ED);
     RUN.wildSlots = FIRST_TRAINER_SLOTS;
-    RUN.special = UniformRoll(4) == 0 ? 1 + UniformRoll(SPECIAL_COUNT - 1) : SPECIAL_NONE;
+    RUN.special = !RunIsJohto() && UniformRoll(4) == 0 ? 1 + UniformRoll(SPECIAL_COUNT - 1) : SPECIAL_NONE;
 }
 
 // Switch old saves at the next numbered win, never during a wild checkpoint.
@@ -553,7 +581,7 @@ static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 
     u32 count = 0;
     // Stone evolutions often learn very little after evolving. Oak can keep
     // moves learned as an earlier stage, but never adds coverage from TMs.
-    for (u32 stage = species; stage; stage = oak ? sStage[stage].previous : SPECIES_NONE)
+    for (u32 stage = species; stage; stage = oak ? PreviousStage(stage) : SPECIES_NONE)
     {
         const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(stage);
         for (u32 i = 0; count < ARRAY_COUNT(moves) && list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
@@ -604,6 +632,37 @@ static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 
 // Branches with different roles are handled before finding the first stage.
 static u32 WildNature(u32 species)
 {
+    if (RunIsJohto())
+    {
+        if (species <= SPECIES_CELEBI && gJohtoSpecies[species].babyNature)
+            return gJohtoSpecies[species].babyNature - 1;
+        switch (species)
+        {
+        case SPECIES_ESPEON: case SPECIES_PIKACHU: case SPECIES_RAICHU:
+        case SPECIES_JYNX: case SPECIES_ELECTABUZZ: case SPECIES_MAGMAR:
+        case SPECIES_SLOWKING: case SPECIES_CHIKORITA: case SPECIES_BAYLEEF:
+        case SPECIES_MEGANIUM: case SPECIES_POLITOED: case SPECIES_BELLOSSOM:
+        case SPECIES_CHINCHOU: case SPECIES_LANTURN: case SPECIES_NATU:
+        case SPECIES_XATU: case SPECIES_MAREEP: case SPECIES_FLAAFFY:
+        case SPECIES_AMPHAROS: case SPECIES_SUNKERN: case SPECIES_SUNFLORA:
+        case SPECIES_CYNDAQUIL: case SPECIES_QUILAVA: case SPECIES_TYPHLOSION:
+        case SPECIES_HOUNDOUR: case SPECIES_HOUNDOOM: case SPECIES_KINGDRA:
+        case SPECIES_MISDREAVUS: case SPECIES_GIRAFARIG: case SPECIES_SLUGMA:
+        case SPECIES_MAGCARGO: case SPECIES_REMORAID: case SPECIES_OCTILLERY:
+        case SPECIES_MANTINE: case SPECIES_PORYGON2: case SPECIES_CELEBI:
+            return NATURE_MODEST;
+        case SPECIES_UMBREON: case SPECIES_BLISSEY: case SPECIES_TOGETIC:
+        case SPECIES_WOBBUFFET: case SPECIES_SHUCKLE:
+            return NATURE_CALM;
+        case SPECIES_CROBAT: case SPECIES_SCIZOR: case SPECIES_HERACROSS:
+        case SPECIES_TYRANITAR: case SPECIES_DONPHAN: case SPECIES_URSARING:
+        case SPECIES_GRANBULL: case SPECIES_FERALIGATR:
+            return NATURE_ADAMANT;
+        default:
+            if (species > SPECIES_MEW)
+                return NATURE_HARDY;
+        }
+    }
     switch (species)
     {
     case SPECIES_JOLTEON: return NATURE_TIMID;
@@ -656,7 +715,8 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
     u32 shiny = Roll(512) == 0;
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
-    if (player && (RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT))
+    bool32 baby = RunIsJohto() && species <= SPECIES_CELEBI && gJohtoSpecies[species].babyNature;
+    if (baby || (player && (RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT)))
     {
         u32 nature = WildNature(species);
         ModifyPersonalityForNature(&pid, nature);
@@ -684,6 +744,9 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
 
     u32 ivs = Roll(32768) << 15;
     ivs |= Roll(32768);
+    if (baby)
+        for (u32 stat = 0; stat < NUM_STATS; stat++)
+            ivs |= 24u << (5 * stat);
     if (shiny)
         ivs = 0x3FFFFFFF;
     if (oak)
@@ -718,6 +781,16 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
 
 u32 RunStageAtLevel(u32 species, u32 level)
 {
+    if (RunIsJohto())
+    {
+        if (species > SPECIES_CELEBI)
+            return SPECIES_NONE;
+        while (gJohtoSpecies[species].level > level)
+            species = gJohtoSpecies[species].previous;
+        return species;
+    }
+    if (species >= ARRAY_COUNT(sStage))
+        return SPECIES_NONE;
     while (sStage[species].level > level)
         species = sStage[species].previous;
     return species;
@@ -725,6 +798,16 @@ u32 RunStageAtLevel(u32 species, u32 level)
 
 u32 RunBossStageAtLevel(u32 species, u32 level)
 {
+    if (RunIsJohto())
+    {
+        if (species > SPECIES_CELEBI)
+            return SPECIES_NONE;
+        while (gJohtoSpecies[species].bossLevel > level)
+            species = gJohtoSpecies[species].previous;
+        return species;
+    }
+    if (species >= ARRAY_COUNT(sStage))
+        return SPECIES_NONE;
     while (sStage[species].previous)
     {
         const struct Stage *stage = &sStage[species];
@@ -799,7 +882,8 @@ void RunGenerateOffers(void)
         ITEM_LIECHI_BERRY, ITEM_GANLON_BERRY, ITEM_SALAC_BERRY, ITEM_PETAYA_BERRY,
         ITEM_APICOT_BERRY, ITEM_LANSAT_BERRY, ITEM_STARF_BERRY,
     };
-    u8 choices[151];
+    u8 choices[SPECIES_CELEBI];
+    u32 focused = 0;
     u32 count = 0, level = RunLevel(RUN.floor);
     sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x9E3779B9) ^ (RUN.draft * 0x51ED270B));
     u32 special = RunCurrentSpecial();
@@ -819,9 +903,24 @@ void RunGenerateOffers(void)
         BuildTeam(RUN.floor - 1, original, TRUE);
         return;
     }
-    for (u32 s = 1; s <= SPECIES_MEW; s++)
-        if (RunStageAtLevel(s, level) == s && (s < SPECIES_ARTICUNO || (s >= SPECIES_DRATINI && s <= SPECIES_DRAGONITE)))
-            choices[count++] = s;
+    if (RunIsJohto())
+    {
+        // Keep focused candidates in the prefix of the full species bag.
+        for (u32 pool = JOHTO_BOTH; pool >= JOHTO_FULL_ONLY; pool--)
+        {
+            for (u32 s = 1; s <= SPECIES_CELEBI; s++)
+                if (gJohtoSpecies[s].pool == pool && gJohtoSpecies[s].level <= level)
+                    choices[count++] = s;
+            if (pool == JOHTO_BOTH)
+                focused = count;
+        }
+    }
+    else
+    {
+        for (u32 s = 1; s <= SPECIES_MEW; s++)
+            if (RunStageAtLevel(s, level) == s && (s < SPECIES_ARTICUNO || (s >= SPECIES_DRATINI && s <= SPECIES_DRAGONITE)))
+                choices[count++] = s;
+    }
     // Keep three rolls so recruitment and the bonus Berry stay reproducible.
     u32 boost = Roll(ARRAY_COUNT(boosts));
     u32 other = Roll(ARRAY_COUNT(utility));
@@ -838,19 +937,27 @@ void RunGenerateOffers(void)
         wildcard -= remainingBoosts;
         gRunItems[2] = utility[wildcard + (wildcard >= other)];
     }
-    bool32 allowMew = TRUE;
+    bool32 allowMythical = TRUE;
     bool32 wild = RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT;
     for (u32 i = 0; i < (wild ? 1 : ARRAY_COUNT(gRunOffers)); i++)
     {
-        u32 j = Roll(count + allowMew);
-        u32 species = SPECIES_MEW;
+        u32 j = Roll(count + allowMythical);
+        u32 species = RunIsJohto() ? SPECIES_CELEBI : SPECIES_MEW;
         if (j == count && Roll(2) == 0)
             j = Roll(count);
         if (j == count)
-            allowMew = FALSE;
+            allowMythical = FALSE;
         else
         {
+            // The first roll already supplies a uniform full-pool index.
+            if (focused && Roll(2))
+                j = UniformRoll(focused);
             species = choices[j];
+            if (j < focused)
+            {
+                choices[j] = choices[--focused];
+                j = focused;
+            }
             choices[j] = choices[--count];
         }
         Generate(&gRunOffers[i], species, level, PLAYER_OFFER, FALSE, NULL);
@@ -878,9 +985,9 @@ void RunGenerateOffers(void)
 u32 RunSpeciesPower(u32 species, u32 level)
 {
     static const u8 levels[] = {5, 20, 35, 70};
-    if (species > SPECIES_MEW)
+    if (species > (RunIsJohto() ? SPECIES_CELEBI : SPECIES_MEW))
         return 0;
-    const u8 *power = sPower[species];
+    const u8 *power = RunIsJohto() ? gJohtoSpecies[species].power : sPower[species];
     if (level <= levels[0])
         return power[0];
     for (u32 i = 1; i < ARRAY_COUNT(levels); i++)
@@ -979,8 +1086,8 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
             lvl = max(5, lvl);
         }
         u32 species = boss ? RunBossStageAtLevel(pool[i % size], lvl) : RunStageAtLevel(pool[i % size], lvl);
-        if (!boss && count != 0 && sStage[species].previous && Roll(5) == 0)
-            species = sStage[species].previous;
+        if (!boss && count != 0 && PreviousStage(species) && Roll(5) == 0)
+            species = PreviousStage(species);
 
         // Account for actual level differences separately from the form's rating.
         u32 cost = RunSpeciesPower(species, lvl) * (100 + 5 * lvl - 5 * level) / 100;

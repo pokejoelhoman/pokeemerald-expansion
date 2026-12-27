@@ -1246,3 +1246,61 @@ SINGLE_BATTLE_TEST("Johto specials: Wobba uses the matching reflection even when
         EXPECT_EQ(dealt, taken * 2);
     }
 }
+
+TEST("Johto specials: Joey stays unevolved from level 16 to Red at level 27")
+{
+    SetJohto();
+    RUN.floor = 17;
+    RUN.special = SPECIAL_JOEY;
+    RUN.specialStage = 6;
+    RUN.phase = RUN_WILD;
+    RunGenerateWild();
+    EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_YOUNGSTER_FRLG);
+    struct Pokemon *mon = &gRunOffers[0];
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 16);
+    EXPECT_EQ(GetMonData(mon, MON_DATA_EXP), RunXP(17));
+    EXPECT_EQ(GetMonData(mon, MON_DATA_MAX_HP), 149);
+    EXPECT_EQ(GetMonData(mon, MON_DATA_ATK), 114);
+    EXPECT_EQ(GetMonAbility(mon), ABILITY_TOP_PERCENTAGE);
+    EXPECT_EQ(RunCombatLevel(SPECIES_RATTATA, 16), 16);
+    EXPECT_EQ(RunCombatLevel(SPECIES_RATTATA_JOEY, 16), 42);
+    EXPECT_EQ(RunCombatLevel(SPECIES_RATTATA_JOEY, 27), 71);
+    const u32 *curve = gExperienceTables[GROWTH_TOP_PERCENTAGE];
+    for (u32 level = 1; level <= MAX_LEVEL; level++)
+        EXPECT(curve[level] > curve[level - 1] && curve[level] < (1u << 21));
+    u32 xp = GetMonData(mon, MON_DATA_EXP);
+    for (RUN.floor = 17; RUN.floor < RUN_END; RUN.floor++)
+    {
+        xp += RunXP(RUN.floor + 1) - RunXP(RUN.floor);
+        SetMonData(mon, MON_DATA_EXP, &xp);
+        CalculateMonStats(mon);
+        bool32 cancel = TRUE;
+        EXPECT_EQ(GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO), SPECIES_NONE);
+    }
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 27);
+    EXPECT_EQ(GetMonData(mon, MON_DATA_MAX_HP), 245);
+    EXPECT(!ExecuteTableBasedItemEffect(mon, ITEM_RARE_CANDY, 0, 0));
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 28);
+    EXPECT(!ExecuteTableBasedItemEffect(mon, ITEM_RARE_CANDY, 0, 0));
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 29);
+    EXPECT(ExecuteTableBasedItemEffect(mon, ITEM_RARE_CANDY, 0, 0));
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 29);
+}
+
+SINGLE_BATTLE_TEST("Johto specials: level 16 Joey uses level 42 for damage", s16 damage)
+{
+    enum Species species;
+    u32 level;
+    PARAMETRIZE { species = SPECIES_RATTATA; level = 42; }
+    PARAMETRIZE { species = SPECIES_RATTATA_JOEY; level = 16; }
+    GIVEN {
+        PLAYER(species) { Level(level); Attack(114); }
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_HYPER_FANG); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_EQ(results[0].damage, results[1].damage);
+    }
+}

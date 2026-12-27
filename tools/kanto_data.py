@@ -103,6 +103,7 @@ variants.update({
     'SHUCKLE_SHUCKIE': ('DONT_MESS', None),
     'DELIBIRD_SANTA': ('SPECIAL_DELIVERY', None),
     'WOBBUFFET_WOBBA': ('RIGHT_BACK', None),
+    'RATTATA_JOEY': ('TOP_PERCENTAGE', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():
@@ -113,6 +114,8 @@ for name, (ability, evolution) in variants.items():
     block = re.sub(r'        \.(abilities|formSpeciesIdTable|formChangeTable) = .*\n', '', block)
     if name.endswith('_GOLD'):
         block = block.replace('GROWTH_SLOW', 'GROWTH_FAST')
+    if name == 'RATTATA_JOEY':
+        block = block.replace('GROWTH_MEDIUM_FAST', 'GROWTH_TOP_PERCENTAGE')
     if name == 'DITTO_SMILEY':
         block = block.replace('.baseHP        = 48,', '.baseHP        = 255,')
         assert '.baseHP        = 255,' in block
@@ -125,6 +128,7 @@ for name, (ability, evolution) in variants.items():
 ''' + block[end:]
     overrides = {
         'CHARIZARD_LAZY': dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100),
+        'RATTATA_JOEY': dict(HP=100, Attack=115, Defense=100, SpAttack=85, SpDefense=100, Speed=115),
         'DELIBIRD_SANTA': dict(Attack=85, SpAttack=95, Speed=100),
     }
     if name in overrides:

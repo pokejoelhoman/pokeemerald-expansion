@@ -2455,7 +2455,11 @@ void BufferStringBattle(enum StringID stringID, enum BattlerId battler)
     switch (stringID)
     {
     case STRINGID_INTROMSG: // first battle msg
-        if (IsTrainerBattle())
+        if (RunCurrentSpecial() == SPECIAL_JOEY)
+        {
+            stringPtr = COMPOUND_STRING("Hey! It's me, JOEY!\pYou know how I said my RATTATA\nwas in the top percentage?\pWell, see for yourself!\p");
+        }
+        else if (IsTrainerBattle())
         {
             if (HasAnyBattleFlags(BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED_LINK))
             {

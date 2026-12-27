@@ -260,6 +260,12 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_BOLD, .item = ITEM_LEFTOVERS,
         .moves = {MOVE_COUNTER, MOVE_MIRROR_COAT, MOVE_ENCORE, MOVE_DESTINY_BOND},
     },
+    [SPECIAL_JOEY] = {
+        .species = SPECIES_RATTATA_JOEY, .nickname = COMPOUND_STRING("Top 1%"), .floor = 17,
+        .nature = NATURE_JOLLY, .item = ITEM_SILK_SCARF, .shiny = TRUE, .fixedLevel = 16,
+        .trainer = COMPOUND_STRING("Joey"), .portrait = TRAINER_PIC_YOUNGSTER_FRLG,
+        .moves = {MOVE_HYPER_FANG, MOVE_EXTREME_SPEED, MOVE_SHADOW_BALL, MOVE_SUPER_FANG},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -1037,7 +1043,7 @@ static void GenerateSpecial(struct Pokemon *mon, const struct RunSpecialData *da
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
     ModifyPersonalityForNature(&pid, data->nature);
-    CreateMon(mon, data->species, level, pid, OTID_STRUCT_PLAYER_ID);
+    CreateMon(mon, data->species, data->fixedLevel ? data->fixedLevel : level, pid, OTID_STRUCT_PLAYER_ID);
     u32 ivs = 0x3FFFFFFF;
     u32 shiny = data->shiny || Roll(512) == 0;
     SetMonData(mon, MON_DATA_IVS, &ivs);

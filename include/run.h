@@ -114,6 +114,16 @@ u32 RunNextPhase(u32 nextFloor, bool32 recruited);
 void RunAwardMilestone(u32 floor);
 void RunApplyBank(struct Pokemon *mon);
 u32 RunXP(u32 floor);
+// Joey keeps his real level for the UI, growth and learnset. Combat
+// uses the same 21:8 ratio as his species-specific experience thresholds.
+static inline u32 RunCombatLevel(u32 species, u32 level)
+{
+    if (species != SPECIES_RATTATA_JOEY)
+        return level;
+    u32 scaled = (level * 21 + 4) / 8;
+    return scaled > MAX_LEVEL ? MAX_LEVEL : scaled;
+}
+
 u32 RunLevel(u32 floor);
 u32 RunBoss(u32 floor);
 u32 RunPrice(u32 item);

@@ -1389,6 +1389,7 @@ void CalculateMonStatsCont(struct Pokemon *mon, bool32 updateSpeedStat)
     u8 nature = GetMonData(mon, MON_DATA_HIDDEN_NATURE);
 
     SetMonData(mon, MON_DATA_LEVEL, &level);
+    level = RunCombatLevel(species, level);
 
     bool32 hyperTrained[NUM_STATS]; //In a battle test, hyper training flag indicates a fixed stat
     s32 iv[NUM_STATS];
@@ -3573,6 +3574,11 @@ bool8 PokemonUseItemEffects(struct Pokemon *mon, enum Item item, enum PartySlot 
 
                 if (param == 0) // Rare Candy
                 {
+                    // A candy is worth almost three combat levels for Joey.
+                    // Allow roughly two candies of headroom above the current curve.
+                    if (GetMonData(mon, MON_DATA_SPECIES) == SPECIES_RATTATA_JOEY
+                     && RunCombatLevel(SPECIES_RATTATA_JOEY, levelBefore + 1) > RunLevel(RUN.floor) + 6)
+                        break;
                     dataUnsigned = gExperienceTables[gSpeciesInfo[GetMonData(mon, MON_DATA_SPECIES)].growthRate][GetMonData(mon, MON_DATA_LEVEL) + 1];
                 }
                 else if (param - 1 < ARRAY_COUNT(sExpCandyExperienceTable)) // EXP Candies

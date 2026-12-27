@@ -366,6 +366,7 @@ u8 GetTrainerTowerOpponentClass(void)
 {
     switch (RunCurrentSpecial())
     {
+    case SPECIAL_JOEY: return TRAINER_CLASS_YOUNGSTER_FRLG;
     case SPECIAL_ROCKET: return TRAINER_CLASS_TEAM_ROCKET_FRLG;
     case SPECIAL_PIKA: return TRAINER_CLASS_PKMN_TRAINER_1;
     case SPECIAL_GOLDIE: return TRAINER_CLASS_FISHERMAN_FRLG;
@@ -503,7 +504,10 @@ void GetTrainerTowerOpponentLoseText(u8 *dest, u8 opponentIdx)
 {
     if (RUN.version == RUN_VERSION)
     {
-        StringCopy(dest, COMPOUND_STRING("Well played!"));
+        if (RunCurrentSpecial() == SPECIAL_JOEY)
+            StringCopy(dest, COMPOUND_STRING("Whoa! You beat my RATTATA?!\pYou must be in the top\npercentage of TRAINERS!"));
+        else
+            StringCopy(dest, COMPOUND_STRING("Well played!"));
         return;
     }
     VarSet(VAR_TEMP_3, opponentIdx);

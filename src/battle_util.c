@@ -7843,6 +7843,11 @@ uq4_12_t GetOtherModifiers(struct DamageContext *ctx)
     dmg = uq4_12_multiply_by_int_half_down(modifier, dmg); \
 } while (0)
 
+static inline u32 DamageLevel(enum BattlerId battler)
+{
+    return RunCombatLevel(gBattleMons[battler].species, gBattleMons[battler].level);
+}
+
 static inline s32 DoMoveDamageCalcVars(struct DamageContext *ctx)
 {
     s32 dmg;
@@ -7860,7 +7865,7 @@ static inline s32 DoMoveDamageCalcVars(struct DamageContext *ctx)
     userFinalAttack = CalcAttackStat(ctx);
     targetFinalDefense = CalcDefenseStat(ctx);
 
-    dmg = CalculateBaseDamage(gBattleMovePower, userFinalAttack, gBattleMons[ctx->battlerAtk].level, targetFinalDefense);
+    dmg = CalculateBaseDamage(gBattleMovePower, userFinalAttack, DamageLevel(ctx->battlerAtk), targetFinalDefense);
     DAMAGE_APPLY_MODIFIER(GetTargetDamageModifier(ctx));
     DAMAGE_APPLY_MODIFIER(GetParentalBondModifier(ctx->battlerAtk));
     DAMAGE_APPLY_MODIFIER(GetWeatherDamageModifier(ctx));
@@ -7909,22 +7914,22 @@ s32 DoFixedDamageMoveCalc(struct DamageContext *ctx)
     switch (GetMoveEffect(ctx->move))
     {
     case EFFECT_LEVEL_DAMAGE:
-        dmg = gBattleMons[ctx->battlerAtk].level;
+        dmg = DamageLevel(ctx->battlerAtk);
         break;
     case EFFECT_PSYWAVE:
         if (B_PSYWAVE_DMG >= GEN_5)
         {
             randDamage = Random() % 101;
-            dmg = gBattleMons[ctx->battlerAtk].level * (randDamage + 50) / 100;
+            dmg = DamageLevel(ctx->battlerAtk) * (randDamage + 50) / 100;
         }
         else if (B_PSYWAVE_DMG >= GEN_3)
         {
             randDamage = Random() % 11;
-            dmg = gBattleMons[ctx->battlerAtk].level * ((randDamage * 10) + 50) / 100;
+            dmg = DamageLevel(ctx->battlerAtk) * ((randDamage * 10) + 50) / 100;
         }
         else
         {
-            dmg = Random() % ((gBattleMons[ctx->battlerAtk].level + (gBattleMons[ctx->battlerAtk].level / 2)) + 1);
+            dmg = Random() % ((DamageLevel(ctx->battlerAtk) + (DamageLevel(ctx->battlerAtk) / 2)) + 1);
         }
         break;
     case EFFECT_FIXED_HP_DAMAGE:
@@ -10066,7 +10071,7 @@ void SetShellSideArmCategory(void)
             if (targetDefStat == 0)
                 targetDefStat = 1;
 
-            physical = ((((2 * gBattleMons[battlerAtk].level / 5 + 2) * power * attackerAtkStat) / targetDefStat) / 50);
+            physical = ((((2 * DamageLevel(battlerAtk) / 5 + 2) * power * attackerAtkStat) / targetDefStat) / 50);
 
             targetSpDefStat = gBattleMons[battlerDef].spDefense;
             statStage = gBattleMons[battlerDef].statStages[STAT_SPDEF];
@@ -10075,7 +10080,7 @@ void SetShellSideArmCategory(void)
             if (targetSpDefStat == 0)
                 targetSpDefStat = 1;
 
-            special = ((((2 * gBattleMons[battlerAtk].level / 5 + 2) * power * attackerSpAtkStat) / targetSpDefStat) / 50);
+            special = ((((2 * DamageLevel(battlerAtk) / 5 + 2) * power * attackerSpAtkStat) / targetSpDefStat) / 50);
 
             if ((physical > special) || (physical == special && RandomPercentage(RNG_SHELL_SIDE_ARM, 50)))
                 gBattleStruct->shellSideArmCategory[battlerAtk][battlerDef] = DAMAGE_CATEGORY_PHYSICAL;

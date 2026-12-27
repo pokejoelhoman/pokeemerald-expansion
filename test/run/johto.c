@@ -1279,12 +1279,15 @@ TEST("Johto specials: Joey stays unevolved from level 16 to Red at level 27")
     }
     EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 27);
     EXPECT_EQ(GetMonData(mon, MON_DATA_MAX_HP), 245);
-    EXPECT(!ExecuteTableBasedItemEffect(mon, ITEM_RARE_CANDY, 0, 0));
-    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 28);
-    EXPECT(!ExecuteTableBasedItemEffect(mon, ITEM_RARE_CANDY, 0, 0));
-    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 29);
+    // Candies advance the real level even after Joey outgrows the run curve.
+    for (u32 level = 28; level <= MAX_LEVEL; level++)
+    {
+        EXPECT(!ExecuteTableBasedItemEffect(mon, ITEM_RARE_CANDY, 0, 0));
+        EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), level);
+        EXPECT_EQ(GetMonData(mon, MON_DATA_EXP), curve[level]);
+    }
     EXPECT(ExecuteTableBasedItemEffect(mon, ITEM_RARE_CANDY, 0, 0));
-    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 29);
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), MAX_LEVEL);
 }
 
 SINGLE_BATTLE_TEST("Johto specials: level 16 Joey uses level 42 for damage", s16 damage)

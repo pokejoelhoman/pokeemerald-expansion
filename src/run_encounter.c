@@ -237,6 +237,7 @@ struct TutorEntry
     u8 source, level;
 };
 #include "data/run/tutors.inc"
+#include "data/run/johto_tutors.inc"
 
 static void AddTutorMove(struct Pokemon *mon, struct RunTutorList *list, u32 move, u32 source)
 {
@@ -258,20 +259,22 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
         species = SPECIES_MEW;
     u32 base = GetBaseSpecies(species);
     list->count = 0;
-    if (!base || base > SPECIES_MEW)
+    bool32 johto = RunIsJohto();
+    if (!base || base > (johto ? SPECIES_CELEBI : SPECIES_MEW))
         return;
 
     // Use the actual form for Doodles' extra level-up moves, then walk only
     // its own ancestry (so Eevee's branches never share their attacks).
-    for (u32 stage = base; stage; stage = sStage[stage].previous)
+    for (u32 stage = base; stage; stage = PreviousStage(stage))
     {
         const struct LevelUpMove *moves = GetSpeciesLevelUpLearnset(stage == base ? species : stage);
         for (; moves->move != LEVEL_UP_MOVE_END && moves->level <= level; moves++)
             AddTutorMove(mon, list, moves->move, TUTOR_LEVEL);
     }
-    for (u32 stage = base; stage; stage = sStage[stage].previous)
+    for (u32 stage = base; stage; stage = PreviousStage(stage))
     {
-        for (const struct TutorEntry *entry = sTutorExtras[stage]; entry && entry->move; entry++)
+        const struct TutorEntry *entry = johto ? sJohtoTutorExtras[stage] : sTutorExtras[stage];
+        for (; entry && entry->move; entry++)
             if (level >= entry->level)
                 AddTutorMove(mon, list, entry->move, entry->source);
     }

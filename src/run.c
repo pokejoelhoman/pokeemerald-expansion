@@ -221,6 +221,18 @@ u16 RunBattleMusic(u32 opponent)
 
 u32 RunPrice(u32 item)
 {
+    if (RunIsJohto() && item >= ITEM_TM01 && item <= ITEM_TM50)
+    {
+        static const u16 prices[] = {
+            3500, 2000, 3500, 3500, 2000, 3500, 3500, 2000, 2000, 3500,
+            2000, 2000, 2000, 6000, 6000, 3500, 3500, 2000, 3500, 2000,
+            2000, 6000, 3500, 3500, 6000, 6000, 3500, 3500, 6000, 6000,
+            2000, 3500, 3500, 3500, 3500, 6000, 2000, 6000, 2000, 2000,
+            3500, 3500, 3500, 3500, 2000, 2000, 3500, 3500, 3500, 3500,
+        };
+        _Static_assert(ARRAY_COUNT(prices) == ITEM_TM50 - ITEM_TM01 + 1, "Johto TM prices");
+        return prices[item - ITEM_TM01];
+    }
     switch (item)
     {
     case ITEM_FULL_HEAL: return 400;

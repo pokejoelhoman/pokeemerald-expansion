@@ -5,6 +5,7 @@
 #include "run_johto.h"
 #include "trainer_tower.h"
 #include "move.h"
+#include "party_menu.h"
 #include "string_util.h"
 #include "constants/songs.h"
 #include "test/test.h"
@@ -639,4 +640,88 @@ TEST("Johto bosses: every battle name fits the native trainer message buffer")
     }
     for (u32 i = 0; i < 8; i++)
         EXPECT(DoesStringProperlyTerminate(RunLeaderName(RunJohtoLeaderAt(17, i)), TRAINER_NAME_LENGTH + 1));
+}
+
+TEST("Johto rewards: regional TM prices, single use and free berry outside the three choices")
+{
+    SetJohto();
+    for (u32 item = ITEM_TM01; item <= ITEM_TM50; item++)
+    {
+        EXPECT(!GetItemImportance(item));
+        EXPECT(GetItemTMHMMoveId(item) != MOVE_NONE);
+        EXPECT(GetItemPrice(item) == 2000 || GetItemPrice(item) == 3500 || GetItemPrice(item) == 6000);
+    }
+    EXPECT_EQ(GetItemPrice(ITEM_TM02), 2000);
+    EXPECT_EQ(GetItemPrice(ITEM_TM24), 3500);
+    EXPECT_EQ(GetItemPrice(ITEM_TM25), 6000);
+    RUN.phase = RUN_ITEM;
+    for (RUN.seed = 0; RUN.seed < 12; RUN.seed++)
+    {
+        RunGenerateOffers();
+        EXPECT_EQ(GetItemPocket(gRunBerry), POCKET_BERRIES);
+        for (u32 i = 0; i < ARRAY_COUNT(gRunItems); i++)
+        {
+            EXPECT(GetItemPocket(gRunItems[i]) != POCKET_BERRIES);
+            for (u32 j = 0; j < i; j++)
+                EXPECT(gRunItems[j] != gRunItems[i]);
+        }
+    }
+    RUN.region = RUN_REGION_KANTO;
+    EXPECT_EQ(GetItemPrice(ITEM_TM24), 6000);
+    EXPECT_EQ(GetItemPrice(ITEM_TM25), 3500);
+}
+
+static bool32 HasLesson(struct RunTutorList *list, u32 move, u32 source)
+{
+    for (u32 i = 0; i < list->count; i++)
+        if (list->moves[i] == move)
+            return list->sources[i] == source;
+    return FALSE;
+}
+
+TEST("Johto tutor: first visit elemental lessons share the same limit as eggs and earlier levels")
+{
+    SetJohto();
+    struct RunTutorList list;
+    TEAM_SIZE = 1;
+    RUN.phase = RUN_TUTOR;
+    CreateMon(&TEAM[0], SPECIES_CYNDAQUIL, 5, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&TEAM[0], &list);
+    EXPECT(HasLesson(&list, MOVE_FLAMETHROWER, TUTOR_NPC));
+    EXPECT(HasLesson(&list, MOVE_HOWL, TUTOR_EGG));
+    EXPECT(!HasLesson(&list, MOVE_EMBER, TUTOR_LEVEL));
+    EXPECT(!RunTeachMove(0, MOVE_THUNDERBOLT, 2));
+    EXPECT(RunTeachMove(0, MOVE_FLAMETHROWER, 2));
+    EXPECT_EQ(RUN.phase, RUN_TUTORED);
+    EXPECT(!RunTeachMove(0, MOVE_HOWL, 3));
+    RUN.phase = RUN_TUTOR;
+    EXPECT(!RunTeachMove(0, MOVE_FLAMETHROWER, 3));
+    EXPECT(RunTeachMove(0, MOVE_HOWL, 3));
+    CreateMon(&TEAM[0], SPECIES_LANTURN, 5, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&TEAM[0], &list);
+    EXPECT(HasLesson(&list, MOVE_ICE_BEAM, TUTOR_NPC));
+    EXPECT(HasLesson(&list, MOVE_THUNDERBOLT, TUTOR_NPC));
+    CreateMon(&TEAM[0], SPECIES_ESPEON, 60, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&TEAM[0], &list);
+    EXPECT(HasLesson(&list, MOVE_WISH, TUTOR_EGG));
+    EXPECT(HasLesson(&list, MOVE_BITE, TUTOR_LEVEL));
+    EXPECT(!HasLesson(&list, MOVE_WATER_GUN, TUTOR_LEVEL));
+}
+
+TEST("Johto tutor: every species fits the scrollable list without duplicate or known moves")
+{
+    u32 species = 0;
+    for (u32 i = 1; i <= SPECIES_CELEBI; i++) PARAMETRIZE { species = i; }
+    SetJohto();
+    struct Pokemon mon;
+    struct RunTutorList list;
+    CreateMon(&mon, species, 100, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&mon, &list);
+    EXPECT(list.count < RUN_TUTOR_CAPACITY);
+    for (u32 i = 0; i < list.count; i++)
+    {
+        EXPECT(!MonKnowsMove(&mon, list.moves[i]));
+        for (u32 j = 0; j < i; j++)
+            EXPECT(list.moves[i] != list.moves[j]);
+    }
 }

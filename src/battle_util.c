@@ -6755,6 +6755,10 @@ static inline u32 CalcMoveBasePowerAfterModifiers(struct DamageContext *ctx)
         if (moveType == TYPE_WATER)
            modifier = uq4_12_multiply(modifier, UQ_4_12(2.0));
         break;
+    case ABILITY_FOUR_FISTS:
+        if (IsPunchingMove(move))
+            modifier = uq4_12_multiply(modifier, UQ_4_12(0.4));
+        break;
     case ABILITY_SQUAD:
         if (moveType == TYPE_WATER || moveType == TYPE_DARK)
             modifier = uq4_12_multiply(modifier, UQ_4_12(1.25));

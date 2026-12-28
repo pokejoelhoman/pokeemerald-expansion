@@ -2679,6 +2679,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("KOs raise Attack and Speed."),
         .aiRating = 7,
     },
+    [ABILITY_FOUR_FISTS] =
+    {
+        .name = _("Four Fists"),
+        .description = COMPOUND_STRING("Punches hit four times."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

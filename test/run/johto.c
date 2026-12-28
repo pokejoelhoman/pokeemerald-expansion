@@ -1091,6 +1091,11 @@ TEST("Johto specials: replay preserves the partner and its exclusive moves stay 
         EXPECT_EQ(GetMonGender(foe), MON_FEMALE);
         EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_LEADER_FRLG);
     }
+    if (id == SPECIAL_ONE_PUNCH)
+    {
+        EXPECT_EQ(count, 2);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_BLACK_BELT_FRLG);
+    }
     if (id == SPECIAL_QUAGGY)
         EXPECT_EQ(GetMonAbility(foe), ABILITY_UNAWARE);
     if (data->shiny)
@@ -1425,5 +1430,26 @@ SINGLE_BATTLE_TEST("Johto specials: evolved Pebbles gets Attack and Speed after 
     } THEN {
         EXPECT_EQ(player->statStages[STAT_ATK], DEFAULT_STAT_STAGE + 1);
         EXPECT_EQ(player->statStages[STAT_SPEED], DEFAULT_STAT_STAGE + 1);
+    }
+}
+
+SINGLE_BATTLE_TEST("Johto specials: One Punch strikes four times with each punch")
+{
+    u32 move;
+    PARAMETRIZE { move = MOVE_MACH_PUNCH; }
+    PARAMETRIZE { move = MOVE_FIRE_PUNCH; }
+    PARAMETRIZE { move = MOVE_ICE_PUNCH; }
+    PARAMETRIZE { move = MOVE_THUNDER_PUNCH; }
+    GIVEN {
+        PLAYER(SPECIES_LEDIAN_ONE_PUNCH);
+        OPPONENT(SPECIES_DUSTOX) { Ability(ABILITY_SHIELD_DUST); MaxHP(1000); HP(1000); }
+    } WHEN {
+        TURN { MOVE(player, move); MOVE(opponent, MOVE_SPLASH); }
+    } SCENE {
+        HP_BAR(opponent);
+        HP_BAR(opponent);
+        HP_BAR(opponent);
+        HP_BAR(opponent);
+        NOT HP_BAR(opponent);
     }
 }

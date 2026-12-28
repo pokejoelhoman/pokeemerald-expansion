@@ -290,6 +290,13 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_ADAMANT, .item = ITEM_SOFT_SAND,
         .moves = {MOVE_DRAGON_DANCE, MOVE_ROCK_SLIDE, MOVE_DIG, MOVE_BITE},
     },
+    [SPECIAL_ONE_PUNCH] = {
+        .species = SPECIES_LEDIAN_ONE_PUNCH, .nickname = COMPOUND_STRING("One Punch"), .floor = 20,
+        .nature = NATURE_NAIVE, .item = ITEM_BLACK_BELT, .shiny = TRUE,
+        .trainer = COMPOUND_STRING("Ken"), .portrait = TRAINER_PIC_BLACK_BELT_FRLG,
+        .support = {SPECIES_HITMONCHAN},
+        .moves = {MOVE_MACH_PUNCH, MOVE_FIRE_PUNCH, MOVE_ICE_PUNCH, MOVE_THUNDER_PUNCH},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

@@ -2392,6 +2392,10 @@ static enum CancelerResult CancelerMultihitMoves(struct BattleCalcValues *cv)
     {
         gMultiHitCounter = 0;
     }
+    else if (cv->abilities[cv->battlerAtk] == ABILITY_FOUR_FISTS && IsPunchingMove(cv->move))
+    {
+        gMultiHitCounter = 4;
+    }
     else if (IsMultiHitMove(cv->move))
     {
         if (cv->moveEffect == EFFECT_SPECIES_POWER_OVERRIDE

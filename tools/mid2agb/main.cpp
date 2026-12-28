@@ -39,6 +39,7 @@ std::string g_voiceGroup = "_dummy";
 int g_priority = 0;
 int g_reverb = -1;
 int g_clocksPerBeat = 1;
+bool g_ignoreTrackPriority = false;
 bool g_exactGateTime = false;
 bool g_compressionEnabled = true;
 
@@ -56,6 +57,7 @@ bool g_compressionEnabled = true;
         "         -P???  priority (default:0)\n"
         "         -R???  reverb (default:off)\n"
         "            -X  48 clocks/beat (default:24 clocks/beat)\n"
+        "            -D  use song priority only (ignore track priority controls)\n"
         "            -E  exact gate-time\n"
         "            -N  no compression\n"
     );
@@ -142,6 +144,9 @@ int main(int argc, char** argv)
 
             switch (std::toupper(option[1]))
             {
+            case 'D':
+                g_ignoreTrackPriority = true;
+                break;
             case 'E':
                 g_exactGateTime = true;
                 break;

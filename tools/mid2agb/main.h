@@ -33,6 +33,7 @@ extern std::string g_voiceGroup;
 extern int g_priority;
 extern int g_reverb;
 extern int g_clocksPerBeat;
+extern bool g_ignoreTrackPriority;
 extern bool g_exactGateTime;
 extern bool g_compressionEnabled;
 

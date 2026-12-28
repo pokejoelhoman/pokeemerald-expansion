@@ -405,7 +405,9 @@ void PrintControllerOp(const Event& event)
         break;
     case 0x21:
     case 0x27:
-        PrintByte("PRIO  , %u", event.param2);
+        // Some imports use these controllers for other purposes. Their
+        // values can otherwise outrank cries and sound effects on every channel.
+        PrintByte("PRIO  , %u", g_ignoreTrackPriority ? 0 : event.param2);
         PrintWait(event.time);
         break;
     default:

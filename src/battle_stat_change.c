@@ -201,6 +201,9 @@ bool32 CanAnyStatChange(struct BattleCalcValues *cv, struct StatChange *st)
             st->stat = sAccurateStatOrder[j];
             st->stage = GetStatStage(st->stat, additionalEffect);
 
+            if (cv->move == MOVE_TAIL_GLOW && st->stat == STAT_SPATK
+                && gBattleMons[cv->battlerAtk].species == SPECIES_AMPHAROS_AMPHY)
+                st->stage = 2;
             if (st->stage == 0)
                 continue;
 

@@ -1085,6 +1085,12 @@ TEST("Johto specials: replay preserves the partner and its exclusive moves stay 
         EXPECT_EQ(count, 3);
         EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_TEAM_ROCKET_FRLG);
     }
+    if (id == SPECIAL_AMPHY)
+    {
+        EXPECT_EQ(count, 2);
+        EXPECT_EQ(GetMonGender(foe), MON_FEMALE);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_LEADER_FRLG);
+    }
     if (id == SPECIAL_QUAGGY)
         EXPECT_EQ(GetMonAbility(foe), ABILITY_UNAWARE);
     if (data->shiny)
@@ -1351,4 +1357,20 @@ TEST("Johto specials: Santa delivers one reproducible gift only on boss wins")
     RUN.region = RUN_REGION_KANTO;
     EXPECT_EQ(RunSantaDelivery(), ITEM_NONE);
     TEAM_SIZE = 0;
+}
+
+SINGLE_BATTLE_TEST("Johto specials: Amphy gets two stages from Tail Glow and hits through evasion")
+{
+    GIVEN {
+        PLAYER(SPECIES_AMPHAROS_AMPHY);
+        OPPONENT(SPECIES_SNORLAX) { MaxHP(500); HP(500); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_TAIL_GLOW); MOVE(opponent, MOVE_DOUBLE_TEAM); }
+        TURN { MOVE(player, MOVE_ZAP_CANNON); MOVE(opponent, MOVE_SPLASH); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_ZAP_CANNON, player);
+        HP_BAR(opponent);
+    } THEN {
+        EXPECT_EQ(player->statStages[STAT_SPATK], DEFAULT_STAT_STAGE + 2);
+    }
 }

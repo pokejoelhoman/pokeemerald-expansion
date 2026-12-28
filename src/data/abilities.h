@@ -2655,6 +2655,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("In the top percentage of Rattata!"),
         .aiRating = 7,
     },
+    [ABILITY_LIGHTHOUSE] =
+    {
+        .name = _("Lighthouse"),
+        .description = COMPOUND_STRING("Its moves never miss."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

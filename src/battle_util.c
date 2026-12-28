@@ -10708,12 +10708,12 @@ bool32 CanMoveSkipAccuracyCalc(struct BattleCalcValues *cv, u32 weather, enum Re
     {
         effect = TRUE;
     }
-    else if (cv->abilities[battlerAtk] == ABILITY_NO_GUARD
+    else if ((cv->abilities[battlerAtk] == ABILITY_NO_GUARD || cv->abilities[battlerAtk] == ABILITY_LIGHTHOUSE)
           && gBattleMons[battlerDef].volatiles.semiInvulnerable != STATE_COMMANDER
           && !shouldAvoidSkyDropBattlers)
     {
         effect = TRUE;
-        ability = ABILITY_NO_GUARD;
+        ability = cv->abilities[battlerAtk];
         abilityBattler = battlerAtk;
     }
     else if (cv->abilities[battlerDef] == ABILITY_NO_GUARD && !shouldAvoidSkyDropBattlers)

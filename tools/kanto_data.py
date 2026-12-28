@@ -104,6 +104,7 @@ variants.update({
     'DELIBIRD_SANTA': ('SPECIAL_DELIVERY', None),
     'WOBBUFFET_WOBBA': ('RIGHT_BACK', None),
     'RATTATA_JOEY': ('TOP_PERCENTAGE', None),
+    'AMPHAROS_AMPHY': ('LIGHTHOUSE', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

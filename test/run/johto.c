@@ -1096,6 +1096,11 @@ TEST("Johto specials: replay preserves the partner and its exclusive moves stay 
         EXPECT_EQ(count, 2);
         EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_BLACK_BELT_FRLG);
     }
+    if (id == SPECIAL_ALPH)
+    {
+        EXPECT_EQ(count, 5);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), TRAINER_CLASS_RUIN_MANIAC_FRLG);
+    }
     if (id == SPECIAL_QUAGGY)
         EXPECT_EQ(GetMonAbility(foe), ABILITY_UNAWARE);
     if (data->shiny)
@@ -1451,5 +1456,22 @@ SINGLE_BATTLE_TEST("Johto specials: One Punch strikes four times with each punch
         HP_BAR(opponent);
         HP_BAR(opponent);
         NOT HP_BAR(opponent);
+    }
+}
+
+SINGLE_BATTLE_TEST("Johto specials: Question adapts Hidden Power against a doubly weak target")
+{
+    u32 species;
+    PARAMETRIZE { species = SPECIES_GYARADOS; }
+    PARAMETRIZE { species = SPECIES_QUAGSIRE; }
+    PARAMETRIZE { species = SPECIES_SCIZOR; }
+    GIVEN {
+        PLAYER(SPECIES_UNOWN_ALPH);
+        OPPONENT(species) { MaxHP(1000); HP(1000); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_HIDDEN_POWER); MOVE(opponent, MOVE_SPLASH); }
+    } SCENE {
+        HP_BAR(opponent);
+        MESSAGE("It's extremely effective!");
     }
 }

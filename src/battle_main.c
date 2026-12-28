@@ -5778,6 +5778,41 @@ enum Type GetDynamicMoveType(struct Pokemon *mon, enum Move move, enum BattlerId
     return TYPE_NONE;
 }
 
+// Score each legal Hidden Power type against the active foe, without
+// rolling damage or critical hits. Category follows the Gen III type.
+static enum Type AlphHiddenPower(enum BattlerId user, enum HoldEffect item)
+{
+    enum BattlerId foe = GetOppositeBattler(user);
+    struct DamageContext ctx = {
+        .battlerAtk = user, .battlerDef = foe, .move = MOVE_HIDDEN_POWER,
+        .weather = GetWeather(), .terrain = gFieldTimers.terrain, .aiCalc = TRUE,
+    };
+    ctx.abilities[user] = ABILITY_ALPHABET_SOUP;
+    ctx.abilities[foe] = GetBattlerAbility(foe);
+    ctx.holdEffects[user] = item;
+    ctx.holdEffects[foe] = GetBattlerHoldEffect(foe);
+    enum Type best = TYPE_PSYCHIC;
+    s32 highest = 0;
+    u16 savedPower = gBattleMovePower;
+    for (enum Type type = TYPE_FIGHTING; type <= TYPE_DARK; type++)
+    {
+        if (type == TYPE_MYSTERY)
+            continue;
+        gBattleStruct->dynamicMoveType = ctx.moveType = type;
+        ctx.typeEffectivenessModifier = CalcTypeEffectivenessMultiplier(&ctx);
+        if (!ctx.typeEffectivenessModifier || CanAbilityAbsorbMove(&ctx))
+            continue;
+        s32 damage = ApplyModifiersAfterDmgRoll(&ctx, CalculateMoveDamageVars(&ctx));
+        if (damage > highest)
+        {
+            highest = damage;
+            best = type;
+        }
+    }
+    gBattleMovePower = savedPower;
+    return best;
+}
+
 void SetTypeBeforeUsingMove(enum Move move, enum BattlerId battler, enum Ability ability, enum HoldEffect holdEffect)
 {
     enum Item heldItem = gBattleMons[battler].item;
@@ -5795,6 +5830,9 @@ void SetTypeBeforeUsingMove(enum Move move, enum BattlerId battler, enum Ability
                               holdEffect,
                               MON_IN_BATTLE
                             );
+
+    if (move == MOVE_HIDDEN_POWER && ability == ABILITY_ALPHABET_SOUP)
+        moveType = AlphHiddenPower(battler, holdEffect);
 
     if (moveType != TYPE_NONE)
         gBattleStruct->dynamicMoveType = moveType;

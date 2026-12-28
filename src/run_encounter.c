@@ -297,6 +297,13 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .support = {SPECIES_HITMONCHAN},
         .moves = {MOVE_MACH_PUNCH, MOVE_FIRE_PUNCH, MOVE_ICE_PUNCH, MOVE_THUNDER_PUNCH},
     },
+    [SPECIAL_ALPH] = {
+        .species = SPECIES_UNOWN_ALPH, .nickname = COMPOUND_STRING("Question"), .floor = 23,
+        .nature = NATURE_HARDY, .item = ITEM_TWISTED_SPOON, .shiny = TRUE,
+        .trainer = COMPOUND_STRING("Foster"), .portrait = TRAINER_PIC_RUIN_MANIAC_FRLG,
+        .support = {SPECIES_UNOWN, SPECIES_UNOWN_L, SPECIES_UNOWN_P, SPECIES_UNOWN_H},
+        .moves = {MOVE_HIDDEN_POWER, MOVE_PSYCHIC, MOVE_CALM_MIND, MOVE_RECOVER},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

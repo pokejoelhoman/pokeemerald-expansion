@@ -6549,7 +6549,9 @@ static inline u32 CalcMoveBasePower(struct DamageContext *ctx)
         break;
     case EFFECT_HIDDEN_POWER:
     {
-        if (GetConfig(B_HIDDEN_POWER_DMG) < GEN_6)
+        if (ctx->abilities[battlerAtk] == ABILITY_ALPHABET_SOUP)
+            basePower = 90;
+        else if (GetConfig(B_HIDDEN_POWER_DMG) < GEN_6)
         {
             u8 powerBits = ((gBattleMons[battlerAtk].hpIV & 2) >> 1)
                          | ((gBattleMons[battlerAtk].attackIV & 2) << 0)

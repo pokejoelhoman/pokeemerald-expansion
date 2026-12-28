@@ -279,6 +279,12 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .support = {SPECIES_STEELIX},
         .moves = {MOVE_ZAP_CANNON, MOVE_THUNDER, MOVE_FIRE_PUNCH, MOVE_TAIL_GLOW},
     },
+    [SPECIAL_KENYA] = {
+        .species = SPECIES_SPEAROW_KENYA, .nickname = COMPOUND_STRING("Kenya"), .floor = 5,
+        .nature = NATURE_JOLLY, .item = ITEM_SHARP_BEAK,
+        .trainer = COMPOUND_STRING("Webster"), .portrait = TRAINER_PIC_JOHTO_OFFICER,
+        .moves = {MOVE_U_TURN, MOVE_DRILL_PECK, MOVE_QUICK_ATTACK, MOVE_STEEL_WING},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

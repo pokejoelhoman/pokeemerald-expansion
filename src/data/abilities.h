@@ -2661,6 +2661,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Its moves never miss."),
         .aiRating = 7,
     },
+    [ABILITY_EXPRESS_DELIVERY] =
+    {
+        .name = _("Express Delivery"),
+        .description = COMPOUND_STRING("Fast. U-turn heals ally once."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

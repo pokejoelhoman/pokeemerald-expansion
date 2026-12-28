@@ -2737,7 +2737,17 @@ static void Cmd_getswitchedmondata(void)
         gBattleStruct->monToSwitchIntoId[battler] = GetArbitraryValidSwitchIn(trainer);
     }
 
+    struct PartyState *outgoing = GetBattlerPartyState(battler);
     gBattlerPartyIndexes[battler] = gBattleStruct->monToSwitchIntoId[battler];
+    if (outgoing->deliveryPending)
+    {
+        outgoing->deliveryPending = FALSE;
+        outgoing->deliveryUsed = TRUE;
+        struct Pokemon *ally = GetBattlerMon(battler);
+        u32 maxHP = GetMonData(ally, MON_DATA_MAX_HP);
+        u16 hp = min(maxHP, GetMonData(ally, MON_DATA_HP) + max(1, maxHP / 4));
+        SetMonData(ally, MON_DATA_HP, &hp);
+    }
 
     BtlController_EmitGetMonData(battler, B_COMM_TO_CONTROLLER, REQUEST_ALL_BATTLE, 1u << gBattlerPartyIndexes[battler]);
     MarkBattlerForControllerExec(battler);
@@ -5256,6 +5266,12 @@ static void Cmd_switchoutabilities(void)
                                         sizeof(gBattleMons[battler].status1),
                                         &gBattleMons[battler].status1);
         MarkBattlerForControllerExec(battler);
+        break;
+    case ABILITY_EXPRESS_DELIVERY:
+        if (battler == gBattlerAttacker && gCurrentMove == MOVE_U_TURN
+            && gChosenActionByBattler[battler] == B_ACTION_USE_MOVE
+            && !GetBattlerPartyState(battler)->deliveryUsed)
+            GetBattlerPartyState(battler)->deliveryPending = TRUE;
         break;
     case ABILITY_REGENERATOR:
     {

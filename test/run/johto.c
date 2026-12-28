@@ -1374,3 +1374,22 @@ SINGLE_BATTLE_TEST("Johto specials: Amphy gets two stages from Tail Glow and hit
         EXPECT_EQ(player->statStages[STAT_SPATK], DEFAULT_STAT_STAGE + 2);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Kenya delivers a quarter heal only on the first U-turn")
+{
+    GIVEN {
+        PLAYER(SPECIES_SPEAROW_KENYA) { Speed(100); }
+        PLAYER(SPECIES_CHANSEY) { Speed(50); MaxHP(400); HP(100); }
+        OPPONENT(SPECIES_SNORLAX) { Speed(140); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_U_TURN); SEND_OUT(player, 1); MOVE(opponent, MOVE_SPLASH); }
+        TURN { SWITCH(player, 0); MOVE(opponent, MOVE_SPLASH); }
+        TURN { MOVE(player, MOVE_U_TURN); SEND_OUT(player, 1); MOVE(opponent, MOVE_SPLASH); }
+    } SCENE {
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_U_TURN, player);
+        ANIMATION(ANIM_TYPE_MOVE, MOVE_SPLASH, opponent);
+    } THEN {
+        EXPECT_EQ(player->hp, 200);
+        EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_HP), 200);
+    }
+}

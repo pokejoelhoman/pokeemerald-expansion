@@ -105,6 +105,8 @@ variants.update({
     'WOBBUFFET_WOBBA': ('RIGHT_BACK', None),
     'RATTATA_JOEY': ('TOP_PERCENTAGE', None),
     'AMPHAROS_AMPHY': ('LIGHTHOUSE', None),
+    'SPEAROW_KENYA': ('EXPRESS_DELIVERY', 'EVO_LEVEL, 20, SPECIES_FEAROW_KENYA'),
+    'FEAROW_KENYA': ('EXPRESS_DELIVERY', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():

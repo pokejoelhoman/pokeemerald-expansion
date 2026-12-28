@@ -12,6 +12,10 @@
 #include "constants/pokedex.h"
 #include "constants/maps.h"
 #include "run.h"
+#include "m4a.h"
+#include "main.h"
+#include "sound.h"
+#include "task.h"
 #include "test/test.h"
 #include "text.h"
 #include "constants/items.h"
@@ -686,6 +690,83 @@ TEST("Kanto run: setup music follows each boss only during preparation")
     RUN.phase = RUN_WILD;
     RunContinue();
     EXPECT_EQ(RunMenuMusic(), MUS_NONE);
+}
+
+TEST("Regional music: setup loops on completion and resumes only after a submenu releases audio")
+{
+    u32 region = RUN_REGION_KANTO;
+    PARAMETRIZE { region = RUN_REGION_KANTO; }
+    PARAMETRIZE { region = RUN_REGION_JOHTO; }
+    EXPECT(RunStartRegion(region));
+    RUN.phase = RUN_PREP;
+    RunContinue();
+    u16 theme = RunSetupMusic();
+    MainCallback callback = gMain.callback2;
+    InitMapMusic();
+    PlayNewMapMusic(theme);
+    MapMusicMain();
+    EXPECT(gMPlayInfo_BGM.songHeader == gSongTable[theme].header);
+
+    // Simulate the summary screen ducking music for a cry at the loop boundary.
+    gMain.callback2 = CB2_PartyMenuFromStartMenu;
+    gMPlayInfo_BGM.clock = 123;
+    gMPlayInfo_BGM.status = MUSICPLAYER_STATUS_PAUSE;
+    u8 cry = CreateTask(Task_DuckBGMForPokemonCry, 80);
+    MapMusicMain();
+    EXPECT_EQ(gMPlayInfo_BGM.clock, 123);
+    DestroyTask(cry);
+    gMPlayInfo_SE1.status = 1;
+    MapMusicMain();
+    EXPECT_EQ(gMPlayInfo_BGM.clock, 123);
+    gMPlayInfo_SE1.status = gMPlayInfo_SE2.status = gMPlayInfo_SE3.status = MUSICPLAYER_STATUS_PAUSE;
+    MapMusicMain();
+    EXPECT_EQ(gMPlayInfo_BGM.clock, 0);
+
+    gMPlayInfo_BGM.clock = 456;
+    gMPlayInfo_BGM.status = MUSICPLAYER_STATUS_PAUSE | 1;
+    MapMusicMain();
+    EXPECT(!IsBGMPlaying());
+    gMain.callback2 = CB2_Overworld;
+    MapMusicMain();
+    EXPECT(IsBGMPlaying());
+    EXPECT_EQ(gMPlayInfo_BGM.clock, 456);
+
+    gMain.callback2 = CB2_PartyMenuFromStartMenu;
+    PlayNewMapMusic(MUS_EVOLUTION);
+    MapMusicMain();
+    gMPlayInfo_BGM.status = 1;
+    MapMusicMain();
+    EXPECT_EQ(GetCurrentMapMusic(), MUS_EVOLUTION);
+    gMPlayInfo_BGM.status = MUSICPLAYER_STATUS_PAUSE;
+    MapMusicMain();
+    EXPECT_EQ(GetCurrentMapMusic(), MUS_EVOLUTION);
+    gMain.callback2 = CB2_Overworld;
+    MapMusicMain();
+    EXPECT_EQ(GetCurrentMapMusic(), theme);
+    EXPECT(gMPlayInfo_BGM.songHeader == gSongTable[theme].header);
+    // A shop warp owns its transition. Recovery must not replace the shop music.
+    PlayNewMapMusic(MUS_POKE_MART);
+    MapMusicMain();
+    gMPlayInfo_BGM.status = 1;
+    MapMusicMain();
+    EXPECT_EQ(GetCurrentMapMusic(), MUS_POKE_MART);
+    FadeOutAndPlayNewMapMusic(theme, 4);
+    gMPlayInfo_BGM.status = MUSICPLAYER_STATUS_PAUSE;
+    MapMusicMain();
+    EXPECT(gMPlayInfo_BGM.songHeader == gSongTable[theme].header);
+
+    // A fanfare can pause the theme even with the overworld callback active.
+    gMPlayInfo_BGM.status = 1;
+    PlayFanfare(MUS_LEVEL_UP);
+    MapMusicMain();
+    EXPECT(!IsBGMPlaying());
+    for (u32 i = 0; i < 100 && !IsFanfareTaskInactive(); i++)
+        RunTasks();
+    EXPECT(IsFanfareTaskInactive());
+    MapMusicMain();
+    EXPECT(IsBGMPlaying());
+    gMain.callback2 = callback;
+    ResetMapMusic();
 }
 
 TEST("Kanto run: lab and Mart themes give way to the boss theme on the return warp")

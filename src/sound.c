@@ -66,25 +66,49 @@ void InitMapMusic(void)
     ResetMapMusic();
 }
 
+static void RecoverSetupMusic(void)
+{
+    // The party and evolution screens share the run's preparation state.
+    // Never replace a playing song or interfere with a fade, cry or fanfare.
+    if (IsBGMPlaying() || gDisableMusic || gMain.inBattle || gMPlayInfo_BGM.fadeOI)
+        return;
+
+    u16 music = RunMenuMusic();
+    if (music == MUS_NONE || sFanfareCounter || !IsFanfareTaskInactive()
+        || IsSEPlaying() || IsSpecialSEPlaying() || FuncIsActiveTask(Task_DuckBGMForPokemonCry)
+        || (gMPlay_PokemonCry && IsCryPlaying()))
+        return;
+
+    bool32 sameSong = sCurrentMapMusic == music && gMPlayInfo_BGM.songHeader == gSongTable[music].header;
+    bool32 resume = sameSong && !IsBGMStopped();
+    // A finished setup track can loop inside a submenu. A pause or a
+    // different track belongs to the other scene until it returns control.
+    if ((!sameSong || resume) && gMain.callback2 != CB2_Overworld)
+        return;
+
+    if (resume)
+    {
+        if (gMPlayInfo_BGM.fadeOV & TEMPORARY_FADE)
+            FadeInBGM(4);
+        else
+            m4aMPlayContinue(&gMPlayInfo_BGM);
+    }
+    else
+    {
+        sCurrentMapMusic = music;
+        sMapMusicState = 2;
+        PlayBGM(music);
+    }
+}
+
 void MapMusicMain(void)
 {
     switch (sMapMusicState)
     {
     case 0:
     case 2:
-    {
-        // Check the actual player even when the cached map song is still correct.
-        // StartOrChange leaves a playing track at its current position.
-        u16 music = RunMenuMusic();
-        if (music != MUS_NONE && !gDisableMusic && !gMain.inBattle
-            && !sFanfareCounter && IsFanfareTaskInactive())
-        {
-            sCurrentMapMusic = music;
-            sMapMusicState = 2;
-            m4aSongNumStartOrChange(music);
-        }
+        RecoverSetupMusic();
         break;
-    }
     case 1:
         sMapMusicState = 2;
         PlayBGM(sCurrentMapMusic);

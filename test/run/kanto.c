@@ -692,6 +692,29 @@ TEST("Kanto run: setup music follows each boss only during preparation")
     EXPECT_EQ(RunMenuMusic(), MUS_NONE);
 }
 
+TEST("Regional menu: clearing the active slot removes party, items and milestones across Continue")
+{
+    u32 region = RUN_REGION_KANTO;
+    PARAMETRIZE { region = RUN_REGION_KANTO; }
+    PARAMETRIZE { region = RUN_REGION_JOHTO; }
+    EXPECT(RunStartRegion(region));
+    RUN.phase = RUN_PREP;
+    RUN.floor = 6;
+    RunAwardMilestone(5);
+    RunGenerateOffers();
+    TEAM[0] = gRunOffers[0];
+    TEAM_SIZE = 1;
+    EXPECT(AddBagItem(ITEM_RARE_CANDY, 1));
+    RunChooseRegion();
+    RunContinue();
+    EXPECT(!RunCanContinue());
+    EXPECT_EQ(RUN.floor, 0);
+    EXPECT_EQ(TEAM_SIZE, 0);
+    EXPECT(!CheckBagHasItem(ITEM_RARE_CANDY, 1));
+    EXPECT(!FlagGet(B_FLAG_BADGE_BOOST_ATTACK));
+    EXPECT_EQ(RunMenuMusic(), MUS_NONE);
+}
+
 TEST("Regional music: setup loops on completion and resumes only after a submenu releases audio")
 {
     u32 region = RUN_REGION_KANTO;

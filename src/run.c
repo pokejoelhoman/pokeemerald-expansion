@@ -41,7 +41,8 @@ enum Screen {
     LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, TUTOR_DONE,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, TUTOR_PARTY, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, TUTOR_LIST, TUTOR_CONFIRM,
-    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_EMPTY, DUPE_NOTICE, TYROGUE_CHOICE
+    CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_EMPTY, DUPE_NOTICE, TYROGUE_CHOICE,
+    SAVE_MENU, CONFIRM_REGION, SAVE_RETIRE
 };
 enum ReportSound { REPORT_SAVED, REPORT_HEALING, REPORT_EXP, REPORT_DONE };
 struct RunUi {
@@ -196,6 +197,8 @@ u16 RunMenuMusic(void)
 {
     switch (UI.screen)
     {
+    case REGION: case CONFIRM_REGION: case SAVE_MENU:
+        return RUN.phase == RUN_PREP || RUN.phase == RUN_REWARD ? RunSetupMusic() : MUS_NONE;
     case PREP:
     case CONFIRM:
     case REWARD:
@@ -315,12 +318,21 @@ static void RestoreMilestones(u32 wins)
         RunAwardMilestone(floor);
 }
 
+static void ClearRun(void)
+{
+    memset(&RUN, 0, sizeof(RUN));
+    // The field callback still needs the version marker with no active run.
+    RUN.version = RUN_VERSION;
+    ZeroPlayerPartyMons();
+    ClearBag();
+    SetMoney(&gSaveBlock1Ptr->money, 0);
+    RestoreMilestones(0);
+}
+
 void RunChooseRegion(void)
 {
     InitUi();
-    // The field callback needs the version marker before a run is selected.
-    RUN.version = RUN_VERSION;
-    RUN.phase = 0;
+    ClearRun();
     Go(gDifferentSaveFile && gSaveFileStatus == SAVE_STATUS_OK ? OVERWRITE : REGION);
 }
 
@@ -330,16 +342,11 @@ bool32 RunStartRegion(u32 region)
         return FALSE;
 
     InitUi();
-    memset(&RUN, 0, sizeof(RUN));
-    RUN.version = RUN_VERSION;
+    ClearRun();
     RUN.region = region;
     RUN.phase = RUN_DRAFT;
     RUN.floor = 1;
     sRegions[region].shuffle();
-    ZeroPlayerPartyMons();
-    ClearBag();
-    SetMoney(&gSaveBlock1Ptr->money, 0);
-    RestoreMilestones(0);
     FlagSet(FLAG_SYS_POKEMON_GET);
 
     Go(INTRO);
@@ -356,6 +363,12 @@ bool32 RunCanContinue(void)
 void RunContinue(void)
 {
     InitUi();
+    // Retirement saves an empty slot so Continue cannot revive the old party.
+    if (RUN.version == RUN_VERSION && RUN.phase == 0 && RUN.floor == 0)
+    {
+        Go(REGION);
+        return;
+    }
     if (!RunCanContinue())
     {
         RUN.version = RUN_VERSION;
@@ -1238,6 +1251,73 @@ static void BackToMoves(void)
     UI.cursor = UI.pick + 1;
 }
 
+static bool32 HasActiveRun(void)
+{
+    return RunCanContinue() && RUN.phase != RUN_WON && RUN.phase != RUN_LOST;
+}
+
+static void DrawRegions(void)
+{
+    const u32 rows = 4;
+    bool32 active = HasActiveRun();
+    u32 count = ARRAY_COUNT(sRegions) + active;
+    u32 first = UI.cursor / rows * rows;
+    Print(4, 0, T("{COLOR BLUE}Choose a region"));
+    if (count > rows)
+    {
+        Number(169, 0, UI.cursor + 1);
+        Print(187, 0, T("/"));
+        Number(198, 0, count);
+    }
+    if (active)
+    {
+        Print(4, 18, T("Active run"));
+        PrintFitted(68, 18, 78, sRegions[RUN.region].name);
+        Print(150, 18, T("Battle"));
+        Number(193, 18, RUN.floor);
+    }
+    else
+        Print(4, 18, T("No active run"));
+
+    UI.count = first;
+    for (u32 i = first; i < count && i < first + rows; i++)
+    {
+        u32 y = 40 + (i - first) * 19;
+        if (i == ARRAY_COUNT(sRegions))
+            Row(y, T("{COLOR RED}Retire run"));
+        else
+        {
+            Row(y, sRegions[i].name);
+            if (!RunRegionEnabled(i))
+                Print(115, y, T("Coming soon"));
+            else if (active && i == RUN.region)
+                Print(115, y, T("{COLOR BLUE}Continue"));
+        }
+    }
+    UI.count = count;
+    Print(4, 122, active ? T("A: Select    B: Resume run") : T("A: Start a new run    B: Title"));
+}
+
+static void DrawRegionConfirmation(void)
+{
+    bool32 retire = UI.returnCursor == ARRAY_COUNT(sRegions);
+    Print(4, 4, retire ? T("{COLOR RED}Retire your run?") : T("{COLOR RED}Overwrite your run?"));
+    StringCopy(gStringVar1, T("Your "));
+    StringAppend(gStringVar1, sRegions[RUN.region].name);
+    StringAppend(gStringVar1, T(" run will end."));
+    PrintFitted(4, 30, 214, gStringVar1);
+    Print(4, 49, T("All progress will be lost."));
+    Row(87, T("Keep my run"));
+    if (retire)
+        Row(110, T("Retire run"));
+    else
+    {
+        StringCopy(gStringVar1, T("Start a new run in "));
+        StringAppend(gStringVar1, sRegions[UI.returnCursor].name);
+        Row(110, gStringVar1);
+    }
+}
+
 static void Draw(void)
 {
     // Leave the town and Elm visible above the opening dialogue.
@@ -1258,6 +1338,7 @@ static void Draw(void)
     switch (UI.screen)
     {
     case DRAFT_SAVE: case SAVE_FIGHT: case SAVE_WIN: case SAVE_CHOICE: case SAVE_TUTOR:
+    case SAVE_MENU: case SAVE_RETIRE:
     case SAVE_RECRUIT: case SAVE_PREP: case SAVE_ITEM: case FINISH:
         if (opening)
         {
@@ -1539,11 +1620,12 @@ static void Draw(void)
         if (UI.screen == PREP)
         {
             if (RUN.phase == RUN_REWARD)
-                Row(80, T("Choose reward"));
+                Row(77, T("Choose reward"));
             else
-                Row(80, bossNext ? T("Face boss") : T("Face trainer"));
-            Row(100, T("Party"));
-            Row(120, T("Bag"));
+                Row(77, bossNext ? T("Face boss") : T("Face trainer"));
+            Row(94, T("Party"));
+            Row(111, T("Bag"));
+            Row(128, T("Main Menu"));
         }
         else
         {
@@ -1587,17 +1669,8 @@ static void Draw(void)
             Row(110, T("Continue"));
         }
         break;
-    case REGION:
-        Print(4, 8, T("{COLOR BLUE}Choose a region"));
-        for (u32 i = 0; i < ARRAY_COUNT(sRegions); i++)
-        {
-            Row(38 + 24 * i, sRegions[i].name);
-            if (!RunRegionEnabled(i))
-                Print(92, 38 + 24 * i, T("Coming soon"));
-        }
-        Print(4, 104, RunRegionEnabled(UI.cursor) ? T("A: Start a new run") : T("This region isn't ready yet."));
-        Print(4, 122, T("B: Return to title"));
-        break;
+    case REGION: DrawRegions(); break;
+    case CONFIRM_REGION: DrawRegionConfirmation(); break;
     case SAVE_ERROR:
         Print(4, 12, T("Could not save your run."));
         Row(68, T("Retry"));
@@ -1725,6 +1798,16 @@ static void OpenChoice(void)
     case RUN_TUTOR: Warp(MAP_FUCHSIA_CITY_HOUSE3, 5, 4, TUTOR_PARTY); break;
     case RUN_MART: Warp(MAP_CERULEAN_CITY_MART, 3, 5, MART); break;
     }
+}
+
+static void StartSelectedRegion(u32 region)
+{
+    Close();
+    RunStartRegion(region);
+    if (RunIsJohto())
+        Warp(MAP_NEW_BARK_TOWN, 12, 11, INTRO);
+    else
+        Lab(INTRO);
 }
 
 static void SelectRow(u32 row)
@@ -1896,6 +1979,7 @@ static void SelectRow(u32 row)
         break;
     case PREP:
         if (row == 0) Go(RUN.phase == RUN_REWARD ? REWARD : CONFIRM);
+        else if (row == 3) Go(SAVE_MENU);
         else Open(row == 1 ? CB2_PartyMenuFromStartMenu : CB2_BagMenuFromStartMenu);
         break;
     case CONFIRM:
@@ -1908,15 +1992,31 @@ static void SelectRow(u32 row)
         break;
     case RESULT: Go(REGION); break;
     case REGION:
-        if (RunRegionEnabled(row))
+        if (row != ARRAY_COUNT(sRegions) && !RunRegionEnabled(row))
+            break;
+        if (!HasActiveRun())
+            StartSelectedRegion(row);
+        else if (row == RUN.region)
+            Go(PREP);
+        else
         {
-            Close();
-            RunStartRegion(row);
-            if (RunIsJohto())
-                Warp(MAP_NEW_BARK_TOWN, 12, 11, INTRO);
-            else
-                Lab(INTRO);
+            UI.returnCursor = row;
+            Go(CONFIRM_REGION);
         }
+        break;
+    case CONFIRM_REGION:
+        if (!row)
+        {
+            Go(REGION);
+            UI.cursor = UI.returnCursor;
+        }
+        else if (UI.returnCursor == ARRAY_COUNT(sRegions))
+        {
+            ClearRun();
+            Go(SAVE_RETIRE);
+        }
+        else
+            StartSelectedRegion(UI.returnCursor);
         break;
     case SAVE_ERROR: Go(UI.retry); break;
     case FULL_BAG:
@@ -1982,6 +2082,13 @@ void RunField(void)
         {
             PlayFanfare(MUS_OBTAIN_ITEM);
             Go(ITEM_RECEIPT);
+        }
+        return;
+    case SAVE_MENU: case SAVE_RETIRE:
+        if (Save())
+        {
+            Go(REGION);
+            UI.cursor = RUN.region;
         }
         return;
     case SAVE_FIGHT:
@@ -2072,7 +2179,11 @@ void RunField(void)
         switch (UI.screen)
         {
         case TYROGUE_CHOICE: Go(UI.returnScreen); break;
-        case REGION: Open(CB2_InitMainMenu); break;
+        case REGION:
+            if (HasActiveRun()) Go(PREP);
+            else Open(CB2_InitMainMenu);
+            break;
+        case CONFIRM_REGION: SelectRow(0); break;
         case PICK:
             if (RUN.phase == RUN_DRAFT) return;
             ConfirmSkip();

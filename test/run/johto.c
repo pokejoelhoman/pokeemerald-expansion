@@ -152,6 +152,32 @@ TEST("Johto run: friendship evolution needs a boss win and never ordinary friend
     EXPECT_EQ(RunJohtoBossEvolution(SPECIES_ZUBAT, 3), SPECIES_NONE);
 }
 
+TEST("Regional trade evolutions: encounters wait for their tier while Linking Cords work earlier")
+{
+    static const struct { u8 middle, final, regular, boss; } gates[] = {
+        {SPECIES_KADABRA, SPECIES_ALAKAZAM, 30, 25},
+        {SPECIES_GRAVELER, SPECIES_GOLEM, 32, 28},
+        {SPECIES_HAUNTER, SPECIES_GENGAR, 35, 30},
+        {SPECIES_MACHOKE, SPECIES_MACHAMP, 35, 30},
+    };
+    u32 region = RUN_REGION_KANTO;
+    PARAMETRIZE { region = RUN_REGION_KANTO; }
+    PARAMETRIZE { region = RUN_REGION_JOHTO; }
+    EXPECT(RunStartRegion(region));
+    for (u32 i = 0; i < ARRAY_COUNT(gates); i++)
+    {
+        u32 s = gates[i].final;
+        EXPECT_EQ(RunStageAtLevel(s, gates[i].regular - 1), gates[i].middle);
+        EXPECT_EQ(RunStageAtLevel(s, gates[i].regular), s);
+        EXPECT_EQ(RunBossStageAtLevel(s, gates[i].boss - 1), gates[i].middle);
+        EXPECT_EQ(RunBossStageAtLevel(s, gates[i].boss), s);
+        struct Pokemon mon;
+        bool32 cancel = TRUE;
+        CreateMon(&mon, gates[i].middle, gates[i].boss - 1, 1, OTID_STRUCT_PLAYER_ID);
+        EXPECT_EQ(GetEvolutionTargetSpecies(&mon, EVO_MODE_ITEM_USE, ITEM_LINKING_CORD, NULL, &cancel, CHECK_EVO), s);
+    }
+}
+
 TEST("Johto run: item evolutions, branching paths and regional isolation")
 {
     SetJohto();

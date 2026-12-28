@@ -109,10 +109,10 @@ static const struct Stage sStage[152] =
     [148]={147,30}, [149]={148,55},
 
     // Trade evolutions.
-    [SPECIES_ALAKAZAM] = {SPECIES_KADABRA, 16, 25},
-    [SPECIES_MACHAMP] = {SPECIES_MACHOKE, 28, 30},
-    [SPECIES_GOLEM] = {SPECIES_GRAVELER, 25, 28},
-    [SPECIES_GENGAR] = {SPECIES_HAUNTER, 25, 30},
+    [SPECIES_ALAKAZAM] = {SPECIES_KADABRA, 30, 25},
+    [SPECIES_MACHAMP] = {SPECIES_MACHOKE, 35, 30},
+    [SPECIES_GOLEM] = {SPECIES_GRAVELER, 32, 28},
+    [SPECIES_GENGAR] = {SPECIES_HAUNTER, 35, 30},
 
     // Stone evolutions, grouped by Gen 3 strength and moves available on arrival.
     [SPECIES_WIGGLYTUFF] = {SPECIES_JIGGLYPUFF, 25, 18},

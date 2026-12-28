@@ -229,9 +229,9 @@ TEST("Kanto run: boss stone and trade evolution thresholds are independent of or
     EXPECT_EQ(RunStageAtLevel(SPECIES_STARMIE, 34), SPECIES_STARYU);
     EXPECT_EQ(RunBossStageAtLevel(SPECIES_ALAKAZAM, 15), SPECIES_ABRA);
     EXPECT_EQ(RunBossStageAtLevel(SPECIES_ALAKAZAM, 19), SPECIES_KADABRA);
-    EXPECT_EQ(RunStageAtLevel(SPECIES_ALAKAZAM, 19), SPECIES_ALAKAZAM);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_ALAKAZAM, 19), SPECIES_KADABRA);
     EXPECT_EQ(RunBossStageAtLevel(SPECIES_GENGAR, 25), SPECIES_HAUNTER);
-    EXPECT_EQ(RunStageAtLevel(SPECIES_GENGAR, 25), SPECIES_GENGAR);
+    EXPECT_EQ(RunStageAtLevel(SPECIES_GENGAR, 25), SPECIES_HAUNTER);
 }
 
 TEST("Kanto run: Misty fights with and offers Starmie in the fourth stage")
@@ -1215,11 +1215,14 @@ TEST("Kanto run: special recruits carry exclusive items and respect evolution le
             else
             {
                 EXPECT_EQ(RunStageAtLevel(species, 1), SPECIES_GASTLY);
-                EXPECT_EQ(species, RunStageAtLevel(species, level));
+                u32 actualLevel = GetMonData(&gRunOffers[i], MON_DATA_LEVEL);
+                EXPECT_EQ(species, i == 1 ? RunBossStageAtLevel(species, actualLevel) : RunStageAtLevel(species, actualLevel));
                 ghosts += species == SPECIES_GENGAR;
             }
         }
-        EXPECT_EQ(ghosts, boss == GHOST_BOSS && level >= 25);
+        // The second offer is a boss replay. Only the third uses the regular gate.
+        bool32 replayGengar = GetMonData(&gRunOffers[1], MON_DATA_SPECIES) == SPECIES_GENGAR;
+        EXPECT_EQ(ghosts, boss == GHOST_BOSS && (replayGengar || level >= 35));
     }
 }
 

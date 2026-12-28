@@ -285,6 +285,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .trainer = COMPOUND_STRING("Webster"), .portrait = TRAINER_PIC_JOHTO_OFFICER,
         .moves = {MOVE_U_TURN, MOVE_DRILL_PECK, MOVE_QUICK_ATTACK, MOVE_STEEL_WING},
     },
+    [SPECIAL_PEBBLES] = {
+        .species = SPECIES_LARVITAR_PEBBLES, .nickname = COMPOUND_STRING("Pebbles"), .floor = 5,
+        .nature = NATURE_ADAMANT, .item = ITEM_SOFT_SAND,
+        .moves = {MOVE_DRAGON_DANCE, MOVE_ROCK_SLIDE, MOVE_DIG, MOVE_BITE},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

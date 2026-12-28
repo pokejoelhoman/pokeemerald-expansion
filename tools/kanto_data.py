@@ -107,6 +107,9 @@ variants.update({
     'AMPHAROS_AMPHY': ('LIGHTHOUSE', None),
     'SPEAROW_KENYA': ('EXPRESS_DELIVERY', 'EVO_LEVEL, 20, SPECIES_FEAROW_KENYA'),
     'FEAROW_KENYA': ('EXPRESS_DELIVERY', None),
+    'LARVITAR_PEBBLES': ('GROWING_COURAGE', 'EVO_LEVEL, 30, SPECIES_PUPITAR_PEBBLES'),
+    'PUPITAR_PEBBLES': ('GROWING_COURAGE', 'EVO_LEVEL, 55, SPECIES_TYRANITAR_PEBBLES'),
+    'TYRANITAR_PEBBLES': ('UNSTOPPABLE', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():
@@ -115,7 +118,7 @@ for name, (ability, evolution) in variants.items():
     block = source.split(f'    [SPECIES_{base}] =', 1)[1].split('\n    },', 1)[0]
     block = re.sub(r'        \.evolutions = EVOLUTION\(.*?\),\n', '', block + '\n', flags=re.S)
     block = re.sub(r'        \.(abilities|formSpeciesIdTable|formChangeTable) = .*\n', '', block)
-    if name.endswith('_GOLD'):
+    if name.endswith(('_GOLD', '_PEBBLES')):
         block = block.replace('GROWTH_SLOW', 'GROWTH_FAST')
     if name == 'RATTATA_JOEY':
         block = block.replace('GROWTH_MEDIUM_FAST', 'GROWTH_TOP_PERCENTAGE')

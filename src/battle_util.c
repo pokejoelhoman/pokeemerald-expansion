@@ -4515,6 +4515,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 }
             }
             break;
+        case ABILITY_UNSTOPPABLE:
         case ABILITY_MOXIE:
         case ABILITY_CHILLING_NEIGH:
         case ABILITY_AS_ONE_ICE_RIDER:
@@ -4534,7 +4535,10 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 else if (ability == ABILITY_GRIM_NEIGH || ability == ABILITY_AS_ONE_SHADOW_RIDER)
                     stat = STAT_SPATK;
 
-                if (numMonsFainted && CompareStat(battler, stat, MAX_STAT_STAGE, CMP_LESS_THAN, ability))
+                bool32 boostSpeed = ability == ABILITY_UNSTOPPABLE
+                    && CompareStat(battler, STAT_SPEED, MAX_STAT_STAGE, CMP_LESS_THAN, ability);
+                bool32 boostStat = CompareStat(battler, stat, MAX_STAT_STAGE, CMP_LESS_THAN, ability);
+                if (numMonsFainted && (boostStat || boostSpeed))
                 {
                     gLastUsedAbility = ability;
                     if (ability == ABILITY_AS_ONE_ICE_RIDER)
@@ -4543,7 +4547,10 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                         gBattleScripting.abilityPopupOverwrite = gLastUsedAbility = ABILITY_GRIM_NEIGH;
 
                     gEffectBattler = gBattlerAbility = battler;
-                    SetStatChange(battler, stat, numMonsFainted);
+                    if (boostStat)
+                        SetStatChange(battler, stat, numMonsFainted);
+                    if (boostSpeed)
+                        SetStatChange(battler, STAT_SPEED, numMonsFainted);
                     BattleScriptCall(BattleScript_AbilityStatChange);
                     effect = TRUE;
                 }
@@ -7670,6 +7677,13 @@ static inline uq4_12_t GetDefenderAbilitiesModifier(struct DamageContext *ctx)
             recordAbility = TRUE;
         }
         break;
+    case ABILITY_GROWING_COURAGE:
+    {
+        u32 wins = GetMonData(GetBattlerMon(ctx->battlerDef), MON_DATA_RUN_BOSS_WINS);
+        modifier = UQ_4_12(1.0) - UQ_4_12(0.1) * min(wins, 3);
+        recordAbility = wins != 0;
+        break;
+    }
     case ABILITY_TITANIC:
         modifier = UQ_4_12(0.75);
         recordAbility = TRUE;

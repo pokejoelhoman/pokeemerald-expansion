@@ -1393,3 +1393,37 @@ SINGLE_BATTLE_TEST("Johto specials: Kenya delivers a quarter heal only on the fi
         EXPECT_EQ(GetMonData(&TEAM[1], MON_DATA_HP), 200);
     }
 }
+
+SINGLE_BATTLE_TEST("Johto specials: Pebbles takes less damage per boss victory", s16 damage)
+{
+    u8 wins = 0;
+    for (u8 n = 0; n < 4; n++)
+        PARAMETRIZE { wins = n; }
+    GIVEN {
+        RUN.version = RUN_VERSION;
+        PLAYER(SPECIES_PUPITAR_PEBBLES);
+        SetMonData(&PLAYER_PARTY[0], MON_DATA_RUN_BOSS_WINS, &wins);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(opponent, MOVE_STRENGTH); }
+    } SCENE {
+        HP_BAR(player, captureDamage: &results[i].damage);
+    } FINALLY {
+        for (u32 j = 1; j <= 3; j++)
+            EXPECT_LT(results[j].damage, results[j-1].damage);
+    }
+}
+
+SINGLE_BATTLE_TEST("Johto specials: evolved Pebbles gets Attack and Speed after a knockout")
+{
+    GIVEN {
+        PLAYER(SPECIES_TYRANITAR_PEBBLES);
+        OPPONENT(SPECIES_ABRA) { HP(1); }
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_BITE); SEND_OUT(opponent, 1); }
+    } THEN {
+        EXPECT_EQ(player->statStages[STAT_ATK], DEFAULT_STAT_STAGE + 1);
+        EXPECT_EQ(player->statStages[STAT_SPEED], DEFAULT_STAT_STAGE + 1);
+    }
+}

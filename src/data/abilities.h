@@ -2667,6 +2667,18 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Fast. U-turn heals ally once."),
         .aiRating = 7,
     },
+    [ABILITY_GROWING_COURAGE] =
+    {
+        .name = _("Growing Courage"),
+        .description = COMPOUND_STRING("Boss wins cut damage taken."),
+        .aiRating = 7,
+    },
+    [ABILITY_UNSTOPPABLE] =
+    {
+        .name = _("Unstoppable"),
+        .description = COMPOUND_STRING("KOs raise Attack and Speed."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

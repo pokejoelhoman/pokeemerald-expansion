@@ -111,6 +111,8 @@ variants.update({
     'PUPITAR_PEBBLES': ('GROWING_COURAGE', 'EVO_LEVEL, 55, SPECIES_TYRANITAR_PEBBLES'),
     'TYRANITAR_PEBBLES': ('UNSTOPPABLE', None),
     'LEDIAN_ONE_PUNCH': ('FOUR_FISTS', None),
+    'TOGEPI_OMELETTE': ('EGGSTRAVAGANZA', None),
+    'TOGETIC_OMELETTE': ('EGGSTRAVAGANZA', None),
 })
 forms = []
 for name, (ability, evolution) in variants.items():
@@ -137,6 +139,8 @@ for name, (ability, evolution) in variants.items():
         'CHARIZARD_LAZY': dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100),
         'RATTATA_JOEY': dict(HP=100, Attack=115, Defense=100, SpAttack=85, SpDefense=100, Speed=115),
         'LEDIAN_ONE_PUNCH': dict(HP=55, Attack=95, Defense=50, SpAttack=95, SpDefense=110, Speed=95),
+        'TOGEPI_OMELETTE': dict(HP=50, Attack=55, Defense=65, SpAttack=40, SpDefense=65, Speed=20),
+        'TOGETIC_OMELETTE': dict(HP=75, Attack=90, Defense=85, SpAttack=80, SpDefense=105, Speed=40),
         'DELIBIRD_SANTA': dict(Attack=85, SpAttack=95, Speed=100),
     }
     if name in overrides:

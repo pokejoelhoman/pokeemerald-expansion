@@ -6346,6 +6346,14 @@ static inline u32 CalcMoveBasePower(struct DamageContext *ctx)
         break;
     }
 
+    if (ctx->abilities[battlerAtk] == ABILITY_EGGSTRAVAGANZA)
+    {
+        if (move == MOVE_EGG_BOMB)
+            return 150;
+        if (move == MOVE_BARRAGE)
+            return 25;
+    }
+
     switch (moveEffect)
     {
     case EFFECT_PLEDGE:
@@ -10823,7 +10831,9 @@ u32 GetTotalAccuracy(struct BattleCalcValues *cv, u32 weather)
 
     u32 moveAcc = GetMoveAccuracy(cv->move);
     if ((cv->abilities[battlerAtk] == ABILITY_LULLABY && cv->move == MOVE_SING)
-     || (cv->abilities[battlerAtk] == ABILITY_MESMERIZE && cv->move == MOVE_HYPNOSIS))
+     || (cv->abilities[battlerAtk] == ABILITY_MESMERIZE && cv->move == MOVE_HYPNOSIS)
+     || (cv->abilities[battlerAtk] == ABILITY_EGGSTRAVAGANZA
+         && (cv->move == MOVE_BARRAGE || cv->move == MOVE_EGG_BOMB)))
         moveAcc = 100; // Base accuracy only. Apply normal accuracy and evasion stages below.
     u32 attackerWeather = GetAttackerWeather(cv->holdEffects[battlerAtk], cv->abilities[battlerAtk], weather);
 

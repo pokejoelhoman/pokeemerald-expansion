@@ -1,4 +1,6 @@
 #include "global.h"
+#include "egg_hatch.h"
+#include "event_data.h"
 #include "battle.h"
 #include "item.h"
 #include "item_use.h"
@@ -1041,7 +1043,7 @@ TEST("Johto specials: replay preserves the partner and its exclusive moves stay 
 {
     u32 id = SPECIAL_QUAGGY;
     for (u32 i = SPECIAL_KANTO_END; i < SPECIAL_COUNT; i++)
-        if (gRunSpecials[i].species)
+        if (gRunSpecials[i].species && i != SPECIAL_OMELETTE)
             PARAMETRIZE { id = i; }
     SetJohto();
     const struct RunSpecialData *data = &gRunSpecials[id];
@@ -1473,5 +1475,65 @@ SINGLE_BATTLE_TEST("Johto specials: Question adapts Hidden Power against a doubl
     } SCENE {
         HP_BAR(opponent);
         MESSAGE("It's extremely effective!");
+    }
+}
+
+TEST("Johto specials: Elm's Egg hatches with its moves and can evolve on the next boss")
+{
+    SetJohto();
+    RUN.floor = 2;
+    RUN.specialStage = 1;
+    RUN.special = SPECIAL_OMELETTE;
+    RUN.phase = RUN_WILD_RECRUIT;
+    RunGenerateOffers();
+    TEAM[0] = gRunOffers[0];
+    TEAM_SIZE = 1;
+    EXPECT(GetMonData(&TEAM[0], MON_DATA_IS_EGG));
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_HELD_ITEM), ITEM_NONE);
+    EXPECT_EQ(RunJohtoBossEvolution(SPECIES_TOGEPI_OMELETTE, 2), SPECIES_NONE);
+    struct RunTutorList list;
+    RunTutorMoves(&TEAM[0], &list);
+    EXPECT_EQ(list.count, 0);
+    RUN.floor = 3;
+    RUN.phase = RUN_READY;
+    gSpecialVar_0x8004 = 0;
+    ScriptHatchMon();
+    RunRecordBossWin();
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_RUN_BOSS_WINS), 0);
+    EXPECT(!GetMonData(&TEAM[0], MON_DATA_IS_EGG));
+    EXPECT(GetMonData(&TEAM[0], MON_DATA_IS_SHINY));
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_SPECIES), SPECIES_TOGEPI_OMELETTE);
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_LEVEL), 12);
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_HELD_ITEM), ITEM_SILK_SCARF);
+    EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_IVS), 0x3FFFFFFF);
+    EXPECT_EQ(GetNature(&TEAM[0]), NATURE_ADAMANT);
+    EXPECT_EQ(GetMonAbility(&TEAM[0]), ABILITY_EGGSTRAVAGANZA);
+    for (u32 i = 0; i < MAX_MON_MOVES; i++)
+        EXPECT_EQ(GetMonData(&TEAM[0], MON_DATA_MOVE1 + i), gRunSpecials[SPECIAL_OMELETTE].moves[i]);
+    EXPECT_EQ(RunJohtoBossEvolution(SPECIES_TOGEPI_OMELETTE, 6), SPECIES_TOGETIC_OMELETTE);
+    TEAM_SIZE = 0;
+}
+
+SINGLE_BATTLE_TEST("Johto specials: Omelette heals two thirds and hits five times with Barrage")
+{
+    u32 species;
+    PARAMETRIZE { species = SPECIES_TOGEPI_OMELETTE; }
+    PARAMETRIZE { species = SPECIES_TOGETIC_OMELETTE; }
+    GIVEN {
+        PLAYER(species) { MaxHP(300); HP(30); }
+        OPPONENT(SPECIES_SNORLAX) { MaxHP(1000); HP(1000); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SOFT_BOILED); MOVE(opponent, MOVE_SPLASH); }
+        TURN { MOVE(player, MOVE_BARRAGE); MOVE(opponent, MOVE_SPLASH); }
+    } SCENE {
+        HP_BAR(player);
+        HP_BAR(opponent);
+        HP_BAR(opponent);
+        HP_BAR(opponent);
+        HP_BAR(opponent);
+        HP_BAR(opponent);
+        NOT HP_BAR(opponent);
+    } THEN {
+        EXPECT_EQ(player->hp, 230);
     }
 }

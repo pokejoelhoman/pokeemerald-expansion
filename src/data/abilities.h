@@ -2691,6 +2691,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Hidden Power adapts to foes."),
         .aiRating = 7,
     },
+    [ABILITY_EGGSTRAVAGANZA] =
+    {
+        .name = _("Eggstravaganza"),
+        .description = COMPOUND_STRING("Powers up egg moves."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

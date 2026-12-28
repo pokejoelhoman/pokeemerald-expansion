@@ -3,6 +3,7 @@
 #include "battle_main.h"
 #include "credits_frlg.h"
 #include "data.h"
+#include "egg_hatch.h"
 #include "event_data.h"
 #include "evolution_scene.h"
 #include "field_screen_effect.h"
@@ -62,7 +63,7 @@ struct RunUi {
     u8 returnScreen, returnCursor;
     bool8 giveNickname;
     u8 nickname[POKEMON_NAME_LENGTH + 1];
-    u8 bossEvolution[PARTY_SIZE];
+    u16 bossEvolution[PARTY_SIZE];
 };
 static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
@@ -575,9 +576,13 @@ struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
 
 u32 RunJohtoBossEvolution(u32 species, u32 floor)
 {
-    if (!RunIsJohto() || species > SPECIES_CELEBI || !floor || floor >= RUN_END)
+    if (!RunIsJohto() || !floor || floor >= RUN_END)
         return SPECIES_NONE;
     if (floor < RUN_GAUNTLET && floor % RUN_STAGE_SIZE != 0)
+        return SPECIES_NONE;
+    if (species == SPECIES_TOGEPI_OMELETTE)
+        return SPECIES_TOGETIC_OMELETTE;
+    if (species > SPECIES_CELEBI)
         return SPECIES_NONE;
     return gJohtoSpecies[species].bossEvolution;
 }
@@ -605,6 +610,11 @@ static void StartLevels(void)
     {
         struct Pokemon *mon = &TEAM[i];
         RunApplyBank(mon);
+        if (GetMonData(mon, MON_DATA_IS_EGG))
+        {
+            UI.earned[i] = 0;
+            continue;
+        }
         u32 exp = GetMonData(mon, MON_DATA_EXP);
         u32 award = RunSlotXp(&UI.rewards, UI.bonuses, i);
         UI.earned[i] = min(award, Growth(mon)[MAX_LEVEL] - exp);
@@ -624,6 +634,20 @@ static void Progress(void)
         return;
     }
     struct Pokemon *mon = &TEAM[UI.slot];
+    if (GetMonData(mon, MON_DATA_IS_EGG))
+    {
+        u32 slot = UI.slot++;
+        if (UI.bossEvolution[slot] == SPECIES_TOGETIC_OMELETTE)
+        {
+            // Consume the first boss win by hatching. Resume at the next
+            // party slot when the native hatch scene returns to the field.
+            UI.bossEvolution[slot] = SPECIES_NONE;
+            Close();
+            gSpecialVar_0x8004 = slot;
+            EggHatch();
+        }
+        return;
+    }
     u32 level = GetMonData(mon, MON_DATA_LEVEL);
     if (UI.learnIndex)
     {
@@ -696,6 +720,9 @@ void RunRecordBossWin(void)
         return;
     for (u32 i = 0; i < TEAM_SIZE; i++)
     {
+        if (GetMonData(&TEAM[i], MON_DATA_IS_EGG)
+            || (GetMonData(&TEAM[i], MON_DATA_SPECIES) == SPECIES_TOGEPI_OMELETTE && RUN.floor == RUN_STAGE_SIZE))
+            continue;
         u8 wins = GetMonData(&TEAM[i], MON_DATA_RUN_BOSS_WINS);
         if (wins < 3)
         {
@@ -738,6 +765,8 @@ static void Pay(void)
     RunUpdateWildSchedule();
     RUN.floor++;
     RUN.phase = RunNextPhase(RUN.floor, FALSE);
+    if (RunCurrentSpecial() == SPECIAL_OMELETTE)
+        RUN.phase = RUN_WILD_RECRUIT;
     UI.reportSound = REPORT_SAVED;
     Go(SAVE_WIN);
 }
@@ -892,6 +921,21 @@ static u32 OfferCount(void)
 
 static void DrawDraft(void)
 {
+    if (RunCurrentSpecial() == SPECIAL_OMELETTE)
+    {
+        Print(4, 0, T("{COLOR BLUE}A gift from Prof. Elm!"));
+        Row(24, T("Take the Egg"));
+        Row(44, T("Keep team"));
+        Print(4, 71, T("It needs a spot on your team."));
+        if (UI.team)
+            DrawDraftTeam();
+        else
+        {
+            Print(4, 90, T("Win a boss battle to hatch it!"));
+            Print(4, 115, T("L  Team"));
+        }
+        return;
+    }
     if (RUN.phase == RUN_DRAFT)
     {
         Print(4, 0, RunIsJohto() ? T("{COLOR BLUE}ELM'S LAB") : T("{COLOR BLUE}OAK'S LAB"));
@@ -1346,7 +1390,10 @@ static void Draw(void)
                 u32 y = 18 + 16 * i;
                 Print(4, y, PartnerName(&TEAM[i]));
                 Number(100, y, UI.earned[i]);
-                if (UI.earned[i] < RunSlotXp(r, UI.bonuses, i))
+                if (!UI.earned[i] && (GetMonData(&TEAM[i], MON_DATA_IS_EGG)
+                    || (RUN.floor == RUN_STAGE_SIZE + 1 && GetMonData(&TEAM[i], MON_DATA_SPECIES) == SPECIES_TOGEPI_OMELETTE)))
+                    Print(155, y, T("Egg"));
+                else if (UI.earned[i] < RunSlotXp(r, UI.bonuses, i))
                     Print(155, y, T("Lv. 100"));
                 else if (UI.bonuses.luckyEggMask & (1u << i))
                     Print(155, y, T("{COLOR BLUE}Lucky Egg"));
@@ -1358,20 +1405,21 @@ static void Draw(void)
             Print(4, 0, milestone);
         else
             Print(4, 0, T("{COLOR BLUE}Victory!  Team restored."));
-        u32 y = 17;
+        u32 spacing = UI.delivery && UI.pickup ? 15 : 17;
+        u32 y = spacing;
         DrawRewardLine(y, T("Party EXP"), r->baseXp, r->xpPercent, r->xp, FALSE);
         for (u32 i = 0; i < TEAM_SIZE; i++)
         {
             if (UI.bonuses.luckyEggMask & (1u << i))
             {
-                y += 17;
+                y += spacing;
                 DrawRewardLine(y, T("Egg EXP"), r->baseXp, r->xpPercent + LUCKY_EGG_PERCENT, RunSlotXp(r, UI.bonuses, i), FALSE);
                 break;
             }
         }
-        y += 17;
+        y += spacing;
         DrawRewardLine(y, T("Money"), r->baseMoney, r->moneyPercent, r->money, TRUE);
-        y += 17;
+        y += spacing;
         Print(4, y, T("EV bank"));
         Print(66, y, stats[r->stat]);
         Print(111, y, T("+"));
@@ -1383,21 +1431,21 @@ static void Draw(void)
         }
         if (UI.prize)
         {
-            y += 17;
+            y += spacing;
             Print(4, y, GetItemName(UI.prize));
             if (GetItemPocket(UI.prize) == POCKET_TM_HM)
                 Print(64, y, GetMoveName(GetItemTMHMMoveId(UI.prize)));
         }
         if (UI.delivery)
         {
-            y += 17;
+            y += spacing;
             Print(4, y, T("{COLOR BLUE}Santa"));
             Print(66, y, GetItemName(UI.delivery));
         }
         if (UI.pickup)
         {
-            Print(4, y + 17, T("{COLOR BLUE}Pickup"));
-            Print(66, y + 17, GetItemName(UI.pickup));
+            Print(4, y + spacing, T("{COLOR BLUE}Pickup"));
+            Print(66, y + spacing, GetItemName(UI.pickup));
         }
         break;
     }
@@ -1711,6 +1759,15 @@ static void SelectRow(u32 row)
         else
         {
             UI.pick = row;
+            if (RunCurrentSpecial() == SPECIAL_OMELETTE)
+            {
+                UI.giveNickname = FALSE;
+                if (TEAM_SIZE == PARTY_SIZE)
+                    Go(REPLACE);
+                else
+                    TakeOffer();
+                break;
+            }
             Go(ACCEPT);
         }
         break;
@@ -1778,7 +1835,7 @@ static void SelectRow(u32 row)
             u16 music = RunSetupMusic();
             if (music != GetCurrentMapMusic())
                 FadeOutAndPlayNewMapMusic(music, 4);
-            Go(RUN.phase == RUN_RECRUIT ? OPEN_CHOICE : REWARD);
+            Go(RUN.phase == RUN_RECRUIT || RUN.phase == RUN_WILD_RECRUIT ? OPEN_CHOICE : REWARD);
         }
         break;
     case REWARD: ChooseReward(row); break;

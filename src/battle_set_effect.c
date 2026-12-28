@@ -1252,7 +1252,9 @@ static void SetEffectRestoreHp(struct BattleCalcValues *cv, struct SetEffect *se
         s32 maxHpFraction = se->additionalEffect->argument.maxHpFraction;
         s32 healAmount;
 
-        if (se->moveEffect == MOVE_EFFECT_RESTORE_HP_DYNAMAX)
+        if (cv->move == MOVE_SOFT_BOILED && cv->abilities[cv->battlerAtk] == ABILITY_EGGSTRAVAGANZA)
+            healAmount = gBattleMons[se->effectBattler].maxHP * 2 / 3;
+        else if (se->moveEffect == MOVE_EFFECT_RESTORE_HP_DYNAMAX)
             healAmount = gBattleMons[se->effectBattler].maxHP / maxHpFraction;
         else
             healAmount = GetMaxHpWithRounding(se->effectBattler) / maxHpFraction;

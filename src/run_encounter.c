@@ -304,6 +304,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .support = {SPECIES_UNOWN, SPECIES_UNOWN_L, SPECIES_UNOWN_P, SPECIES_UNOWN_H},
         .moves = {MOVE_HIDDEN_POWER, MOVE_PSYCHIC, MOVE_CALM_MIND, MOVE_RECOVER},
     },
+    [SPECIAL_OMELETTE] = {
+        .species = SPECIES_TOGEPI_OMELETTE, .nickname = COMPOUND_STRING("Omelette"), .floor = 2,
+        .nature = NATURE_ADAMANT, .item = ITEM_SILK_SCARF, .shiny = TRUE, .fixedLevel = 12,
+        .moves = {MOVE_EGG_BOMB, MOVE_BARRAGE, MOVE_SOFT_BOILED, MOVE_SHADOW_BALL},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -348,6 +353,8 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
         species = SPECIES_MEW;
     u32 base = GetBaseSpecies(species);
     list->count = 0;
+    if (GetMonData(mon, MON_DATA_IS_EGG))
+        return;
     bool32 johto = RunIsJohto();
     if (!base || base > (johto ? SPECIES_CELEBI : SPECIES_MEW))
         return;
@@ -375,6 +382,9 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
         {
             const struct RunSpecialData *special = id < SPECIAL_COUNT ? &gRunSpecials[id] : &sOtherClones[id - SPECIAL_COUNT];
             u32 form = special->species;
+            // Boss-only evolution has no native level or item evolution entry.
+            if (form == SPECIES_TOGEPI_OMELETTE && species == SPECIES_TOGETIC_OMELETTE)
+                form = species;
             while (form && form != species)
             {
                 const struct Evolution *next = GetSpeciesEvolutions(form);
@@ -1196,6 +1206,14 @@ void RunGenerateOffers(void)
     if (special)
     {
         GenerateSpecial(&gRunOffers[0], &gRunSpecials[special], level + gRunSpecials[special].extraLevels);
+        if (special == SPECIAL_OMELETTE)
+        {
+            u8 egg = TRUE, cycles = 255;
+            u16 item = ITEM_NONE;
+            SetMonData(&gRunOffers[0], MON_DATA_IS_EGG, &egg);
+            SetMonData(&gRunOffers[0], MON_DATA_FRIENDSHIP, &cycles);
+            SetMonData(&gRunOffers[0], MON_DATA_HELD_ITEM, &item);
+        }
         if (special == SPECIAL_CLONES)
             for (u32 i = 0; i < ARRAY_COUNT(sOtherClones); i++)
                 GenerateSpecial(&gRunOffers[i + 1], &sOtherClones[i], level);

@@ -1,5 +1,6 @@
 #include "global.h"
 #include "pokemon.h"
+#include "run.h"
 #include "egg_hatch.h"
 #include "pokedex.h"
 #include "constants/items.h"
@@ -318,7 +319,14 @@ static void AddHatchedMonToParty(u8 id)
     SetMonData(mon, MON_DATA_IS_EGG, &isEgg);
 
     species = GetMonData(mon, MON_DATA_SPECIES);
-    StringCopy(name, GetSpeciesName(species));
+    if (species == SPECIES_TOGEPI_OMELETTE)
+    {
+        const struct RunSpecialData *gift = &gRunSpecials[SPECIAL_OMELETTE];
+        StringCopy(name, gift->nickname);
+        SetMonData(mon, MON_DATA_HELD_ITEM, &gift->item);
+    }
+    else
+        StringCopy(name, GetSpeciesName(species));
     SetMonData(mon, MON_DATA_NICKNAME, name);
 
     nationalDexNum = SpeciesToNationalPokedexNum(species);
@@ -637,6 +645,11 @@ static void CB2_EggHatch(void)
             sEggHatchData->state++;
         break;
     case 8:
+        if (sEggHatchData->species == SPECIES_TOGEPI_OMELETTE)
+        {
+            sEggHatchData->state = 11;
+            break;
+        }
         // Ready the nickname prompt
         GetMonNickname(&gParties[B_TRAINER_PLAYER][sEggHatchData->eggPartyId], gStringVar1);
         StringExpandPlaceholders(gStringVar4, gText_NicknameHatchPrompt);
@@ -680,8 +693,9 @@ static void CB2_EggHatch(void)
             RemoveWindow(sEggHatchData->windowId);
             UnsetBgTilemapBuffer(0);
             UnsetBgTilemapBuffer(1);
+            bool32 gift = sEggHatchData->species == SPECIES_TOGEPI_OMELETTE;
             Free(sEggHatchData);
-            SetMainCallback2(CB2_ReturnToField);
+            SetMainCallback2(gift ? CB2_ReturnToFieldFadeFromBlack : CB2_ReturnToField);
         }
         break;
     }

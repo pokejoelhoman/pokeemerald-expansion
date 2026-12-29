@@ -28,25 +28,65 @@ static void SetJohto(void)
     RUN.floor = 1;
 }
 
-TEST("Regional natures: wild and shiny offers account for regional evolution paths")
+// Twelve evenly spaced personalities sample every slot in the current
+// one-, two-, three-, four- and six-choice pools.
+static u32 NaturePoolMask(u32 species)
+{
+    u32 mask = 0;
+    for (u32 i = 0; i < 12; i++)
+    {
+        u32 personality = 0x0AAAAAAAu + i * 0x15555555u;
+        mask |= 1u << RunFavorableNature(species, personality);
+    }
+    return mask;
+}
+
+TEST("Regional natures: all 251 species have shared non-neutral pools")
+{
+    SetJohto();
+    u32 neutral = (1u << NATURE_HARDY) | (1u << NATURE_DOCILE) | (1u << NATURE_SERIOUS)
+                | (1u << NATURE_BASHFUL) | (1u << NATURE_QUIRKY);
+    for (u32 species = 1; species <= SPECIES_CELEBI; species++)
+    {
+        RUN.region = RUN_REGION_JOHTO;
+        u32 mask = NaturePoolMask(species);
+        EXPECT(mask && mask < (1u << NUM_NATURES));
+        EXPECT_EQ(mask & neutral, 0);
+        if (species <= SPECIES_MEW)
+        {
+            RUN.region = RUN_REGION_KANTO;
+            EXPECT_EQ(NaturePoolMask(species), mask);
+        }
+    }
+    EXPECT_EQ(NaturePoolMask(SPECIES_EEVEE), (1u << NATURE_HASTY) | (1u << NATURE_TIMID)
+        | (1u << NATURE_MODEST) | (1u << NATURE_BOLD) | (1u << NATURE_CALM) | (1u << NATURE_NAUGHTY));
+    EXPECT_EQ(NaturePoolMask(SPECIES_CHARIZARD), (1u << NATURE_NAIVE) | (1u << NATURE_TIMID)
+        | (1u << NATURE_NAUGHTY) | (1u << NATURE_MODEST));
+    EXPECT_EQ(NaturePoolMask(SPECIES_SNORLAX), (1u << NATURE_ADAMANT) | (1u << NATURE_CAREFUL) | (1u << NATURE_BRAVE));
+    EXPECT_EQ(NaturePoolMask(SPECIES_JOLTEON), 1u << NATURE_TIMID);
+}
+
+TEST("Regional natures: wild and shiny offers vary by seed and replay exactly")
 {
     static const struct {
         u32 region, seed, species, nature;
         bool32 shiny;
     } cases[] = {
-        {RUN_REGION_KANTO, 173, SPECIES_EEVEE, NATURE_HARDY},
-        {RUN_REGION_JOHTO, 35, SPECIES_EEVEE, NATURE_HARDY},
-        {RUN_REGION_KANTO, 36118, SPECIES_EEVEE, NATURE_HARDY, TRUE},
-        {RUN_REGION_JOHTO, 78813, SPECIES_EEVEE, NATURE_HARDY, TRUE},
+        {RUN_REGION_KANTO, 173, SPECIES_EEVEE, NATURE_BOLD},
+        {RUN_REGION_KANTO, 351, SPECIES_EEVEE, NATURE_MODEST},
+        {RUN_REGION_JOHTO, 35, SPECIES_EEVEE, NATURE_CALM},
+        {RUN_REGION_JOHTO, 56, SPECIES_EEVEE, NATURE_HASTY},
+        {RUN_REGION_KANTO, 36118, SPECIES_EEVEE, NATURE_TIMID, TRUE},
+        {RUN_REGION_JOHTO, 78813, SPECIES_EEVEE, NATURE_NAUGHTY, TRUE},
         {RUN_REGION_KANTO, 150, SPECIES_SCYTHER, NATURE_JOLLY},
-        {RUN_REGION_JOHTO, 127, SPECIES_SCYTHER, NATURE_ADAMANT},
-        {RUN_REGION_KANTO, 89, SPECIES_POLIWAG, NATURE_BRAVE},
-        {RUN_REGION_JOHTO, 102, SPECIES_POLIWAG, NATURE_HARDY},
-        {RUN_REGION_JOHTO, 246, SPECIES_LARVITAR, NATURE_ADAMANT},
-        {RUN_REGION_JOHTO, 120, SPECIES_PICHU, NATURE_TIMID},
-        {RUN_REGION_JOHTO, 89, SPECIES_TYROGUE, NATURE_ADAMANT},
-        {RUN_REGION_KANTO, 24, SPECIES_CATERPIE, NATURE_TIMID},
-        {RUN_REGION_KANTO, 79, SPECIES_MAGIKARP, NATURE_ADAMANT},
+        {RUN_REGION_JOHTO, 127, SPECIES_SCYTHER, NATURE_JOLLY},
+        {RUN_REGION_KANTO, 89, SPECIES_POLIWAG, NATURE_NAIVE},
+        {RUN_REGION_JOHTO, 102, SPECIES_POLIWAG, NATURE_NAIVE},
+        {RUN_REGION_JOHTO, 246, SPECIES_LARVITAR, NATURE_JOLLY},
+        {RUN_REGION_JOHTO, 120, SPECIES_PICHU, NATURE_MODEST},
+        {RUN_REGION_JOHTO, 89, SPECIES_TYROGUE, NATURE_JOLLY},
+        {RUN_REGION_KANTO, 24, SPECIES_CATERPIE, NATURE_MODEST},
+        {RUN_REGION_KANTO, 79, SPECIES_MAGIKARP, NATURE_JOLLY},
     };
     u32 index = 0;
     for (u32 i = 0; i < ARRAY_COUNT(cases); i++)
@@ -61,6 +101,11 @@ TEST("Regional natures: wild and shiny offers account for regional evolution pat
     EXPECT_EQ(GetMonData(mon, MON_DATA_SPECIES), cases[index].species);
     EXPECT_EQ(GetMonData(mon, MON_DATA_IS_SHINY), cases[index].shiny);
     EXPECT_EQ(GetNature(mon), cases[index].nature);
+    u32 pid = GetMonData(mon, MON_DATA_PERSONALITY);
+    if (RUN.phase == RUN_WILD)
+        RUN.phase = RUN_WILD_RECRUIT;
+    RunGenerateOffers();
+    EXPECT_EQ(GetMonData(mon, MON_DATA_PERSONALITY), pid);
 }
 
 TEST("Johto run: all species have consistent stage paths, powers, moves and Emerald abilities")
@@ -72,7 +117,7 @@ TEST("Johto run: all species have consistent stage paths, powers, moves and Emer
         const struct JohtoSpecies *entry = &gJohtoSpecies[s];
         focused += entry->pool == JOHTO_BOTH;
         fullOnly += entry->pool == JOHTO_FULL_ONLY;
-        babies += entry->babyNature != 0;
+        babies += entry->isBaby;
         dual += GetSpeciesAbility(s, 1) != ABILITY_NONE;
         EXPECT_EQ(GetSpeciesAbility(s, 2), ABILITY_NONE);
         for (u32 slot = 0; slot < 2; slot++)
@@ -130,9 +175,9 @@ TEST("Johto run: species draws use overlapping pools without duplicates, with st
             EXPECT_EQ(RunStageAtLevel(s, RunLevel(RUN.floor)), s);
             EXPECT(s != GetMonData(&gRunOffers[(i + 1) % 3], MON_DATA_SPECIES));
             restricted += gJohtoSpecies[s].pool == JOHTO_FULL_ONLY;
-            if (gJohtoSpecies[s].babyNature)
+            if (gJohtoSpecies[s].isBaby)
             {
-                EXPECT_EQ(GetNature(mon) + 1, gJohtoSpecies[s].babyNature);
+                EXPECT(NaturePoolMask(s) & (1u << GetNature(mon)));
                 for (u32 f = MON_DATA_HP_IV; f <= MON_DATA_SPDEF_IV; f++)
                     EXPECT(GetMonData(mon, f) >= 24);
             }

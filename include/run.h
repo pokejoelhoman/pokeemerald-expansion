@@ -78,6 +78,7 @@ void RunLaunch(void);
 u8 RunPortrait(u32 opponent, u32 trainer);
 void RunGenerateEnemy(void);
 u32 RunSpeciesPower(u32 species, u32 level);
+u32 RunFavorableNature(u32 species, u32 personality);
 u32 RunStageAtLevel(u32 species, u32 level);
 u32 RunBossStageAtLevel(u32 species, u32 level);
 void RunGenerateOffers(void);

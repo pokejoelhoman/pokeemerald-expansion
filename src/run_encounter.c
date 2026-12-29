@@ -13,6 +13,7 @@
 #include "data/run/kanto.h"
 #include "data/run/boss_moves.h"
 #include "data/run/kanto_power.h"
+#include "data/run/natures.h"
 #include "data/run/johto_trainers.h"
 #include "data/run/johto_bosses.h"
 #include "data/run/johto_finale.h"
@@ -866,96 +867,21 @@ static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 
     }
 }
 
-// Choose for the final form's role, including defensive and mixed attackers.
-static u32 FinalNature(u32 species)
+u32 RunFavorableNature(u32 species, u32 personality)
 {
-    switch (species)
-    {
-    case SPECIES_JOLTEON: case SPECIES_BUTTERFREE: case SPECIES_NINETALES:
-    case SPECIES_VENOMOTH: case SPECIES_ALAKAZAM: case SPECIES_TENTACRUEL:
-    case SPECIES_GENGAR: case SPECIES_ELECTRODE: case SPECIES_STARMIE:
-    case SPECIES_MR_MIME: case SPECIES_MEW: case SPECIES_JUMPLUFF:
+    if (species >= ARRAY_COUNT(sFavorableNatures))
+        species = GetBaseSpecies(species);
+    if (species >= ARRAY_COUNT(sFavorableNatures))
         return NATURE_TIMID;
-    case SPECIES_RAICHU: case SPECIES_JYNX: case SPECIES_ELECTABUZZ:
-        return RunIsJohto() ? NATURE_MODEST : NATURE_TIMID;
-    case SPECIES_PIDGEOT: case SPECIES_RATICATE: case SPECIES_FEAROW:
-    case SPECIES_GOLBAT: case SPECIES_DUGTRIO: case SPECIES_PERSIAN:
-    case SPECIES_PRIMEAPE: case SPECIES_DODRIO: case SPECIES_HITMONLEE:
-    case SPECIES_KANGASKHAN: case SPECIES_SCYTHER: case SPECIES_PINSIR:
-    case SPECIES_TAUROS: case SPECIES_AERODACTYL:
-        return NATURE_JOLLY;
-    case SPECIES_BLASTOISE: case SPECIES_CLEFABLE: case SPECIES_WIGGLYTUFF:
-    case SPECIES_SLOWBRO: case SPECIES_CLOYSTER: case SPECIES_CHANSEY:
-    case SPECIES_VAPOREON:
-        return NATURE_BOLD;
-    case SPECIES_HYPNO: case SPECIES_DEWGONG: case SPECIES_DITTO:
-    case SPECIES_UMBREON: case SPECIES_BLISSEY: case SPECIES_TOGETIC:
-    case SPECIES_WOBBUFFET: case SPECIES_SHUCKLE:
-        return NATURE_CALM;
-    case SPECIES_ONIX: case SPECIES_WEEZING: case SPECIES_STEELIX:
-    case SPECIES_FORRETRESS: case SPECIES_SKARMORY:
-        return NATURE_IMPISH;
-    case SPECIES_CHARIZARD: case SPECIES_NIDOKING: case SPECIES_ARCANINE:
-    case SPECIES_RAPIDASH: case SPECIES_DRAGONITE:
-        return NATURE_NAIVE;
-    case SPECIES_NIDOQUEEN: case SPECIES_POLIWRATH: case SPECIES_VICTREEBEL:
-    case SPECIES_SEAKING: case SPECIES_FLAREON:
-        return NATURE_BRAVE;
-    case SPECIES_ENTEI:
-        return NATURE_HARDY;
-    case SPECIES_AZUMARILL: case SPECIES_FERALIGATR: case SPECIES_TYRANITAR:
-    case SPECIES_GYARADOS: case SPECIES_HITMONCHAN: case SPECIES_HITMONTOP:
-        return NATURE_ADAMANT;
-    case SPECIES_VILEPLUME: case SPECIES_BELLOSSOM: case SPECIES_POLITOED:
-    case SPECIES_PORYGON: case SPECIES_PORYGON2: case SPECIES_MAGMAR:
-    case SPECIES_GIRAFARIG: case SPECIES_OCTILLERY: case SPECIES_CELEBI:
-        return NATURE_MODEST;
-    }
 
-    // Gen 3 STAB depends on type, not the individual move.
-    u32 physical = GetSpeciesBaseStat(species, STAT_ATK);
-    u32 special = GetSpeciesBaseStat(species, STAT_SPATK);
-    for (u32 i = 0; i < 2; i++)
-    {
-        enum Type type = GetSpeciesType(species, i);
-        if (i && type == GetSpeciesType(species, 0))
-            break;
-        if (gTypesInfo[type].damageCategory == DAMAGE_CATEGORY_PHYSICAL)
-            physical += 20;
-        else
-            special += 20;
-    }
-    return physical > special ? NATURE_ADAMANT : NATURE_MODEST;
-}
+    const u8 *pool = sFavorableNatures[species];
+    u32 count = 0;
+    while (count < ARRAY_COUNT(sFavorableNatures[0]) && pool[count] != NATURE_HARDY)
+        count++;
 
-// Follow the regional stage table, including boss, trade and item evolutions.
-// Never choose a branch for the player or consume a roll from the encounter seed.
-static u32 FavorableNature(u32 species)
-{
-    bool32 johto = RunIsJohto();
-    u32 limit = johto ? SPECIES_CELEBI : SPECIES_MEW;
-    if (!species || species > limit || species == SPECIES_EEVEE)
-        return NATURE_HARDY;
-    u32 nature = NUM_NATURES;
-    for (u32 next = 1; next <= limit; next++)
-    {
-        if ((johto ? gJohtoSpecies[next].previous : sStage[next].previous) != species)
-            continue;
-        u32 branch = FavorableNature(next);
-        // Other split lines with conflicting roles stay neutral.
-        if (nature != NUM_NATURES && gNaturesInfo[nature].statDown != gNaturesInfo[branch].statDown)
-            return NATURE_HARDY;
-        nature = branch;
-    }
-    if (nature == NUM_NATURES)
-        return FinalNature(species);
-    if (johto && gJohtoSpecies[species].babyNature)
-    {
-        u32 baby = gJohtoSpecies[species].babyNature - 1;
-        if (gNaturesInfo[baby].statDown == gNaturesInfo[nature].statDown)
-            return baby;
-    }
-    return nature;
+    // Use the original random personality before forcing the nature. No extra
+    // encounter rolls, so replaying a wild or boss team still gives the same mon.
+    return pool[((u64)personality * count) >> 32];
 }
 
 enum GenerationRole { ENEMY_MON, PLAYER_OFFER, BOSS_REPLAY };
@@ -968,10 +894,10 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         shiny = TRUE;
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
-    bool32 baby = RunIsJohto() && species <= SPECIES_CELEBI && gJohtoSpecies[species].babyNature;
+    bool32 baby = RunIsJohto() && species <= SPECIES_CELEBI && gJohtoSpecies[species].isBaby;
     if (baby || shiny || (player && (RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT)))
     {
-        u32 nature = FavorableNature(species);
+        u32 nature = RunFavorableNature(species, pid);
         ModifyPersonalityForNature(&pid, nature);
         // The helper can wrap at the ends of the 32-bit personality range.
         if (GetNatureFromPersonality(pid) != nature)

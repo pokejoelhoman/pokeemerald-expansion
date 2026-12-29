@@ -19,7 +19,7 @@ enum JohtoPool
 struct JohtoSpecies
 {
     u8 pool, previous, level, bossLevel;
-    u8 babyNature; // Zero for non-babies. Stored as nature + 1.
+    bool8 isBaby;
     u8 bossEvolution;
     u16 abilities[2];
     u8 power[4];

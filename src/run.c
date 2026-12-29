@@ -1,4 +1,7 @@
 #include "global.h"
+#include "bg.h"
+#include "field_camera.h"
+#include "field_player_avatar.h"
 #include "battle.h"
 #include "battle_main.h"
 #include "credits_frlg.h"
@@ -7,6 +10,7 @@
 #include "event_data.h"
 #include "evolution_scene.h"
 #include "field_screen_effect.h"
+#include "gpu_regs.h"
 #include "hall_of_fame_frlg.h"
 #include "item.h"
 #include "item_menu.h"
@@ -35,6 +39,8 @@
 #include "constants/maps.h"
 #include "constants/songs.h"
 #include "constants/trainers.h"
+
+#include "data/run/scenes.h"
 
 enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
@@ -65,6 +71,10 @@ struct RunUi {
     bool8 giveNickname;
     u8 nickname[POKEMON_NAME_LENGTH + 1];
     u16 bossEvolution[PARTY_SIZE];
+    u16 fieldColors[10 * 16];
+    u16 win0V, win1H, win1V;
+    u8 scene, playerPriority, playerSubsprites;
+    bool8 playerFixed;
 };
 static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
@@ -407,15 +417,74 @@ static void RemovePic(void)
     UI.pic = UI.secondPic = MAX_SPRITES;
 }
 
-static void Close(void)
+// Only the upper eight rows of BG0 change. Never enter the source map or
+// run its scripts. The field player sprite stays live, including gender.
+static void ShowScene(u32 id)
 {
+    if (UI.scene == id || id >= ARRAY_COUNT(sScenes) || !sScenes[id].data)
+        return;
+    if (!UI.scene)
+    {
+        struct Sprite *player = &gSprites[gPlayerAvatar.spriteId];
+        struct ObjectEvent *obj = &gObjectEvents[gPlayerAvatar.objectEventId];
+        memcpy(UI.fieldColors, &gPlttBufferUnfaded[16], sizeof(UI.fieldColors));
+        UI.playerPriority = player->oam.priority;
+        UI.playerSubsprites = player->subspriteMode;
+        UI.playerFixed = obj->fixedPriority;
+        PlayerTurnInPlace(DIR_NORTH);
+        obj->fixedPriority = TRUE;
+        player->subspriteMode = SUBSPRITES_IGNORE_PRIORITY;
+        player->oam.priority = 0;
+        SetCameraPanningCallback(NULL);
+        SetCameraPanning(0, 28);
+
+        // The field already masks everything except BG0 outside WIN0/WIN1.
+        // Clip the avatar and its independent shadow to the top 64 pixels.
+        // Only the portrait needs sprites in the lower panel.
+        UI.win0V = GetGpuReg(REG_OFFSET_WIN0V);
+        UI.win1H = GetGpuReg(REG_OFFSET_WIN1H);
+        UI.win1V = GetGpuReg(REG_OFFSET_WIN1V);
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(0, 64));
+        SetGpuReg(REG_OFFSET_WIN1H, WIN_RANGE(168, 232));
+        SetGpuReg(REG_OFFSET_WIN1V, WIN_RANGE(86, 150));
+    }
+    UI.scene = id;
+    const struct RunScene *scene = &sScenes[id];
+    const u8 *map = (const u8 *)scene->data + sizeof(UI.fieldColors);
+    const u32 mapSize = 30 * 8 * sizeof(u16);
+    LoadPalette(scene->data, 16, sizeof(UI.fieldColors));
+    CopyToBgTilemapBufferRect(0, map, 0, 0, 30, 8);
+    LoadBgTiles(0, map + mapSize, scene->size - sizeof(UI.fieldColors) - mapSize, 1 + 28 * 10);
+}
+
+static void CloseWindow(bool8 clearVram)
+{
+    if (UI.scene)
+    {
+        struct Sprite *player = &gSprites[gPlayerAvatar.spriteId];
+        SetGpuReg(REG_OFFSET_WIN0V, UI.win0V);
+        SetGpuReg(REG_OFFSET_WIN1H, UI.win1H);
+        SetGpuReg(REG_OFFSET_WIN1V, UI.win1V);
+        InstallCameraPanAheadCallback();
+        player->oam.priority = UI.playerPriority;
+        player->subspriteMode = UI.playerSubsprites;
+        gObjectEvents[gPlayerAvatar.objectEventId].fixedPriority = UI.playerFixed;
+        LoadPalette(UI.fieldColors, 16, sizeof(UI.fieldColors));
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 8);
+        UI.scene = 0;
+    }
     RemovePic();
     if (UI.window != WINDOW_NONE)
     {
-        ClearStdWindowAndFrameToTransparent(UI.window, TRUE);
+        ClearStdWindowAndFrameToTransparent(UI.window, clearVram);
         RemoveWindow(UI.window);
         UI.window = WINDOW_NONE;
     }
+}
+
+static void Close(void)
+{
+    CloseWindow(TRUE);
 }
 
 static void Warp(u16 map, u8 x, u8 y, enum Screen screen)
@@ -1321,14 +1390,69 @@ static void DrawRegionConfirmation(void)
     }
 }
 
+static u32 LeaderScene(u32 species)
+{
+    switch (species)
+    {
+    case SPECIES_STARMIE: return MISTY;
+    case SPECIES_RAICHU: return SURGE;
+    case SPECIES_BELLOSSOM: return ERIKA;
+    case SPECIES_VENOMOTH: return SCENE_JANINE;
+    case SPECIES_ALAKAZAM: return SABRINA;
+    case SPECIES_MAGMAR: return BLAINE;
+    case SPECIES_PIDGEOT: return SCENE_BLUE_GYM;
+    default: return BROCK;
+    }
+}
+
+static void DrawPrep(u32 boss, u32 bossBattle)
+{
+    bool32 next = RUN.floor == bossBattle;
+    u8 line[80];
+    u8 *end = StringCopy(line, T("Battle "));
+    end = ConvertIntToDecimalStringN(end, RUN.floor, STR_CONV_MODE_LEFT_ALIGN, 2);
+    StringCopy(end, T(" / 30"));
+    Print(3, 0, sRegions[RUN.region].heading);
+    Print(53, 0, line);
+    Money(138, 0, GetMoney(&gSaveBlock1Ptr->money));
+
+    if (next)
+        end = StringCopy(line, T("{COLOR RED}BOSS NEXT!  "));
+    else
+    {
+        end = StringCopy(line, T("{COLOR BLUE}Boss at battle "));
+        end = ConvertIntToDecimalStringN(end, bossBattle, STR_CONV_MODE_LEFT_ALIGN, 2);
+        end = StringCopy(end, T(":  "));
+    }
+    StringCopy(end, boss == PROF_OAK ? T("Professor Oak") : gRunOpponents[boss].name);
+    PrintFitted(3, 19, 158, line);
+    PrintFitted(15, 43, 70, RUN.phase == RUN_REWARD ? T("Choose reward") : next ? T("Face boss") : T("Face trainer"));
+    Print(99, 43, T("Party"));
+    Print(15, 62, T("Bag"));
+    Print(99, 62, T("Main Menu"));
+    Print(3 + 84 * (UI.cursor % 2), 43 + 19 * (UI.cursor / 2), T("{COLOR RED}{RIGHT_ARROW}"));
+    UI.count = 4;
+
+    u32 leader = boss == JG_LEADERS ? RunJohtoLeaderAt(RUN.seed, UI.previewIndex) : SPECIES_NONE;
+    ShowScene(leader ? LeaderScene(leader) : boss);
+    u32 pic = leader ? RunLeaderPortrait(leader) : RunPortrait(boss, gRunOpponents[boss].trainer);
+    if (boss == JG_TOWERS && UI.previewIndex % 2)
+        pic = TRAINER_PIC_JOHTO_HO_OH;
+    UI.pic = CreateTrainerPicSprite(pic, TRUE, 200, 118, 15, TAG_NONE);
+    if (UI.pic < MAX_SPRITES)
+        gSprites[UI.pic].oam.priority = 0;
+}
+
 static void Draw(void)
 {
     // Leave the town and Elm visible above the opening dialogue.
     bool32 opening = (UI.screen == INTRO || UI.screen == DRAFT_SAVE) && RunIsJohto();
-    u32 height = opening ? 7 : 18;
+    u32 height = UI.screen == PREP ? 10 : opening ? 7 : 18;
     RemovePic();
     if (UI.window != WINDOW_NONE && GetWindowAttribute(UI.window, WINDOW_HEIGHT) != height)
-        Close();
+        // The replacement window commits the whole tilemap. Avoid a DMA
+        // from freed window memory while the next panel is being drawn.
+        CloseWindow(FALSE);
     if (UI.window == WINDOW_NONE)
     {
         struct WindowTemplate wt = CreateWindowTemplate(0, 1, 19 - height, 28, height, 15, 1);
@@ -1587,6 +1711,11 @@ static void Draw(void)
     {
         u32 boss = RunBoss(RUN.floor);
         u32 bossBattle = RUN.floor >= RUN_GAUNTLET ? RUN.floor : ((RUN.floor + 2) / RUN_STAGE_SIZE) * RUN_STAGE_SIZE;
+        if (UI.screen == PREP)
+        {
+            DrawPrep(boss, bossBattle);
+            break;
+        }
         bool32 bossNext = RUN.floor == bossBattle;
         u8 line[48];
         Print(4, 0, sRegions[RUN.region].heading);
@@ -1620,21 +1749,8 @@ static void Draw(void)
             gSprites[UI.pic].oam.priority = 0;
         Print(4, 58, T("Money"));
         Money(52, 58, GetMoney(&gSaveBlock1Ptr->money));
-        if (UI.screen == PREP)
-        {
-            if (RUN.phase == RUN_REWARD)
-                Row(77, T("Choose reward"));
-            else
-                Row(77, bossNext ? T("Face boss") : T("Face trainer"));
-            Row(94, T("Party"));
-            Row(111, T("Bag"));
-            Row(128, T("Main Menu"));
-        }
-        else
-        {
-            Row(88, bossNext ? T("Save and fight boss") : T("Save and battle"));
-            Row(110, T("Go back"));
-        }
+        Row(88, bossNext ? T("Save and fight boss") : T("Save and battle"));
+        Row(110, T("Go back"));
         break;
     }
     case DUPE_NOTICE:
@@ -2123,15 +2239,15 @@ void RunField(void)
         Draw();
         return;
     }
-    if (UI.screen == PREP && RunBoss(RUN.floor) == JG_LEADERS && ++UI.previewFrames == 90)
+    if (UI.screen == PREP)
     {
-        UI.previewFrames = 0;
-        UI.previewIndex++;
-        RemovePic();
-        u32 pic = RunLeaderPortrait(RunJohtoLeaderAt(RUN.seed, UI.previewIndex));
-        UI.pic = CreateTrainerPicSprite(pic, TRUE, 187, 95, 15, TAG_NONE);
-        if (UI.pic < MAX_SPRITES)
-            gSprites[UI.pic].oam.priority = 0;
+        u32 boss = RunBoss(RUN.floor);
+        if ((boss == JG_LEADERS || boss == JG_TOWERS) && ++UI.previewFrames == 90)
+        {
+            UI.previewFrames = 0;
+            UI.previewIndex = (UI.previewIndex + 1) % (boss == JG_LEADERS ? PARTY_SIZE : 2);
+            Draw();
+        }
     }
     if (UI.screen == REPORT)
         UpdateReportSound();
@@ -2163,6 +2279,12 @@ void RunField(void)
             UI.cursor = min(UI.count - 1, UI.cursor + TUTOR_ROWS);
         else
             UI.cursor = (UI.cursor + (JOY_REPEAT(DPAD_UP) ? UI.count - 1 : 1)) % UI.count;
+        MenuSound(SE_RG_BAG_CURSOR);
+        Draw();
+    }
+    else if (UI.screen == PREP && JOY_NEW(DPAD_UP | DPAD_DOWN | DPAD_LEFT | DPAD_RIGHT))
+    {
+        UI.cursor ^= JOY_NEW(DPAD_LEFT | DPAD_RIGHT) ? 1 : 2;
         MenuSound(SE_RG_BAG_CURSOR);
         Draw();
     }

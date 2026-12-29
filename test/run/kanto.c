@@ -1166,7 +1166,10 @@ TEST("Kanto run: a wild opponent becomes the same boosted recruit and never join
     u32 species = GetMonData(foe, MON_DATA_SPECIES);
     u32 item = GetMonData(foe, MON_DATA_HELD_ITEM);
     EXPECT_EQ(species, GetMonData(&original, MON_DATA_SPECIES));
-    EXPECT(GetNature(foe) % 6 != 0); // No neutral nature.
+    if (species == SPECIES_EEVEE)
+        EXPECT_EQ(GetNature(foe), NATURE_HARDY);
+    else
+        EXPECT(GetNature(foe) % 6 != 0);
     if (species == SPECIES_MEW)
         EXPECT_EQ(GetNature(foe), NATURE_TIMID);
     for (u32 i = 0; i < MAX_MON_MOVES; i++)

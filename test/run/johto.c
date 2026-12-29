@@ -28,6 +28,41 @@ static void SetJohto(void)
     RUN.floor = 1;
 }
 
+TEST("Regional natures: wild and shiny offers account for regional evolution paths")
+{
+    static const struct {
+        u32 region, seed, species, nature;
+        bool32 shiny;
+    } cases[] = {
+        {RUN_REGION_KANTO, 173, SPECIES_EEVEE, NATURE_HARDY},
+        {RUN_REGION_JOHTO, 35, SPECIES_EEVEE, NATURE_HARDY},
+        {RUN_REGION_KANTO, 36118, SPECIES_EEVEE, NATURE_HARDY, TRUE},
+        {RUN_REGION_JOHTO, 78813, SPECIES_EEVEE, NATURE_HARDY, TRUE},
+        {RUN_REGION_KANTO, 150, SPECIES_SCYTHER, NATURE_JOLLY},
+        {RUN_REGION_JOHTO, 127, SPECIES_SCYTHER, NATURE_ADAMANT},
+        {RUN_REGION_KANTO, 89, SPECIES_POLIWAG, NATURE_BRAVE},
+        {RUN_REGION_JOHTO, 102, SPECIES_POLIWAG, NATURE_HARDY},
+        {RUN_REGION_JOHTO, 246, SPECIES_LARVITAR, NATURE_ADAMANT},
+        {RUN_REGION_JOHTO, 120, SPECIES_PICHU, NATURE_TIMID},
+        {RUN_REGION_JOHTO, 89, SPECIES_TYROGUE, NATURE_ADAMANT},
+        {RUN_REGION_KANTO, 24, SPECIES_CATERPIE, NATURE_TIMID},
+        {RUN_REGION_KANTO, 79, SPECIES_MAGIKARP, NATURE_ADAMANT},
+    };
+    u32 index = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(cases); i++)
+        PARAMETRIZE { index = i; }
+    SetJohto();
+    RUN.region = cases[index].region;
+    RUN.floor = 2;
+    RUN.seed = cases[index].seed;
+    RUN.phase = cases[index].shiny ? RUN_DRAFT : RUN_WILD;
+    RunGenerateOffers();
+    struct Pokemon *mon = &gRunOffers[0];
+    EXPECT_EQ(GetMonData(mon, MON_DATA_SPECIES), cases[index].species);
+    EXPECT_EQ(GetMonData(mon, MON_DATA_IS_SHINY), cases[index].shiny);
+    EXPECT_EQ(GetNature(mon), cases[index].nature);
+}
+
 TEST("Johto run: all species have consistent stage paths, powers, moves and Emerald abilities")
 {
     SetJohto();

@@ -631,14 +631,25 @@ TEST("Johto finale: team constraints and legal moves across seeds")
         EXPECT(GetMonData(&party[2], MON_DATA_MOVE1) != GetMonData(&party[3], MON_DATA_MOVE1));
         break;
     case 28:
+    {
+        static const u16 aceItems[SPECIES_CELEBI + 1] = {
+            [SPECIES_ONIX] = ITEM_LEFTOVERS,
+            [SPECIES_STARMIE] = ITEM_MYSTIC_WATER,
+            [SPECIES_RAICHU] = ITEM_MAGNET,
+            [SPECIES_BELLOSSOM] = ITEM_MIRACLE_SEED,
+            [SPECIES_VENOMOTH] = ITEM_LUM_BERRY,
+            [SPECIES_ALAKAZAM] = ITEM_TWISTED_SPOON,
+            [SPECIES_MAGMAR] = ITEM_CHARCOAL,
+            [SPECIES_PIDGEOT] = ITEM_SHARP_BEAK,
+        };
         for (u32 i = 0; i < PARTY_SIZE; i++)
         {
             EXPECT_EQ(species[i], RunJohtoLeaderAt(seed, i));
+            EXPECT_EQ(GetMonData(&party[i], MON_DATA_HELD_ITEM), aceItems[species[i]]);
             for (u32 j = 0; j < i; j++)
                 EXPECT(RunLeaderPortrait(species[i]) != RunLeaderPortrait(species[j]));
             if (species[i] == SPECIES_ONIX)
             {
-                EXPECT_EQ(GetMonData(&party[i], MON_DATA_HELD_ITEM), ITEM_LEFTOVERS);
                 EXPECT_EQ(GetMonData(&party[i], MON_DATA_MOVE1), MOVE_TOXIC);
                 EXPECT_EQ(GetMonData(&party[i], MON_DATA_MOVE2), MOVE_PROTECT);
                 EXPECT_EQ(GetMonData(&party[i], MON_DATA_MOVE3), MOVE_SANDSTORM);
@@ -646,6 +657,7 @@ TEST("Johto finale: team constraints and legal moves across seeds")
             }
         }
         break;
+    }
     case 29:
         EXPECT(species[0] == SPECIES_LUGIA || species[0] == SPECIES_HO_OH);
         EXPECT_EQ(species[1], species[0] == SPECIES_LUGIA ? SPECIES_HO_OH : SPECIES_LUGIA);

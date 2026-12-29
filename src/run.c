@@ -490,6 +490,11 @@ void RunBattleReturn(void)
             return;
         }
     }
+    // Credit the winning party before move prompts, evolution and hatching.
+    // Save retries and the later payout must not award the same win again.
+    if (gBattleOutcome == B_OUTCOME_WON)
+        RunRecordBossWin();
+
     if (gBattleOutcome != B_OUTCOME_WON)
     {
         RUN.phase = RUN_LOST;
@@ -724,8 +729,7 @@ u32 RunNextPhase(u32 nextFloor, bool32 recruited)
     return nextFloor >= RUN_GAUNTLET || nextFloor % RUN_STAGE_SIZE == 0 ? RUN_REWARD : RUN_PREP;
 }
 
-// Count only numbered boss victories. This runs once during payout, before
-// the save checkpoint and before any new partner can join the team.
+// Only numbered boss victories advance Return and Frustration.
 void RunRecordBossWin(void)
 {
     if (RUN.phase != RUN_READY || !RUN.floor || RUN.floor > RUN_END
@@ -754,7 +758,6 @@ u32 RunFriendshipPower(struct Pokemon *mon, u32 move)
 
 static void Pay(void)
 {
-    RunRecordBossWin();
     u32 id = gRunOpponent;
     u32 before = GetMoney(&gSaveBlock1Ptr->money);
     AddMoney(&gSaveBlock1Ptr->money, UI.rewards.money);

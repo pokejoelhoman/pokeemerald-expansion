@@ -5,6 +5,7 @@
 #include "item.h"
 #include "item_use.h"
 #include "load_save.h"
+#include "main.h"
 #include "text.h"
 #include "run_johto.h"
 #include "trainer_tower.h"
@@ -757,6 +758,50 @@ TEST("Johto tutor: every species fits the scrollable list without duplicate or k
         for (u32 j = 0; j < i; j++)
             EXPECT(list.moves[i] != list.moves[j]);
     }
+}
+
+TEST("Regional friendship: Pupitar keeps every Return and Frustration tier as Tyranitar")
+{
+    u32 wins = 0;
+    for (u32 n = 0; n <= 3; n++)
+        PARAMETRIZE { wins = n; }
+    SetJohto();
+    RUN.phase = RUN_READY;
+    TEAM_SIZE = 1;
+    struct Pokemon *mon = &TEAM[0];
+    CreateMon(mon, SPECIES_PUPITAR, 55, 1, OTID_STRUCT_PLAYER_ID);
+    SetMonMoveSlot(mon, MOVE_RETURN, 0);
+    SetMonMoveSlot(mon, MOVE_FRUSTRATION, 1);
+    // Exercise the real victory callback before any move or evolution prompt.
+    MainCallback callback = gMain.callback2;
+    u32 state = gMain.state;
+    u32 outcome = gBattleOutcome;
+    gBattleOutcome = B_OUTCOME_WON;
+    for (u32 i = 0; i <= wins; i++)
+    {
+        RUN.floor = i ? i * RUN_STAGE_SIZE : 1;
+        RunBattleReturn();
+    }
+    gMain.callback2 = callback;
+    gMain.state = state;
+    gBattleOutcome = outcome;
+    EXPECT_EQ(GetMonData(mon, MON_DATA_RUN_BOSS_WINS), wins);
+    u32 beforeReturn = RunFriendshipPower(mon, MOVE_RETURN);
+    u32 beforeFrustration = RunFriendshipPower(mon, MOVE_FRUSTRATION);
+    bool32 cancel = TRUE;
+    enum Species target = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, DO_EVO);
+    EXPECT_EQ(target, SPECIES_TYRANITAR);
+    u32 zero = 0;
+    SetMonData(mon, MON_DATA_SPECIES, &target);
+    SetMonData(mon, MON_DATA_EVOLUTION_TRACKER, &zero);
+    CalculateMonStats(mon);
+    EvolutionRenameMon(mon, SPECIES_PUPITAR, target);
+    SavePlayerParty();
+    memset(TEAM, 0, sizeof(TEAM));
+    LoadPlayerParty();
+    EXPECT_EQ(GetMonData(mon, MON_DATA_RUN_BOSS_WINS), wins);
+    EXPECT_EQ(RunFriendshipPower(mon, MOVE_RETURN), beforeReturn);
+    EXPECT_EQ(RunFriendshipPower(mon, MOVE_FRUSTRATION), beforeFrustration);
 }
 
 TEST("Regional friendship: wins follow fainted and unused party members through evolution, saves and replacement")

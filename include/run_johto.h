@@ -127,7 +127,7 @@ static inline bool32 RunIsJohtoBoss(u32 id)
 u32 RunSilverStarter(u32 seed);
 u8 RunJohtoBossClass(u32 id);
 u8 RunJohtoBossEnvironment(u32 id);
-u8 RunBattleBackground(u8 fallback);
+u8 RunBattleEnvironment(void);
 
 enum JohtoFinale
 {

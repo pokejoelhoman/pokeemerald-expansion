@@ -3,6 +3,7 @@
 #include "event_data.h"
 #include "battle.h"
 #include "battle_environment.h"
+#include "battle_setup.h"
 #include "item.h"
 #include "item_use.h"
 #include "load_save.h"
@@ -1702,7 +1703,7 @@ SINGLE_BATTLE_TEST("Johto specials: Omelette heals two thirds and hits five time
     }
 }
 
-TEST("Run scenery follows the stage boss through trainer fights, wild encounters and the gauntlet")
+TEST("Run battle terrain and scenery follow the stage boss through trainer fights, wild encounters and the gauntlet")
 {
     u32 flags = gBattleTypeFlags;
     gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
@@ -1717,7 +1718,7 @@ TEST("Run scenery follows the stage boss through trainer fights, wild encounters
         {
             RUN.bosses[0] = boss;
             RUN.floor = boss < finale ? RUN_STAGE_SIZE : RUN_GAUNTLET + boss - finale;
-            u8 scene = RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER);
+            u8 scene = BattleSetup_GetEnvironmentId();
             EXPECT(scene < BATTLE_ENVIRONMENT_COUNT && scene != BATTLE_ENVIRONMENT_FRONTIER);
             EXPECT(gBattleEnvironmentInfo[scene].entry.tilemap && gBattleEnvironmentInfo[scene].entry.tileset);
             EXPECT(gBattleEnvironmentInfo[scene].background.tilemap && gBattleEnvironmentInfo[scene].background.tileset);
@@ -1727,26 +1728,33 @@ TEST("Run scenery follows the stage boss through trainer fights, wild encounters
             if (boss < finale)
             {
                 for (RUN.floor = 1; RUN.floor < RUN_STAGE_SIZE; RUN.floor++)
-                    EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER), scene);
+                    EXPECT_EQ(BattleSetup_GetEnvironmentId(), scene);
 
                 RUN.floor = 2;
                 RUN.phase = RUN_WILD;
                 // Trainer-led specials use both flags. Wild Pokémon and beasts use only the tower flag.
-                EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER), scene);
+                EXPECT_EQ(BattleSetup_GetEnvironmentId(), scene);
                 gBattleTypeFlags = BATTLE_TYPE_TRAINER_TOWER;
-                EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER), scene);
+                EXPECT_EQ(BattleSetup_GetEnvironmentId(), scene);
                 gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
                 RUN.phase = RUN_READY;
             }
         }
         RUN.floor = RUN_STAGE_SIZE + 1;
         RUN.bosses[1] = RunIsJohto() ? JB_RED_GYARADOS : MISTY;
-        EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_BUILDING), RunIsJohto() ? BATTLE_ENVIRONMENT_WATER : BATTLE_ENVIRONMENT_POND);
+        EXPECT_EQ(BattleSetup_GetEnvironmentId(), RunIsJohto() ? BATTLE_ENVIRONMENT_WATER : BATTLE_ENVIRONMENT_POND);
         RUN.phase = RUN_WILD;
         RUN.floor++;
-        EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_GRASS), RunIsJohto() ? BATTLE_ENVIRONMENT_WATER : BATTLE_ENVIRONMENT_POND);
+        EXPECT_EQ(BattleSetup_GetEnvironmentId(), RunIsJohto() ? BATTLE_ENVIRONMENT_WATER : BATTLE_ENVIRONMENT_POND);
+        if (RunIsJohto())
+        {
+            RUN.beast = 3;
+            RUN.beastSlots = 0x0B;
+            EXPECT_EQ(RunBeastAppearance(), 2);
+            EXPECT_EQ(BattleSetup_GetEnvironmentId(), BATTLE_ENVIRONMENT_WATER);
+        }
         RUN.phase = RUN_WILD_RECRUIT;
-        EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_GRASS), BATTLE_ENVIRONMENT_GRASS);
+        EXPECT_EQ(RunBattleEnvironment(), BATTLE_ENVIRONMENT_COUNT);
         RUN.phase = RUN_READY;
     }
     gBattleTypeFlags = flags;

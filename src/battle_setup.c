@@ -769,10 +769,10 @@ enum BattleEnvironments BattleSetup_GetEnvironmentId(void)
     u16 tileBehavior;
     s16 x, y;
 
-    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && RunBeastAppearance())
-        return BATTLE_ENVIRONMENT_GRASS;
-    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && (RunIsJohtoBoss(gRunOpponent) || RunIsJohtoFinale(gRunOpponent)))
-        return RunJohtoBossEnvironment(gRunOpponent);
+    u8 environment = RunBattleEnvironment();
+    if (environment != BATTLE_ENVIRONMENT_COUNT)
+        return environment;
+
     if (ShouldUseFishingEnvironmentInBattle())
         GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
     else

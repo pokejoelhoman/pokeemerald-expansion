@@ -1411,9 +1411,9 @@ u8 RunJohtoBossEnvironment(u32 id)
     return sJohtoBossRules[id - JB_FIRST].environment;
 }
 
-// Only change scenery. Nature Power, Camouflage and Secret Power still use
-// the actual battle environment, even when the scenery previews the next boss.
-u8 RunBattleBackground(u8 fallback)
+// Resolve once at battle setup so scenery and environment-dependent moves
+// use the same stage boss, including wild encounters and roaming beasts.
+u8 RunBattleEnvironment(void)
 {
     static const u8 kanto[] = {
         [BROCK] = BATTLE_ENVIRONMENT_MOUNTAIN,
@@ -1445,14 +1445,14 @@ u8 RunBattleBackground(u8 fallback)
 
     if (!HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) || !RunCanContinue()
         || (RUN.phase != RUN_READY && RUN.phase != RUN_WILD))
-        return fallback;
+        return BATTLE_ENVIRONMENT_COUNT;
 
     u32 boss = RunBoss(RUN.floor);
     if (RunIsJohtoBoss(boss) || RunIsJohtoFinale(boss))
         return RunJohtoBossEnvironment(boss);
     if (boss >= BROCK && boss < ARRAY_COUNT(kanto))
         return kanto[boss];
-    return fallback;
+    return BATTLE_ENVIRONMENT_COUNT;
 }
 
 // The rival's choice must survive retries and agree with his gauntlet team.

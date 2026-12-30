@@ -2,7 +2,6 @@
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_bg.h"
-#include "run_johto.h"
 #include "battle_main.h"
 #include "battle_message.h"
 #include "battle_setup.h"
@@ -893,8 +892,11 @@ static void LoadBattleEnvironmentEntryGfx(u16 environment)
     DecompressDataWithHeaderVram(gBattleEnvironmentInfo[environment].entry.tilemap, (void *)BG_SCREEN_ADDR(28));
 }
 
-static u8 GetDefaultBattleBackground(void)
+static u8 GetBattleEnvironmentOverride(void)
 {
+    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER))
+        return gBattleEnvironment;
+
     u8 battleScene = GetCurrentMapBattleScene();
 
     if (TestRunner_Battle_GetForcedEnvironment()
@@ -932,11 +934,6 @@ static u8 GetDefaultBattleBackground(void)
         return gBattleEnvironment;
 
     return GetBattleEnvironmentByMapScene(battleScene);
-}
-
-static u8 GetBattleEnvironmentOverride(void)
-{
-    return RunBattleBackground(GetDefaultBattleBackground());
 }
 
 void BattleInitBgsAndWindows(void)

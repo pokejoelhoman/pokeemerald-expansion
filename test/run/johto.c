@@ -1702,7 +1702,7 @@ SINGLE_BATTLE_TEST("Johto specials: Omelette heals two thirds and hits five time
     }
 }
 
-TEST("Run scenery follows the stage boss through both trainer fights and the gauntlet")
+TEST("Run scenery follows the stage boss through trainer fights, wild encounters and the gauntlet")
 {
     u32 flags = gBattleTypeFlags;
     gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
@@ -1728,12 +1728,24 @@ TEST("Run scenery follows the stage boss through both trainer fights and the gau
             {
                 for (RUN.floor = 1; RUN.floor < RUN_STAGE_SIZE; RUN.floor++)
                     EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER), scene);
+
+                RUN.floor = 2;
+                RUN.phase = RUN_WILD;
+                // Trainer-led specials use both flags. Wild Pokémon and beasts use only the tower flag.
+                EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER), scene);
+                gBattleTypeFlags = BATTLE_TYPE_TRAINER_TOWER;
+                EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER), scene);
+                gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
+                RUN.phase = RUN_READY;
             }
         }
         RUN.floor = RUN_STAGE_SIZE + 1;
         RUN.bosses[1] = RunIsJohto() ? JB_RED_GYARADOS : MISTY;
         EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_BUILDING), RunIsJohto() ? BATTLE_ENVIRONMENT_WATER : BATTLE_ENVIRONMENT_POND);
         RUN.phase = RUN_WILD;
+        RUN.floor++;
+        EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_GRASS), RunIsJohto() ? BATTLE_ENVIRONMENT_WATER : BATTLE_ENVIRONMENT_POND);
+        RUN.phase = RUN_WILD_RECRUIT;
         EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_GRASS), BATTLE_ENVIRONMENT_GRASS);
         RUN.phase = RUN_READY;
     }

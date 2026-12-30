@@ -1412,7 +1412,7 @@ u8 RunJohtoBossEnvironment(u32 id)
 }
 
 // Only change scenery. Nature Power, Camouflage and Secret Power still use
-// the actual battle environment, even when a trainer previews the next boss.
+// the actual battle environment, even when the scenery previews the next boss.
 u8 RunBattleBackground(u8 fallback)
 {
     static const u8 kanto[] = {
@@ -1443,7 +1443,8 @@ u8 RunBattleBackground(u8 fallback)
         [FINAL_BOSS] = BATTLE_ENVIRONMENT_CAVE,
     };
 
-    if (!HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) || !RunCanContinue() || RUN.phase != RUN_READY)
+    if (!HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) || !RunCanContinue()
+        || (RUN.phase != RUN_READY && RUN.phase != RUN_WILD))
         return fallback;
 
     u32 boss = RunBoss(RUN.floor);

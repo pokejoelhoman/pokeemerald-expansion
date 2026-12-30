@@ -48,6 +48,7 @@ struct TrainerTowerState
 };
 
 void PrintTrainerTowerRecords(void);
+bool32 UsesTrainerTowerRules(void);
 void InitTrainerTowerBattleStruct(void);
 void FreeTrainerTowerBattleStruct(void);
 u8 GetTrainerTowerTrainerFrontSpriteId(void);

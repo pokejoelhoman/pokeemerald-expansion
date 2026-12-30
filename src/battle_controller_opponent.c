@@ -320,7 +320,7 @@ static u32 OpponentGetTrainerPicId(enum BattlerId battlerId)
     {
         trainerPicId = GetSecretBaseTrainerPicIndex();
     }
-    else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && gMapHeader.regionMapSectionId == MAPSEC_TRAINER_TOWER_2)
+    else if (UsesTrainerTowerRules())
     {
         trainerPicId = GetTrainerTowerTrainerFrontSpriteId();
     }

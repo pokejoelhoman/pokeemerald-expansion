@@ -1232,14 +1232,11 @@ static u16 GetNightMusicFromTrack(u16 track)
 
 u16 GetLocationMusic(struct WarpData *warp)
 {
-    // Check the destination, since the reward phase persists until the return
-    // warp finishes. Oak's lab uses its own map theme during recruitment.
-    if (RUN.version == RUN_VERSION && RUN.phase >= RUN_PREP && RUN.phase < RUN_PHASE_COUNT
-        && RUN.floor >= 1 && RUN.floor <= RUN_END)
+    if (RunCanContinue())
     {
         if (warp->mapGroup == MAP_GROUP(MAP_CERULEAN_CITY_MART) && warp->mapNum == MAP_NUM(MAP_CERULEAN_CITY_MART))
             return MUS_POKE_MART;
-        if (warp->mapGroup == MAP_GROUP(MAP_TRAINER_TOWER_1F) && warp->mapNum == MAP_NUM(MAP_TRAINER_TOWER_1F))
+        if (warp->mapGroup == MAP_GROUP(MAP_RUN_STAGE) && warp->mapNum == MAP_NUM(MAP_RUN_STAGE))
             return RunSetupMusic();
     }
 
@@ -1923,6 +1920,8 @@ void SetMainCallback1(MainCallback cb)
 
 static bool8 RunFieldCallback(void)
 {
+    if (RUN.version == RUN_VERSION)
+        RunLoadFieldScene();
     if (gFieldCallback2)
     {
         if (!gFieldCallback2())
@@ -2177,10 +2176,12 @@ void CB2_ContinueSavedGame(void)
     UnlockPlayerFieldControls();
     gExitStairsMovementDisabled = TRUE;
     InitMatchCallCounters();
-    if (UseContinueGameWarp() == TRUE)
+    bool32 redirect = RunRedirectCheckpoint();
+    if (redirect || UseContinueGameWarp() == TRUE)
     {
         ClearContinueGameWarpStatus();
-        SetWarpDestinationToContinueGameWarp();
+        if (!redirect)
+            SetWarpDestinationToContinueGameWarp();
         WarpIntoMap();
         TryPutTodaysRivalTrainerOnAir();
         SetMainCallback2(CB2_LoadMap);

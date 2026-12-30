@@ -37,7 +37,7 @@ void CloseMainBattleScreen(void)
 
 void AllocateBattleResources(void)
 {
-    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && gMapHeader.regionMapSectionId == MAPSEC_TRAINER_TOWER_2)
+    if (UsesTrainerTowerRules())
         InitTrainerTowerBattleStruct();
     else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL))
         InitTrainerHillBattleStruct();
@@ -73,7 +73,7 @@ void AllocateBattleResources(void)
 
 void FreeBattleResources(void)
 {
-    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && gMapHeader.regionMapSectionId == MAPSEC_TRAINER_TOWER_2)
+    if (UsesTrainerTowerRules())
         FreeTrainerTowerBattleStruct();
     else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_HILL))
         FreeTrainerHillBattleStruct();

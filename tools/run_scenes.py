@@ -1,4 +1,4 @@
-"""Pack the existing FireRed and staged Heart & Soul maps as PREP-only BG0 tiles."""
+"""Pack the existing FireRed and staged Heart & Soul maps as full field backdrops."""
 import csv
 import json
 import struct
@@ -98,10 +98,10 @@ def render(root, layout, cx, cy):
     width, primary, secondary, path = layout
     sets = tileset(root, 'primary', primary), tileset(root, 'secondary', secondary)
     grid = (root / path).read_bytes()
-    frame = [[0] * 240 for _ in range(64)]
+    frame = [[0] * 240 for _ in range(232)]
     for y, row in enumerate(frame):
         for x in range(240):
-            mx, my = x + cx * 16 - 112, y + cy * 16 - 12
+            mx, my = x + cx * 16 - 112, y + cy * 16 - 80
             if not 0 <= mx // 16 < width or not 0 <= my // 16 < len(grid) // (2 * width):
                 continue
             block = word(grid, my // 16 * width + mx // 16) & 1023
@@ -139,7 +139,7 @@ def actor(frame, root, name, center):
         for x in range(width):
             i = sprite.getpixel((x, y))
             if i:
-                frame[y][center - width // 2 + x] = colors[i] if colors else rgb555(rgb.getpixel((x, y)))
+                frame[y + 68][center - width // 2 + x] = colors[i] if colors else rgb555(rgb.getpixel((x, y)))
 
 
 def distance(a, b):
@@ -149,7 +149,7 @@ def distance(a, b):
 def pack(frame):
     # One transparent entry per bank. Keep palettes 11-15 free for the UI.
     tiles = [[row[x + i] for row in frame[y:y + 8] for i in range(8)]
-             for y in range(0, 64, 8) for x in range(0, 240, 8)]
+             for y in range(0, len(frame), 8) for x in range(0, 240, 8)]
     banks = []
     for tile in sorted(tiles, key=lambda t: len(set(t)), reverse=True):
         colors = set(tile)
@@ -180,9 +180,9 @@ def pack(frame):
         indices = [banks[bank].index(c) + 1 for c in tile]
         block = bytes(a | b << 4 for a, b in zip(indices[::2], indices[1::2]))
         index = unique.setdefault(block, len(unique))
-        data.extend(struct.pack('<H', (bank + 1) << 12 | (281 + index)))
-    assert len(unique) <= 231  # Tile 512 starts the dialog box.
-    return data + b''.join(unique)
+        data.extend(struct.pack('<H', (bank + 1) << 12 | (1 + index)))
+    assert len(unique) < 512  # Reserve tile 0 for the transparent field layers.
+    return data + bytes(32) + b''.join(unique)
 
 
 def main():

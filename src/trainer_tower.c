@@ -362,6 +362,14 @@ void CallTrainerTowerFunc(void)
     FreeTrainerTowerDataStruct();
 }
 
+// Tower and Trainer Hill share a battle flag. Circuit battles always use
+// the Tower opponent provider, including the first fight in each lab.
+bool32 UsesTrainerTowerRules(void)
+{
+    return HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER)
+        && (RUN.version == RUN_VERSION || gMapHeader.regionMapSectionId == MAPSEC_TRAINER_TOWER_2);
+}
+
 u8 GetTrainerTowerOpponentClass(void)
 {
     switch (RunCurrentSpecial())

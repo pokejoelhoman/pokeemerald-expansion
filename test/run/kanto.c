@@ -692,6 +692,27 @@ TEST("Kanto run: setup music follows each boss only during preparation")
     EXPECT_EQ(RunMenuMusic(), MUS_NONE);
 }
 
+TEST("Regional field: legacy Tower saves redirect to the opening lab or active boss stage")
+{
+    u32 region, lab;
+    PARAMETRIZE { region = RUN_REGION_KANTO; lab = MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB; }
+    PARAMETRIZE { region = RUN_REGION_JOHTO; lab = MAP_NEW_BARK_TOWN_LAB; }
+    EXPECT(RunStartRegion(region));
+    RUN.phase = RUN_READY;
+    gSaveBlock1Ptr->location.mapGroup = MAP_GROUP(MAP_TRAINER_TOWER_1F);
+    gSaveBlock1Ptr->location.mapNum = MAP_NUM(MAP_TRAINER_TOWER_1F);
+    EXPECT(RunRedirectCheckpoint());
+    EXPECT(GetDestinationWarpMapHeader() == Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(lab), MAP_NUM(lab)));
+    RUN.floor = 2;
+    RUN.phase = RUN_PREP;
+    EXPECT(RunRedirectCheckpoint());
+    EXPECT(GetDestinationWarpMapHeader() == Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(MAP_RUN_STAGE), MAP_NUM(MAP_RUN_STAGE)));
+    EXPECT_EQ(GetWarpDestinationMusic(), RunSetupMusic());
+    gSaveBlock1Ptr->location.mapGroup = MAP_GROUP(MAP_RUN_STAGE);
+    gSaveBlock1Ptr->location.mapNum = MAP_NUM(MAP_RUN_STAGE);
+    EXPECT(!RunRedirectCheckpoint());
+}
+
 TEST("Regional menu: clearing the active slot removes party, items and milestones across Continue")
 {
     u32 region = RUN_REGION_KANTO;
@@ -796,16 +817,16 @@ TEST("Kanto run: lab and Mart themes give way to the boss theme on the return wa
 {
     struct WarpData lab = {.mapGroup = MAP_GROUP(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB), .mapNum = MAP_NUM(MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB)};
     struct WarpData mart = {.mapGroup = MAP_GROUP(MAP_CERULEAN_CITY_MART), .mapNum = MAP_NUM(MAP_CERULEAN_CITY_MART)};
-    struct WarpData tower = {.mapGroup = MAP_GROUP(MAP_TRAINER_TOWER_1F), .mapNum = MAP_NUM(MAP_TRAINER_TOWER_1F)};
+    struct WarpData stage = {.mapGroup = MAP_GROUP(MAP_RUN_STAGE), .mapNum = MAP_NUM(MAP_RUN_STAGE)};
     RunStartRegion(RUN_REGION_KANTO);
     RUN.floor = 3;
     RUN.bosses[0] = ANNE;
     RUN.phase = RUN_RECRUIT;
     EXPECT_EQ(GetLocationMusic(&lab), MUS_RG_OAK_LAB);
-    EXPECT_EQ(GetLocationMusic(&tower), MUS_RG_SS_ANNE);
+    EXPECT_EQ(GetLocationMusic(&stage), MUS_RG_SS_ANNE);
     RUN.phase = RUN_MART;
     EXPECT_EQ(GetLocationMusic(&mart), MUS_POKE_MART);
-    EXPECT_EQ(GetLocationMusic(&tower), MUS_RG_SS_ANNE);
+    EXPECT_EQ(GetLocationMusic(&stage), MUS_RG_SS_ANNE);
 }
 
 TEST("Kanto run: replacing a partner returns exactly one held item to its pocket")

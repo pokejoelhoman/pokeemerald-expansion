@@ -10,7 +10,6 @@
 #include "event_data.h"
 #include "evolution_scene.h"
 #include "field_screen_effect.h"
-#include "gpu_regs.h"
 #include "hall_of_fame_frlg.h"
 #include "item.h"
 #include "item_menu.h"
@@ -71,10 +70,8 @@ struct RunUi {
     bool8 giveNickname;
     u8 nickname[POKEMON_NAME_LENGTH + 1];
     u16 bossEvolution[PARTY_SIZE];
-    u16 fieldColors[10 * 16];
-    u16 win0V, win1H, win1V;
-    u8 scene, playerPriority, playerSubsprites;
-    bool8 playerFixed;
+    u8 scene;
+    bool8 settling;
 };
 static EWRAM_DATA struct RunUi sUi = {};
 #define UI sUi
@@ -134,7 +131,13 @@ static const u16 sMachines[] = {
     ITEM_TM41, ITEM_TM42, ITEM_TM43, ITEM_TM44, ITEM_TM45, ITEM_TM46, ITEM_TM47, ITEM_TM48, ITEM_TM49, ITEM_TM50, ITEM_NONE
 };
 
-// Reuse the original location themes without changing the actual staging map.
+// Experience, evolution and prizes still need the defeated floor until Pay.
+// Only the scenery and music look ahead while those results are settling.
+static u32 StageBoss(void)
+{
+    return RunBoss(RUN.floor + UI.settling);
+}
+
 u16 RunSetupMusic(void)
 {
     static const u16 locations[] = {
@@ -164,7 +167,7 @@ u16 RunSetupMusic(void)
         [CHAMPION] = MAP_POKEMON_LEAGUE_CHAMPIONS_ROOM,
         [FINAL_BOSS] = MAP_CERULEAN_CAVE_B1F,
     };
-    u32 boss = RunBoss(RUN.floor);
+    u32 boss = StageBoss();
     if (RunIsJohtoFinale(boss))
     {
         static const u16 music[] = {MUS_RG_PALLET, MUS_RG_VICTORY_ROAD, MUS_HG_POKEMON_LEAGUE,
@@ -198,7 +201,7 @@ u16 RunSetupMusic(void)
         };
         return locationsJohto[boss - JB_FIRST];
     }
-    u16 map = boss >= BROCK && boss < ARRAY_COUNT(locations) ? locations[boss] : MAP_TRAINER_TOWER_1F;
+    u16 map = boss >= BROCK && boss < ARRAY_COUNT(locations) ? locations[boss] : sRegions[RUN.region].lab;
     return Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(map), MAP_NUM(map))->music;
 }
 
@@ -417,62 +420,54 @@ static void RemovePic(void)
     UI.pic = UI.secondPic = MAX_SPRITES;
 }
 
-// Only the upper eight rows of BG0 change. Never enter the source map or
-// run its scripts. The field player sprite stays live, including gender.
+static u32 LeaderScene(u32 species);
+
+// BG3 is the field, independent of the lifetime of any BG0 menu. The
+// normal field camera starts at y=40 and pans to y=68 for the compact menu.
 static void ShowScene(u32 id)
 {
     if (UI.scene == id || id >= ARRAY_COUNT(sScenes) || !sScenes[id].data)
         return;
-    if (!UI.scene)
-    {
-        struct Sprite *player = &gSprites[gPlayerAvatar.spriteId];
-        struct ObjectEvent *obj = &gObjectEvents[gPlayerAvatar.objectEventId];
-        memcpy(UI.fieldColors, &gPlttBufferUnfaded[16], sizeof(UI.fieldColors));
-        UI.playerPriority = player->oam.priority;
-        UI.playerSubsprites = player->subspriteMode;
-        UI.playerFixed = obj->fixedPriority;
-        PlayerTurnInPlace(DIR_NORTH);
-        obj->fixedPriority = TRUE;
-        player->subspriteMode = SUBSPRITES_IGNORE_PRIORITY;
-        player->oam.priority = 0;
-        SetCameraPanningCallback(NULL);
-        SetCameraPanning(0, 28);
-
-        // The field already masks everything except BG0 outside WIN0/WIN1.
-        // Clip the avatar and its independent shadow to the top 64 pixels.
-        // Only the portrait needs sprites in the lower panel.
-        UI.win0V = GetGpuReg(REG_OFFSET_WIN0V);
-        UI.win1H = GetGpuReg(REG_OFFSET_WIN1H);
-        UI.win1V = GetGpuReg(REG_OFFSET_WIN1V);
-        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(0, 64));
-        SetGpuReg(REG_OFFSET_WIN1H, WIN_RANGE(168, 232));
-        SetGpuReg(REG_OFFSET_WIN1V, WIN_RANGE(86, 150));
-    }
     UI.scene = id;
     const struct RunScene *scene = &sScenes[id];
-    const u8 *map = (const u8 *)scene->data + sizeof(UI.fieldColors);
-    const u32 mapSize = 30 * 8 * sizeof(u16);
-    LoadPalette(scene->data, 16, sizeof(UI.fieldColors));
-    CopyToBgTilemapBufferRect(0, map, 0, 0, 30, 8);
-    LoadBgTiles(0, map + mapSize, scene->size - sizeof(UI.fieldColors) - mapSize, 1 + 28 * 10);
+    const u32 paletteSize = 10 * PLTT_SIZE_4BPP;
+    const u32 mapSize = 30 * 29 * sizeof(u16);
+    const u8 *map = (const u8 *)scene->data + paletteSize;
+    LoadPalette(scene->data, BG_PLTT_ID(1), paletteSize);
+    CopyToBgTilemapBufferRect(3, map, 0, 0, 30, 29);
+    LoadBgTiles(3, map + mapSize, scene->size - paletteSize - mapSize, 0);
+    CopyBgTilemapBufferToVram(3);
+}
+
+static void FramePrep(void)
+{
+    SetCameraPanningCallback(NULL);
+    SetCameraPanning(0, 28);
+}
+
+void RunLoadFieldScene(void)
+{
+    UI.scene = 0;
+    if (!RunCanContinue() || gSaveBlock1Ptr->location.mapGroup != MAP_GROUP(MAP_RUN_STAGE)
+        || gSaveBlock1Ptr->location.mapNum != MAP_NUM(MAP_RUN_STAGE))
+        return;
+
+    // The stage is a script-free indoor map. Replace its field layers
+    // before the first frame of the warp, menu or battle return fade.
+    for (u32 bg = 1; bg <= 2; bg++)
+    {
+        FillBgTilemapBufferRect_Palette0(bg, 0, 0, 0, 32, 32);
+        CopyBgTilemapBufferToVram(bg);
+    }
+    u32 boss = StageBoss();
+    ShowScene(boss == JG_LEADERS ? LeaderScene(RunJohtoLeaderAt(RUN.seed, UI.previewIndex)) : boss);
+    PlayerTurnInPlace(DIR_NORTH);
+    if (UI.screen == PREP)
+        FramePrep();
 }
 
 static void CloseWindow(bool8 clearVram)
 {
-    if (UI.scene)
-    {
-        struct Sprite *player = &gSprites[gPlayerAvatar.spriteId];
-        SetGpuReg(REG_OFFSET_WIN0V, UI.win0V);
-        SetGpuReg(REG_OFFSET_WIN1H, UI.win1H);
-        SetGpuReg(REG_OFFSET_WIN1V, UI.win1V);
-        InstallCameraPanAheadCallback();
-        player->oam.priority = UI.playerPriority;
-        player->subspriteMode = UI.playerSubsprites;
-        gObjectEvents[gPlayerAvatar.objectEventId].fixedPriority = UI.playerFixed;
-        LoadPalette(UI.fieldColors, 16, sizeof(UI.fieldColors));
-        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 8);
-        UI.scene = 0;
-    }
     RemovePic();
     if (UI.window != WINDOW_NONE)
     {
@@ -495,9 +490,27 @@ static void Warp(u16 map, u8 x, u8 y, enum Screen screen)
     DoWarp();
 }
 
-static void Tower(enum Screen screen)
+static void Stage(enum Screen screen)
 {
-    Warp(MAP_TRAINER_TOWER_1F, 8, 10, screen);
+    Warp(MAP_RUN_STAGE, 7, 6, screen);
+}
+
+// Continue old checkpoints through a normal map load so no tower NPCs,
+// scripts or saved camera positions carry over into the new field.
+bool32 RunRedirectCheckpoint(void)
+{
+    if (gSaveBlock1Ptr->location.mapGroup != MAP_GROUP(MAP_TRAINER_TOWER_1F)
+        || gSaveBlock1Ptr->location.mapNum != MAP_NUM(MAP_TRAINER_TOWER_1F))
+        return FALSE;
+
+    if (RunCanContinue() && RUN.floor > 1)
+        SetWarpDestination(MAP_GROUP(MAP_RUN_STAGE), MAP_NUM(MAP_RUN_STAGE), -1, 7, 6);
+    else
+    {
+        const struct RunRegionConfig *region = &sRegions[RunRegionEnabled(RUN.region) ? RUN.region : RUN_REGION_KANTO];
+        SetWarpDestination(MAP_GROUP(region->lab), MAP_NUM(region->lab), -1, region->x, region->y);
+    }
+    return TRUE;
 }
 
 static void Lab(enum Screen screen)
@@ -508,7 +521,6 @@ static void Lab(enum Screen screen)
 
 static void Open(MainCallback next)
 {
-    Close();
     UI.next = next;
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, 0);
 }
@@ -582,7 +594,19 @@ void RunBattleReturn(void)
         return;
     }
     else
+    {
+        UI.settling = TRUE;
         Go(SETTLE);
+        if (RUN.floor == 1)
+        {
+            // The first fight starts in the regional lab. Change maps
+            // while the battle is still black, before showing its results.
+            SetWarpDestination(MAP_GROUP(MAP_RUN_STAGE), MAP_NUM(MAP_RUN_STAGE), -1, 7, 6);
+            WarpIntoMap();
+            SetMainCallback2(CB2_LoadMap);
+            return;
+        }
+    }
     SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
 }
 
@@ -849,6 +873,7 @@ static void Pay(void)
     // Advance once before saving. Retrying a save must never repeat Pay.
     RunUpdateWildSchedule();
     RUN.floor++;
+    UI.settling = FALSE;
     RUN.phase = RunNextPhase(RUN.floor, FALSE);
     if (RunCurrentSpecial() == SPECIAL_OMELETTE)
         RUN.phase = RUN_WILD_RECRUIT;
@@ -1434,6 +1459,7 @@ static void DrawPrep(u32 boss, u32 bossBattle)
     UI.count = 4;
 
     u32 leader = boss == JG_LEADERS ? RunJohtoLeaderAt(RUN.seed, UI.previewIndex) : SPECIES_NONE;
+    FramePrep();
     ShowScene(leader ? LeaderScene(leader) : boss);
     u32 pic = leader ? RunLeaderPortrait(leader) : RunPortrait(boss, gRunOpponents[boss].trainer);
     if (boss == JG_TOWERS && UI.previewIndex % 2)
@@ -1834,10 +1860,10 @@ static void FinishRecruitment(void)
         if (++RUN.draft < 3)
             Lab(DRAFT_SAVE);
         else
-            Tower(SAVE_FIGHT);
+            Go(SAVE_FIGHT);
     }
     else
-        Tower(SAVE_RECRUIT);
+        Stage(SAVE_RECRUIT);
 }
 
 static void StartNickname(void)
@@ -1903,7 +1929,7 @@ static void ChooseReward(u32 row)
 
 static void OpenChoice(void)
 {
-    // The checkpoint is in the tower, before any warp or offer is shown.
+    // Save the checkpoint before any warp or offer is shown.
     switch (RUN.phase)
     {
     case RUN_RECRUIT: case RUN_WILD_RECRUIT:
@@ -2012,7 +2038,7 @@ static void SelectRow(u32 row)
             FinishRecruitment();
         }
         else
-            Tower(SAVE_PREP);
+            Stage(SAVE_PREP);
         break;
     case CONFIRM_MOVE:
         if (row)
@@ -2062,7 +2088,7 @@ static void SelectRow(u32 row)
     case ITEM_RECEIPT:
         Go(PREP);
         break;
-    case TUTOR_DONE: Tower(SAVE_PREP); break;
+    case TUTOR_DONE: Stage(SAVE_PREP); break;
     case TUTOR_PARTY:
         UI.slot = row;
         RunTutorMoves(&TEAM[row], &UI.tutor);
@@ -2151,6 +2177,7 @@ void RunField(void)
         return;
     if (UI.next)
     {
+        CloseWindow(FALSE);
         CleanupOverworldWindowsAndTilemaps();
         SetMainCallback2(UI.next);
         UI.next = NULL;
@@ -2320,7 +2347,7 @@ void RunField(void)
             if (RUN.phase != RUN_REWARD) return;
             Go(REWARD);
             break;
-        case TUTOR_DONE: Tower(SAVE_PREP); break;
+        case TUTOR_DONE: Stage(SAVE_PREP); break;
         case TUTOR_EMPTY: case TUTOR_LIST: Go(TUTOR_PARTY); UI.cursor = UI.slot; break;
         case TUTOR_CONFIRM: BackToTutor(); break;
         case LEARN:

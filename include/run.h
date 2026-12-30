@@ -42,6 +42,8 @@ bool32 RunCanContinue(void);
 void RunChooseRegion(void);
 void RunContinue(void);
 void RunField(void);
+void RunLoadFieldScene(void);
+bool32 RunRedirectCheckpoint(void);
 void RunBattleReturn(void);
 struct RunBonuses {
     u8 amuletCoins, expShares, machoBraces;

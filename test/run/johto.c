@@ -2,6 +2,7 @@
 #include "egg_hatch.h"
 #include "event_data.h"
 #include "battle.h"
+#include "battle_environment.h"
 #include "item.h"
 #include "item_use.h"
 #include "load_save.h"
@@ -1699,4 +1700,42 @@ SINGLE_BATTLE_TEST("Johto specials: Omelette heals two thirds and hits five time
     } THEN {
         EXPECT_EQ(player->hp, 230);
     }
+}
+
+TEST("Run scenery follows the stage boss through both trainer fights and the gauntlet")
+{
+    u32 flags = gBattleTypeFlags;
+    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
+    SetJohto();
+    RUN.phase = RUN_READY;
+    for (u32 region = 0; region < RUN_REGION_COUNT; region++)
+    {
+        RUN.region = region;
+        u32 first = RunIsJohto() ? JB_FIRST : BROCK;
+        u32 finale = RunIsJohto() ? JG_OAK : PROF_OAK;
+        for (u32 boss = first; boss < finale + RUN_END - RUN_GAUNTLET + 1; boss++)
+        {
+            RUN.bosses[0] = boss;
+            RUN.floor = boss < finale ? RUN_STAGE_SIZE : RUN_GAUNTLET + boss - finale;
+            u8 scene = RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER);
+            EXPECT(scene < BATTLE_ENVIRONMENT_COUNT && scene != BATTLE_ENVIRONMENT_FRONTIER);
+            EXPECT(gBattleEnvironmentInfo[scene].entry.tilemap && gBattleEnvironmentInfo[scene].entry.tileset);
+            EXPECT(gBattleEnvironmentInfo[scene].background.tilemap && gBattleEnvironmentInfo[scene].background.tileset);
+            EXPECT(gBattleEnvironmentInfo[scene].palette && gBattleEnvironmentInfo[scene].battleIntroSlide);
+            if (RunIsJohto())
+                EXPECT_EQ(scene, RunJohtoBossEnvironment(boss));
+            if (boss < finale)
+            {
+                for (RUN.floor = 1; RUN.floor < RUN_STAGE_SIZE; RUN.floor++)
+                    EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_FRONTIER), scene);
+            }
+        }
+        RUN.floor = RUN_STAGE_SIZE + 1;
+        RUN.bosses[1] = RunIsJohto() ? JB_RED_GYARADOS : MISTY;
+        EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_BUILDING), RunIsJohto() ? BATTLE_ENVIRONMENT_WATER : BATTLE_ENVIRONMENT_POND);
+        RUN.phase = RUN_WILD;
+        EXPECT_EQ(RunBattleBackground(BATTLE_ENVIRONMENT_GRASS), BATTLE_ENVIRONMENT_GRASS);
+        RUN.phase = RUN_READY;
+    }
+    gBattleTypeFlags = flags;
 }

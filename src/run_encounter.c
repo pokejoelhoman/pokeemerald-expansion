@@ -1411,6 +1411,49 @@ u8 RunJohtoBossEnvironment(u32 id)
     return sJohtoBossRules[id - JB_FIRST].environment;
 }
 
+// Only change scenery. Nature Power, Camouflage and Secret Power still use
+// the actual battle environment, even when a trainer previews the next boss.
+u8 RunBattleBackground(u8 fallback)
+{
+    static const u8 kanto[] = {
+        [BROCK] = BATTLE_ENVIRONMENT_MOUNTAIN,
+        [MISTY] = BATTLE_ENVIRONMENT_POND,
+        [SURGE] = BATTLE_ENVIRONMENT_GYM,
+        [ERIKA] = BATTLE_ENVIRONMENT_LONG_GRASS,
+        [KOGA] = BATTLE_ENVIRONMENT_SIDNEY,
+        [SABRINA] = BATTLE_ENVIRONMENT_PHOEBE,
+        [BLAINE] = BATTLE_ENVIRONMENT_MAGMA,
+        [VIRIDIAN] = BATTLE_ENVIRONMENT_SAND,
+        [HIDEOUT] = BATTLE_ENVIRONMENT_MAGMA,
+        [SILPH] = BATTLE_ENVIRONMENT_BUILDING,
+        [ANNE] = BATTLE_ENVIRONMENT_WATER,
+        [BLUE_SILPH] = BATTLE_ENVIRONMENT_BUILDING,
+        [LORELEI] = BATTLE_ENVIRONMENT_GLACIA,
+        [BRUNO] = BATTLE_ENVIRONMENT_MOUNTAIN,
+        [AGATHA] = BATTLE_ENVIRONMENT_PHOEBE,
+        [LANCE] = BATTLE_ENVIRONMENT_DRAKE,
+        [KOICHI] = BATTLE_ENVIRONMENT_GYM,
+        [SLEEPER] = BATTLE_ENVIRONMENT_GRASS,
+        [GHOST_BOSS] = BATTLE_ENVIRONMENT_PHOEBE,
+        [PROF_OAK] = BATTLE_ENVIRONMENT_GRASS,
+        [ACE_M] = BATTLE_ENVIRONMENT_SAND,
+        [ACE_F] = BATTLE_ENVIRONMENT_LONG_GRASS,
+        [BIRDS] = BATTLE_ENVIRONMENT_CAVE,
+        [CHAMPION] = BATTLE_ENVIRONMENT_CHAMPION,
+        [FINAL_BOSS] = BATTLE_ENVIRONMENT_CAVE,
+    };
+
+    if (!HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) || !RunCanContinue() || RUN.phase != RUN_READY)
+        return fallback;
+
+    u32 boss = RunBoss(RUN.floor);
+    if (RunIsJohtoBoss(boss) || RunIsJohtoFinale(boss))
+        return RunJohtoBossEnvironment(boss);
+    if (boss >= BROCK && boss < ARRAY_COUNT(kanto))
+        return kanto[boss];
+    return fallback;
+}
+
 // The rival's choice must survive retries and agree with his gauntlet team.
 u32 RunSilverStarter(u32 seed)
 {

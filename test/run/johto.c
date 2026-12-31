@@ -1057,18 +1057,28 @@ TEST("Johto roaming: two escapes then one exact recruit with battle moves and st
         SetJohto();
         RUN.seed = 43 + i;
         RUN.beast = 1 + i % 3;
-        RUN.beastSlots = 0x83;
+        u32 finalFloor = 8 + RUN_STAGE_SIZE * i;
+        RUN.beastSlots = 3 | (1u << (finalFloor / RUN_STAGE_SIZE));
+        struct Pokemon first;
         RUN.beastShiny = i >= 3;
         RUN.phase = RUN_WILD;
         struct Pokemon *foe = &gParties[B_TRAINER_OPPONENT_A][0];
         for (u32 sighting = 1; sighting <= 3; sighting++)
         {
-            RUN.floor = sighting == 1 ? 2 : sighting == 2 ? 5 : 23;
+            RUN.floor = sighting == 1 ? 2 : sighting == 2 ? 5 : finalFloor;
             RunGenerateWild();
             EXPECT_EQ(RunBeastAppearance(), sighting);
             EXPECT_EQ(RunBeastFlees(), sighting < 3);
             EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), SPECIES_RAIKOU + i % 3);
-            EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(RUN.floor));
+            EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(finalFloor));
+            EXPECT(GetMonData(foe, MON_DATA_HP) > 0);
+            EXPECT_EQ(GetMonData(foe, MON_DATA_HP), GetMonData(foe, MON_DATA_MAX_HP));
+            if (sighting == 1)
+                first = *foe;
+            EXPECT_EQ(GetMonData(foe, MON_DATA_PERSONALITY), GetMonData(&first, MON_DATA_PERSONALITY));
+            EXPECT_EQ(GetMonData(foe, MON_DATA_IVS), GetMonData(&first, MON_DATA_IVS));
+            for (u32 f = MON_DATA_MOVE1; f <= MON_DATA_MOVE4; f++)
+                EXPECT_EQ(GetMonData(foe, f), GetMonData(&first, f));
             EXPECT_EQ(GetMonData(foe, MON_DATA_IS_SHINY), i >= 3);
         }
         RUN.phase = RUN_WILD_RECRUIT;

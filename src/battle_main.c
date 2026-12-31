@@ -3357,8 +3357,10 @@ static void DoBattleIntro(void)
         // Resolve a roaming sighting before any player send-out or entry abilities.
         if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && !IsTrainerBattle() && RunBeastFlees())
         {
-            if (gBattleControllerExecFlags)
+            // Hold the completed wild intro for a second even with fast text.
+            if (gBattleControllerExecFlags || gBattleCommunication[1]++ < 60)
                 return;
+            gBattleCommunication[1] = 0;
             gBattlerAttacker = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
             gBattleOutcome = B_OUTCOME_MON_FLED;
             HandleEndTurn_MonFled();

@@ -1045,19 +1045,19 @@ static void ImproveWildIVs(struct Pokemon *mon)
     SetMonData(mon, MON_DATA_HP, &hp);
 }
 
-// The first two sightings never take a turn. Only build the recruitable
-// moveset at the final encounter, using its floor seed again on recruitment.
-static void GenerateBeast(struct Pokemon *mon, u32 level, u32 appearance)
+// The saved seed and highest scheduled slot fix the final offer from run
+// start. Replay that roll on every sighting and reload without saving a mon.
+static u32 BeastFinalFloor(void)
+{
+    u32 floor = 2;
+    for (u32 slots = RUN.beastSlots; slots > 1; slots >>= 1)
+        floor += RUN_STAGE_SIZE;
+    return floor;
+}
+
+static void GenerateBeast(struct Pokemon *mon, u32 level)
 {
     u32 species = RunBeastSpecies();
-    if (appearance < 3)
-    {
-        u32 shiny = RUN.beastShiny;
-        CreateMon(mon, species, level, RUN.seed, OTID_STRUCT_PLAYER_ID);
-        SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
-        return;
-    }
-
     Generate(mon, species, level, PLAYER_OFFER, FALSE, NULL);
     ImproveWildIVs(mon);
     SetMonMoveSlot(mon, MOVE_BITE, 1);
@@ -1119,8 +1119,15 @@ void RunGenerateOffers(void)
     };
     u8 choices[SPECIES_CELEBI];
     u32 focused = 0;
-    u32 count = 0, level = RunLevel(RUN.floor);
-    sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x9E3779B9) ^ (RUN.draft * 0x51ED270B));
+    bool32 beast = RunBeastAppearance() != 0;
+    u32 floor = beast ? BeastFinalFloor() : RUN.floor;
+    u32 count = 0, level = RunLevel(floor);
+    sRandom = LocalRandomSeed(RUN.seed ^ (floor * 0x9E3779B9) ^ (RUN.draft * 0x51ED270B));
+    if (beast)
+    {
+        GenerateBeast(&gRunOffers[0], level);
+        return;
+    }
     u32 special = RunCurrentSpecial();
     if (special)
     {
@@ -1136,12 +1143,6 @@ void RunGenerateOffers(void)
         if (special == SPECIAL_CLONES)
             for (u32 i = 0; i < ARRAY_COUNT(sOtherClones); i++)
                 GenerateSpecial(&gRunOffers[i + 1], &sOtherClones[i], level);
-        return;
-    }
-    u32 appearance = RunBeastAppearance();
-    if (appearance)
-    {
-        GenerateBeast(&gRunOffers[0], level, appearance);
         return;
     }
     if (RUN.phase == RUN_RECRUIT && RUN.floor > 1 && (RUN.floor - 1) % RUN_STAGE_SIZE == 0)

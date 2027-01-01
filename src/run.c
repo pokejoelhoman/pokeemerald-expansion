@@ -107,7 +107,6 @@ static const struct RunRegionConfig sRegions[] = {
         .lab = MAP_NEW_BARK_TOWN_LAB,
         .x = 7, .y = 6,
     },
-#if TESTING // Headless scheduling tests only until Hoenn has playable encounters.
     [RUN_REGION_HOENN] = {
         .name = T("Hoenn"),
         .intro = T("A new adventure in Hoenn!"),
@@ -119,8 +118,8 @@ static const struct RunRegionConfig sRegions[] = {
         .lab = MAP_RUN_STAGE,
         .x = 7, .y = 6,
     },
-#endif
 };
+_Static_assert(ARRAY_COUNT(sRegions) == RUN_REGION_COUNT, "Register every released region");
 
 bool32 RunRegionEnabled(u32 region)
 {

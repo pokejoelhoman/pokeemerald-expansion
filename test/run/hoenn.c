@@ -1274,3 +1274,63 @@ TEST("Hoenn tutor: every species fits the scrolling list with no known or duplic
         }
     }
 }
+
+TEST("Hoenn launch: seeded campaigns preserve encounter pacing and the full reward curve")
+{
+    u32 seed = 0;
+    for (u32 i = 0; i < 12; i++) PARAMETRIZE { seed = i; }
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RunSeedHoennSchedule(seed);
+    SetDoubleParties();
+    u32 trainers = 0, doubles = 0, wilds = 0, recruits = 0, rewards = 0;
+    u32 xp = RunXP(1), evs = 0;
+    for (RUN.floor = 1; RUN.floor <= RUN_END; RUN.floor++)
+    {
+        if (RUN.floor > 1)
+        {
+            RUN.phase = RunNextPhase(RUN.floor, FALSE);
+            if (RUN.phase == RUN_WILD)
+            {
+                RunGenerateWild();
+                EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 1);
+                wilds++;
+            }
+            else if (RUN.phase == RUN_RECRUIT)
+                recruits++;
+            if (RunNextPhase(RUN.floor, TRUE) == RUN_REWARD)
+                rewards++;
+        }
+        RUN.phase = RUN_READY;
+        EXPECT(RunCanContinue());
+        RunGenerateEnemy();
+        bool32 trainer = RUN.floor < RUN_GAUNTLET && RUN.floor % RUN_STAGE_SIZE;
+        bool32 pair = !!(RunTrainerBattleFlags() & BATTLE_TYPE_DOUBLE);
+        EXPECT_EQ(pair, RunHoennScheduledDouble(RUN.floor));
+        u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+        EXPECT(count >= 1 + pair && count <= PARTY_SIZE);
+        if (trainer)
+        {
+            trainers++;
+            doubles += pair;
+            u32 level = RunLevel(RUN.floor);
+            EXPECT(count <= 3 + (level >= 20) + (level >= 35) + (level >= 50));
+            for (u32 i = 0; i < count; i++)
+            {
+                u32 actual = GetMonData(&gParties[B_TRAINER_OPPONENT_A][i], MON_DATA_LEVEL);
+                EXPECT(actual <= level && actual + 2 >= level);
+            }
+        }
+        struct RunRewards payout = RunCalculateRewards((struct RunBonuses){});
+        EXPECT_EQ(payout.money, (600 + 70 * RUN.floor) * (trainer ? 1 : 2));
+        xp += payout.xp;
+        EXPECT_EQ(xp, RunXP(min(RUN.floor + 1, RUN_END)));
+        RUN.evs[payout.stat] += payout.evGain;
+        evs += payout.evGain;
+    }
+    EXPECT_EQ(trainers, 16);
+    EXPECT_EQ(doubles, 5);
+    EXPECT_EQ(wilds, 8);
+    EXPECT_EQ(recruits, 16);
+    EXPECT_EQ(rewards, 14);
+    EXPECT_EQ(evs, 16 * 14 + 13 * 20);
+}

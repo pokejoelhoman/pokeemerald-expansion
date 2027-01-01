@@ -1933,7 +1933,10 @@ enum WeatherFailure TryChangeBattleWeather(enum BattlerId battler, u32 battleWea
         return WEATHER_FAILURE_PRIMAL;
     }
 
-    if (GetConfig(B_ABILITY_WEATHER) < GEN_6 && ability != ABILITY_NONE)
+    if ((GetConfig(B_ABILITY_WEATHER) < GEN_6 && ability != ABILITY_NONE)
+        || ability == ABILITY_CLIMATE_CONTROL
+        || (ability == ABILITY_DRIZZLE && (gBattleMons[battler].species == SPECIES_WINGULL_PEEKO
+                                       || gBattleMons[battler].species == SPECIES_PELIPPER_PEEKO)))
     {
         gBattleWeather = gBattleWeatherInfo[battleWeatherId].flag;
         gBattleStruct->weatherDuration = 0;
@@ -4832,6 +4835,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
         gLastUsedAbility = GetBattlerAbility(battler);
         switch (gLastUsedAbility)
         {
+        case ABILITY_CLIMATE_CONTROL:
         case ABILITY_FORECAST:
         case ABILITY_FLOWER_GIFT:
         case ABILITY_ICE_FACE:

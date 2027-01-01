@@ -401,6 +401,13 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_MODEST, .item = ITEM_SILVER_POWDER, .shiny = TRUE,
         .moves = {MOVE_BUG_BITE, MOVE_POISON_STING, MOVE_STRING_SHOT, MOVE_HARDEN},
     },
+    [SPECIAL_CLIMATE] = {
+        .species = SPECIES_CASTFORM_CLIMATE, .nickname = COMPOUND_STRING("Forecast"), .floor = 17,
+        .nature = NATURE_TIMID, .item = ITEM_MYSTIC_WATER,
+        .trainer = COMPOUND_STRING("Gale"), .portrait = TRAINER_PIC_SCIENTIST_FRLG,
+        .support = {SPECIES_CASTFORM},
+        .moves = {MOVE_FLAMETHROWER, MOVE_SURF, MOVE_ICE_BEAM, MOVE_WEATHER_BALL},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -479,6 +486,8 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
 
     if (hoenn)
     {
+        if (species == SPECIES_CASTFORM_CLIMATE)
+            AddTutorMove(mon, list, MOVE_ROCK_TOMB, TUTOR_SPECIAL);
         if (species == SPECIES_BEAUTIFLY_SURPRISE)
         {
             AddTutorMove(mon, list, MOVE_PSYCHIC, TUTOR_SPECIAL);

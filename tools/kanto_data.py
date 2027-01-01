@@ -140,11 +140,18 @@ hoenn_variants = {
     'CASCOON_SURPRISE': ('SHED_SKIN', 'EVO_LEVEL, 10, SPECIES_DUSTOX_SURPRISE'),
     'BEAUTIFLY_SURPRISE': ('BUTTERFLY_EFFECT', None),
     'DUSTOX_SURPRISE': ('TOXIC_DUST', None),
+    'CASTFORM_CLIMATE': ('CLIMATE_CONTROL', None),
+    'CASTFORM_CLIMATE_SUN': ('CLIMATE_CONTROL', None),
+    'CASTFORM_CLIMATE_RAIN': ('CLIMATE_CONTROL', None),
+    'CASTFORM_CLIMATE_HAIL': ('CLIMATE_CONTROL', None),
 }
 variants.update(hoenn_variants)
 forms = []
 for name, (ability, evolution) in variants.items():
     base = name.split('_')[0]
+    if base == 'CASTFORM':
+        base = {'CASTFORM_CLIMATE': 'CASTFORM_NORMAL', 'CASTFORM_CLIMATE_SUN': 'CASTFORM_SUNNY',
+                'CASTFORM_CLIMATE_RAIN': 'CASTFORM_RAINY', 'CASTFORM_CLIMATE_HAIL': 'CASTFORM_SNOWY'}[name]
     source = hoenn if name in hoenn_variants else (johto if f'    [SPECIES_{base}] =' in johto else kanto)
     block = source.split(f'    [SPECIES_{base}] =', 1)[1].split('\n    },', 1)[0]
     block = re.sub(r'        \.evolutions = EVOLUTION\(.*?\),\n', '', block + '\n', flags=re.S)
@@ -174,6 +181,8 @@ for name, (ability, evolution) in variants.items():
         'TOGETIC_OMELETTE': dict(HP=75, Attack=90, Defense=85, SpAttack=80, SpDefense=105, Speed=40),
         'DELIBIRD_SANTA': dict(Attack=85, SpAttack=95, Speed=100),
     }
+    if base.startswith('CASTFORM_'):
+        overrides[name] = dict(HP=80, Attack=50, Defense=80, SpAttack=105, SpDefense=80, Speed=95)
     if name in overrides:
         stats = overrides[name]
         for stat, value in stats.items():
@@ -181,7 +190,11 @@ for name, (ability, evolution) in variants.items():
             assert n == 1
     forms.append(f'    [SPECIES_{name}] =' + block.rstrip())
     forms.append(f'        .abilities = {{ ABILITY_{ability} }},')
-    forms.append(f'        .formSpeciesIdTable = (const u16[]){{ SPECIES_{base}, SPECIES_{name}, FORM_SPECIES_END }},')
+    if base.startswith('CASTFORM_'):
+        forms.append('        .formSpeciesIdTable = sClimateSpecies,')
+        forms.append('        .formChangeTable = sClimateChanges,')
+    else:
+        forms.append(f'        .formSpeciesIdTable = (const u16[]){{ SPECIES_{base}, SPECIES_{name}, FORM_SPECIES_END }},')
     if evolution:
         forms.append(f'        .evolutions = EVOLUTION({{{evolution}}}),')
     forms.append('    },')

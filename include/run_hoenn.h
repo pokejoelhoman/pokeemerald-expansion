@@ -41,6 +41,8 @@ static inline u32 RunHoennBaseSpecies(u32 species)
 {
     if (species >= SPECIES_SPINDA_TIPSY && species < SPECIES_CUSTOM_END)
         species = GetBaseSpecies(species);
+    if (species == SPECIES_CASTFORM_CLIMATE)
+        return SPECIES_CASTFORM;
     if (species >= SPECIES_CASTFORM_SUNNY && species <= SPECIES_CASTFORM_SNOWY)
         return SPECIES_CASTFORM;
     if (species >= SPECIES_DEOXYS_ATTACK && species <= SPECIES_DEOXYS_SPEED)

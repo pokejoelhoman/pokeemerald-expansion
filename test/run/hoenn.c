@@ -1642,3 +1642,63 @@ SINGLE_BATTLE_TEST("Hoenn specials: Toxic Dust badly poisons on 30 percent of da
         EXPECT(opponent->status1 & STATUS1_TOXIC_POISON);
     }
 }
+
+SINGLE_BATTLE_TEST("Hoenn specials: Climate Control uses attack type, changes form before damage and keeps sand immunity")
+{
+    enum Move move;
+    u32 weather, form;
+    PARAMETRIZE { move = MOVE_EMBER; weather = B_WEATHER_SUN; form = SPECIES_CASTFORM_CLIMATE_SUN; }
+    PARAMETRIZE { move = MOVE_WATER_GUN; weather = B_WEATHER_RAIN; form = SPECIES_CASTFORM_CLIMATE_RAIN; }
+    PARAMETRIZE { move = MOVE_ICE_BEAM; weather = B_WEATHER_HAIL; form = SPECIES_CASTFORM_CLIMATE_HAIL; }
+    PARAMETRIZE { move = MOVE_ROCK_TOMB; weather = B_WEATHER_SANDSTORM; form = SPECIES_CASTFORM_CLIMATE; }
+    PARAMETRIZE { move = MOVE_EARTHQUAKE; weather = B_WEATHER_SANDSTORM; form = SPECIES_CASTFORM_CLIMATE; }
+    PARAMETRIZE { move = MOVE_STEEL_WING; weather = B_WEATHER_SANDSTORM; form = SPECIES_CASTFORM_CLIMATE; }
+    GIVEN {
+        PLAYER(SPECIES_CASTFORM_CLIMATE);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, move); }
+    } SCENE {
+        ABILITY_POPUP(player, ABILITY_CLIMATE_CONTROL);
+        if (form != SPECIES_CASTFORM_CLIMATE)
+            ANIMATION(ANIM_TYPE_GENERAL, B_ANIM_FORM_CHANGE, player);
+        HP_BAR(opponent);
+        NOT HP_BAR(player);
+    } THEN {
+        EXPECT(gBattleWeather & weather);
+        EXPECT_EQ(player->species, form);
+        EXPECT_EQ(gBattleStruct->weatherDuration, 0);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Forecast can change weather repeatedly and preserve it across other attacks")
+{
+    enum Move other;
+    PARAMETRIZE { other = MOVE_WILL_O_WISP; }
+    PARAMETRIZE { other = MOVE_THUNDERBOLT; }
+    GIVEN {
+        PLAYER(SPECIES_CASTFORM_CLIMATE);
+        OPPONENT(SPECIES_SNORLAX) { MaxHP(2000); HP(2000); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_FLAMETHROWER); }
+        TURN { MOVE(player, MOVE_SURF); }
+        TURN { MOVE(player, MOVE_WEATHER_BALL); }
+        TURN { MOVE(player, other); }
+    } THEN {
+        EXPECT(gBattleWeather & B_WEATHER_RAIN);
+        EXPECT_EQ(player->species, SPECIES_CASTFORM_CLIMATE_RAIN);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Climate Control respects Air Lock")
+{
+    GIVEN {
+        PLAYER(SPECIES_CASTFORM_CLIMATE);
+        OPPONENT(SPECIES_RAYQUAZA);
+    } WHEN {
+        TURN { MOVE(player, MOVE_WATER_GUN); }
+    } THEN {
+        EXPECT(gBattleWeather & B_WEATHER_RAIN);
+        EXPECT_EQ(player->species, SPECIES_CASTFORM_CLIMATE);
+    }
+}

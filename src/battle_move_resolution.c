@@ -1772,9 +1772,37 @@ static enum CancelerResult CancelerInterruptibleMoves(struct BattleCalcValues *c
     return CANCELER_RESULT_SUCCESS;
 }
 
+// At the same pre-damage point as Protean, after checking whether the
+// attacker can act. Weather Ball reads the field without feeding back into it.
+static enum BattleWeather ClimateWeather(enum Type type)
+{
+    switch (type)
+    {
+    case TYPE_FIRE: return BATTLE_WEATHER_SUN;
+    case TYPE_WATER: return BATTLE_WEATHER_RAIN;
+    case TYPE_ICE: return BATTLE_WEATHER_HAIL;
+    case TYPE_GROUND:
+    case TYPE_STEEL:
+    case TYPE_ROCK: return BATTLE_WEATHER_SANDSTORM;
+    default: return BATTLE_WEATHER_NONE;
+    }
+}
+
 static enum CancelerResult CancelerProtean(struct BattleCalcValues *cv)
 {
     enum Type moveType = GetBattleMoveType(cv->move);
+    if (cv->abilities[cv->battlerAtk] == ABILITY_CLIMATE_CONTROL && !cv->isStatusMove && cv->move != MOVE_WEATHER_BALL)
+    {
+        enum BattleWeather weather = ClimateWeather(moveType);
+        if (weather != BATTLE_WEATHER_NONE
+            && TryChangeBattleWeather(cv->battlerAtk, weather, ABILITY_CLIMATE_CONTROL) == WEATHER_FAILURE_SUCCESS)
+        {
+            gLastUsedAbility = ABILITY_CLIMATE_CONTROL;
+            gBattleScripting.battler = gBattlerAbility = cv->battlerAtk;
+            BattleScriptCall(BattleScript_WeatherAbilityActivates);
+            return CANCELER_RESULT_RUN_SCRIPT_AND_INCREMENT;
+        }
+    }
     if (ProteanTryChangeType(cv->battlerAtk, cv->abilities[cv->battlerAtk], cv->move, moveType))
     {
         if (GetConfig(B_PROTEAN_LIBERO) >= GEN_9)

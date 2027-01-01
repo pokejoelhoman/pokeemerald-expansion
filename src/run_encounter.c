@@ -15,6 +15,7 @@
 #include "data/run/kanto_power.h"
 #include "data/run/natures.h"
 #include "data/run/hoenn_species.h"
+#include "data/run/hoenn_trainers.h"
 #include "data/run/johto_trainers.h"
 #include "data/run/johto_bosses.h"
 #include "data/run/johto_finale.h"
@@ -942,9 +943,10 @@ static void SetRegularMoves(struct Pokemon *mon, u32 species, u32 level, bool32 
         if (species == SPECIES_DELIBIRD)
             moves[count++] = MOVE_AURORA_BEAM;
     }
-    // Stone evolutions often learn very little after evolving. Oak can keep
-    // moves learned as an earlier stage, but never adds coverage from TMs.
-    for (u32 stage = species; stage; stage = oak ? PreviousStage(stage) : SPECIES_NONE)
+    // Oak and Hoenn trainers retain earlier level-up moves, including the
+    // attacks learned before a stone evolution.
+    bool32 priorStages = oak || (trainer && RunIsHoenn());
+    for (u32 stage = species; stage; stage = priorStages ? PreviousStage(stage) : SPECIES_NONE)
     {
         const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(stage);
         for (u32 i = 0; count < ARRAY_COUNT(moves) && list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
@@ -1047,8 +1049,9 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         SetMonData(mon, MON_DATA_HELD_ITEM, &oak->item);
     SetMonData(mon, MON_DATA_IVS, &ivs);
     SetMonData(mon, MON_DATA_IS_SHINY, &shiny);
-    if (player || oak || gRunOpponent < BROCK || RunIsJohtoTrainer(gRunOpponent))
-        SetRegularMoves(mon, species, level, strong, oak != NULL, !player && RunIsJohtoTrainer(gRunOpponent));
+    bool32 regionalTrainer = RunIsJohtoTrainer(gRunOpponent) || RunIsHoennTrainer(gRunOpponent);
+    if (player || oak || gRunOpponent < BROCK || regionalTrainer)
+        SetRegularMoves(mon, species, level, strong, oak != NULL, !player && regionalTrainer);
     if (player)
         RunApplyBank(mon);
     else
@@ -1059,7 +1062,7 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         blocked = TYPE_MYSTERY;
         SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
         CalculateMonStats(mon);
-        if (!oak && gRunOpponent >= BROCK && !RunIsJohtoTrainer(gRunOpponent) && !RunIsJohtoFinale(gRunOpponent))
+        if (!oak && gRunOpponent >= BROCK && !regionalTrainer && !RunIsJohtoFinale(gRunOpponent))
             SetBossMoves(mon, species, level, gRunOpponent);
     }
     u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
@@ -1486,6 +1489,66 @@ u32 RunJohtoTrainerAt(u32 seed, u32 floor)
     return pick;
 }
 
+// Replay only the draws from this format's bag. The team and identity
+// rolls stay independent of how many earlier battles have been played.
+u32 RunHoennTrainerAt(u32 floor)
+{
+    if (!RunIsHoenn() || !floor || floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0)
+        return HT_COUNT;
+    bool32 pair = RunHoennDoubleAt(floor);
+    u32 size = pair ? HOENN_PAIRS : HOENN_SINGLES;
+    u8 bag[HOENN_SINGLES];
+    for (u32 i = 0; i < size; i++)
+        bag[i] = (pair ? HOENN_SINGLES : 0) + i;
+    rng_value_t saved = sRandom;
+    sRandom = LocalRandomSeed(RUN.seed ^ (pair ? 0x04D7AD25 : 0x379B2ACD));
+    u32 pick = HT_COUNT;
+    for (u32 i = 1; i <= floor; i++)
+    {
+        if (i % RUN_STAGE_SIZE == 0 || RunHoennDoubleAt(i) != pair)
+            continue;
+        u32 j = UniformRoll(size);
+        pick = bag[j];
+        bag[j] = bag[--size];
+    }
+    sRandom = saved;
+    return pick;
+}
+
+// Shuffle whole pairs or individual families without replacement. The first
+// two opponents in a double always belong to the same pair.
+static u32 OrderHoennFamilies(u16 *order, u32 id, u32 floor)
+{
+    const struct HoennTrainer *profile = &gHoennTrainers[id];
+    u32 step = id >= HOENN_SINGLES ? 2 : 1;
+    u8 weights[ARRAY_COUNT(profile->families)] = {};
+    u32 total = 0, count = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(weights); i += step)
+    {
+        if (profile->families[i].species == SPECIES_SHEDINJA && (floor < 7 || RunLevel(floor) < 20))
+            continue;
+        weights[i] = profile->families[i].weight;
+        total += weights[i];
+    }
+    while (total)
+    {
+        u32 roll = UniformRoll(total);
+        for (u32 i = 0; i < ARRAY_COUNT(weights); i += step)
+        {
+            if (roll < weights[i])
+            {
+                for (u32 j = 0; j < step; j++)
+                    order[count++] = profile->families[i + j].species;
+                total -= weights[i];
+                weights[i] = 0;
+                break;
+            }
+            roll -= weights[i];
+        }
+    }
+    return count;
+}
+
 static u32 OrderJohtoFamilies(u16 *order, u32 id)
 {
     const struct JohtoFamily *families = gJohtoTrainers[id].families;
@@ -1547,10 +1610,13 @@ static bool32 HasTrainerAttack(u32 species, u32 level)
     if (species == SPECIES_SMEARGLE || species == SPECIES_DELIBIRD || species == SPECIES_DITTO
         || species == SPECIES_WOBBUFFET || species == SPECIES_UNOWN)
         return TRUE;
-    const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(species);
-    for (u32 i = 0; list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
-        if (GetMovePower(list[i].move))
-            return TRUE;
+    for (u32 s = species; s; s = RunIsHoenn() ? PreviousStage(s) : SPECIES_NONE)
+    {
+        const struct LevelUpMove *list = GetSpeciesLevelUpLearnset(s);
+        for (u32 i = 0; list[i].move != LEVEL_UP_MOVE_END && list[i].level <= level; i++)
+            if (GetMovePower(list[i].move))
+                return TRUE;
+    }
     return FALSE;
 }
 
@@ -1706,13 +1772,14 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u16 *pool, u32 size, u32 
     u32 count = 0, spent = 0;
 
     bool32 johto = RunIsJohtoTrainer(gRunOpponent);
+    bool32 hoenn = RunIsHoennTrainer(gRunOpponent);
     u32 trainer = gRunOpponent - JOHTO_TRAINER_BASE;
     bool32 needsAttack = FALSE;
     // Always keep the shuffled lead or signature ace. Try cheaper alternatives when
     // a support would overspend. Only cycle narrow pools after using every entry.
     for (u32 i = 0; count < limit && (count < minimum || needsAttack || spent * 10 < budget * 9); i++)
     {
-        if (((johto || RunIsJohtoBoss(gRunOpponent)) && i >= size) || (i % size == 0 && count < i))
+        if (((johto || hoenn || RunIsJohtoBoss(gRunOpponent)) && i >= size) || (i % size == 0 && count < i))
             break;
         u32 lvl = level;
         if (boss)
@@ -1730,11 +1797,14 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u16 *pool, u32 size, u32 
 
         // Account for actual level differences separately from the form's rating.
         u32 cost = RunSpeciesPower(species, lvl) * (100 + 5 * lvl - 5 * level) / 100;
-        if (needsAttack && !HasTrainerAttack(species, lvl))
+        // Do not break up a scheduled duo to find an attacker. If both
+        // leads only know support moves, reserve a slot on the bench.
+        bool32 stillNeedsAttack = (johto || hoenn) && (!count || needsAttack) && !HasTrainerAttack(species, lvl);
+        if (needsAttack && count >= minimum && stillNeedsAttack)
             continue;
         if (!needsAttack && count >= minimum && spent + cost > budget + budget / 12)
             continue;
-        needsAttack = johto && !count && !HasTrainerAttack(species, lvl);
+        needsAttack = stillNeedsAttack;
         team[count++] = (struct EnemyPick){species, lvl};
         spent += cost;
     }
@@ -1977,13 +2047,15 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
     u32 level = RunLevel(floor);
     bool32 boss = floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0;
     sRandom = LocalRandomSeed(RUN.seed + floor * 0x85EBCA6B);
-    if (!boss && RunIsJohto())
+    if (!boss && (RunIsJohto() || RunIsHoenn()))
     {
-        u32 trainer = RunJohtoTrainerAt(RUN.seed, floor);
-        gRunOpponent = JOHTO_TRAINER_BASE + trainer;
+        bool32 hoenn = RunIsHoenn();
+        u32 trainer = hoenn ? RunHoennTrainerAt(floor) : RunJohtoTrainerAt(RUN.seed, floor);
+        gRunOpponent = (hoenn ? HOENN_TRAINER_BASE : JOHTO_TRAINER_BASE) + trainer;
         gRunTrainer = Roll(2);
         u16 order[3 * ARRAY_COUNT(gJohtoTrainers[0].families)];
-        u32 size = OrderJohtoFamilies(order, trainer);
+        _Static_assert(ARRAY_COUNT(order) >= ARRAY_COUNT(gHoennTrainers[0].families), "Hoenn family order");
+        u32 size = hoenn ? OrderHoennFamilies(order, trainer, floor) : OrderJohtoFamilies(order, trainer);
         struct EnemyPick team[PARTY_SIZE];
         u32 count = PlanEnemyTeam(team, order, size, level, FALSE, floor);
         bool32 strong = count <= 2 + (level > 25) + (level > 54);

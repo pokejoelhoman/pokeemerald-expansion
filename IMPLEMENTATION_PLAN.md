@@ -183,3 +183,24 @@ Only the six listed medicines are purchasable. No sale or buyback loop. With no 
 **Emulator checks.** Test power loss during save, reset from every menu and a battle, interrupted reward prompts, full bag, held-item replacement, cancelled evolution, duplicate TM/HM grants, a loss on 100 and a win on 100. Verify no field control or storage escape. Check long names, screen clipping, sprite palettes, party order, PP, held item consumption, sound transitions, memory usage and repeated menu entry across a full run. Play several seeds for early Snorlax, Dragon specialists, low-damage drafts, shop scarcity and the finale. Adjust tables within the stated rules. Record actual results in the change summary.
 
 **Deliverables at implementation time.** Add a fail-fast `build_kanto.sh` using the repo toolchain and FireRed build, with a clean-build option and an explicit check for a newly produced, nonempty `pokefirered.gba`. Keep saves and generated binaries out of Git. Provide the playable local ROM and `GAMEPLAY.md` covering the loop, controls, saves, calculations, examples, encounter and reward tables, and the region descriptor blueprint. Review the diff for accidental generated assets or engine edits, then commit and push to `origin/battle_frontier_regions`. Do not add unrelated development guides.
+
+## Hoenn implementation sequence
+
+Use this numbering for Hoenn. Preserve Kanto and Johto, build the ROM, test all three regions, and push a resumable checkpoint after each step. Phases 5.1 through 5.6 are complete.
+
+| Phase | Scope |
+|---|---|
+| 5.1 | Region selection and save architecture, seeded bosses and double slots |
+| 5.2 | Emerald Pokédex, recruitment eligibility, power curves, natures and encounter thresholds |
+| 5.3 | Generation III abilities and level-up, machine, egg and tutor move pools |
+| 5.4 | Player evolutions, evolution items, boss wins and Nincada's faint branch |
+| 5.5 | Native double battles, previews, party checks and singles fallback |
+| 5.6 | Regular trainers, family weights, paired leads, identities and payouts |
+| 5.7 | Twenty randomized bosses, scaled teams, signature moves, rewards and exact post-boss recruits |
+| 5.8 | Six-fight finale, including the four Deoxys forms, weather doubles, level 100 Rayquaza and Hall of Fame |
+| 5.9 | Wild encounters and roaming Latios or Latias, including repeat sightings, final recruitment and save replay |
+| 5.10 | Regional presentation and economy integration. Apply the approved maps, battle backgrounds, portraits and music. Verify shop, TM and tutor access. |
+| 5.11 | Full seeded runs, save and reload tests, region isolation, balance checks and playable Hoenn launch |
+| 6 | Design and implement Hoenn special encounters in tested batches, then finish balance and presentation |
+
+Use the local Hoenn Assets Phase 3 and Phase 4 inventories for the approved assignments. For Courtney, request the supplied portrait when implementing the admin pair and use the existing female Magma Grunt portrait if unavailable.

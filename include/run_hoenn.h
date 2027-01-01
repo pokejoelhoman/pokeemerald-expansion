@@ -72,6 +72,45 @@ enum HoennOpponent
 _Static_assert(HB_COUNT == 20 && HG_END <= 256, "Hoenn boss IDs must fit the saved schedule");
 _Static_assert(HG_END - HG_BRANDON == RUN_END - RUN_GAUNTLET + 1, "Hoenn finale length");
 
+enum HoennTrainerId
+{
+    HT_BREEDER, HT_FAN, HT_FISHER, HT_LASS,
+    HT_SAILOR, HT_SWIMMER_F, HT_BLACK_BELT, HT_BATTLE_GIRL,
+    HT_EXPERT, HT_MAGMA, HT_DRAGON, HT_HIKER,
+    HT_RUIN, HT_MANIAC, HT_BUG_MANIAC, HT_COLLECTOR,
+    HT_PSYCHIC, HT_GUITARIST, HT_KINDLER, HT_HEX,
+    HT_SCHOOL, HT_AROMA, HT_RANGER, HT_PARASOL,
+    HT_SWIMMER_M, HT_AQUA, HT_YOUNGSTER, HT_BUG,
+    HT_BIRD, HT_TRIATHLETE, HT_NINJA, HT_COOL,
+    HT_INTERVIEWER, HT_TWINS, HT_COUPLE, HT_SIBLINGS,
+    HT_STUDENTS, HT_ELDERS, HT_MAGMA_PAIR, HT_AQUA_PAIR,
+    HT_COUNT
+};
+_Static_assert((int)HT_INTERVIEWER == HOENN_SINGLES && HT_COUNT == HOENN_SINGLES + HOENN_PAIRS, "Trainer schedule ranges");
+
+struct HoennTrainer
+{
+    u8 stat, trainerClass;
+    struct
+    {
+        u8 portrait;
+        const u8 *name;
+    } variants[2];
+    struct
+    {
+        u16 species;
+        u8 weight;
+    } families[10];
+};
+
+extern const struct HoennTrainer gHoennTrainers[HT_COUNT];
+static inline bool32 RunIsHoennTrainer(u32 id)
+{
+    return id >= HOENN_TRAINER_BASE && id < HB_FIRST;
+}
+
+u32 RunHoennTrainerAt(u32 floor);
+
 #define HOENN_DOUBLE_COUNT 5
 void RunSeedHoennSchedule(u32 seed);
 bool32 RunHoennDoubleAt(u32 floor);

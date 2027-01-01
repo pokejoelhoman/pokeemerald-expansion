@@ -711,7 +711,8 @@ struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
 {
     struct RunRewards rewards = {};
     bool32 johtoTrainer = RunIsJohtoTrainer(gRunOpponent);
-    bool32 boss = !johtoTrainer && gRunOpponent >= BROCK;
+    bool32 hoennTrainer = RunIsHoennTrainer(gRunOpponent);
+    bool32 boss = !johtoTrainer && !hoennTrainer && gRunOpponent >= BROCK;
     if (RUN.floor < RUN_END)
         rewards.baseXp = RunXP(RUN.floor + 1) - RunXP(RUN.floor);
     rewards.baseMoney = (600 + RUN.floor * 70) * (boss ? 2 : 1);
@@ -723,8 +724,9 @@ struct RunRewards RunCalculateRewards(struct RunBonuses bonuses)
     u32 total = 0;
     for (u32 i = 0; i < NUM_STATS; i++)
         total += RUN.evs[i];
-    rewards.stat = johtoTrainer ? gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].stat
-                                : gRunOpponents[gRunOpponent].stat;
+    rewards.stat = hoennTrainer ? gHoennTrainers[gRunOpponent - HOENN_TRAINER_BASE].stat
+                  : johtoTrainer ? gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].stat
+                  : gRunOpponents[gRunOpponent].stat;
     u32 gain = (boss ? 20 : 14) * (1 + bonuses.machoBraces);
     if (RUN.floor < RUN_END && total < 510)
         rewards.evGain = min(gain, min(510 - total, 255u - RUN.evs[rewards.stat]));
@@ -940,7 +942,7 @@ static void Pay(void)
     AddMoney(&gSaveBlock1Ptr->money, UI.rewards.money);
     UI.rewards.money = GetMoney(&gSaveBlock1Ptr->money) - before;
     RunAwardMilestone(RUN.floor);
-    UI.prize = RunIsJohtoTrainer(id) ? ITEM_NONE : gRunOpponents[id].item;
+    UI.prize = (RunIsJohtoTrainer(id) || RunIsHoennTrainer(id)) ? ITEM_NONE : gRunOpponents[id].item;
     if (UI.prize)
         AddBagItem(UI.prize, 1);
     UI.delivery = RunSantaDelivery();

@@ -392,6 +392,8 @@ u8 GetTrainerTowerOpponentClass(void)
     }
     if (RunIsJohtoBoss(gRunOpponent) || RunIsJohtoFinale(gRunOpponent))
         return RunJohtoBossClass(gRunOpponent);
+    if (RunIsHoennTrainer(gRunOpponent))
+        return gHoennTrainers[gRunOpponent - HOENN_TRAINER_BASE].trainerClass;
     if (RunIsJohtoTrainer(gRunOpponent))
         return gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].trainerClass;
     if (gRunOpponent == SLEEPER || gRunOpponent == GHOST_BOSS || gRunOpponent == BIRDS || gRunOpponent == FINAL_BOSS)
@@ -404,6 +406,8 @@ void GetTrainerTowerOpponentName(u8 *dest)
     const u8 *trainer = gRunSpecials[RunCurrentSpecial()].trainer;
     if (trainer)
         StringCopy(dest, trainer);
+    else if (RunIsHoennTrainer(gRunOpponent))
+        StringCopy(dest, gHoennTrainers[gRunOpponent - HOENN_TRAINER_BASE].variants[gRunTrainer].name);
     else if (RunIsJohtoTrainer(gRunOpponent))
         StringCopy(dest, gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].name);
     // Battle messages allow ten characters. Keep full titles in the preview.
@@ -448,6 +452,8 @@ u8 RunPortrait(u32 opponent, u32 trainer)
         return RunLeaderPortrait(RunJohtoLeaderAt(RUN.seed, 0));
     if (RunIsJohtoBoss(opponent) || RunIsJohtoFinale(opponent))
         return gRunOpponents[opponent].trainer;
+    if (RunIsHoennTrainer(opponent))
+        return gHoennTrainers[opponent - HOENN_TRAINER_BASE].variants[trainer].portrait;
     if (RunIsJohtoTrainer(opponent))
         return gJohtoTrainers[opponent - JOHTO_TRAINER_BASE].variants[trainer].portrait;
     switch (opponent)

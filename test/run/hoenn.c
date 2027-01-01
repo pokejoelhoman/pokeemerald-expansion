@@ -1,5 +1,9 @@
 #include "global.h"
 #include "battle.h"
+#include "constants/trainers.h"
+#include "move.h"
+#include "string_util.h"
+#include "trainer_tower.h"
 #include "item.h"
 #include "item_use.h"
 #include "pokemon.h"
@@ -559,5 +563,160 @@ TEST("Hoenn doubles: wild slots stay single, party fallback never redraws a sche
         RUN.phase = RUN_READY;
         for (RUN.floor = 1; RUN.floor <= RUN_END; RUN.floor++)
             EXPECT_EQ(RunTrainerBattleFlags(), BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER);
+    }
+}
+
+TEST("Hoenn trainers: independent bags yield eleven singles and five pairs without repeats")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    bool8 covered[HT_COUNT] = {};
+    for (u32 seed = 0; seed < 32; seed++)
+    {
+        RunSeedHoennSchedule(seed);
+        bool8 seen[HT_COUNT] = {};
+        u32 singles = 0, doubles = 0;
+        for (u32 floor = 1; floor <= RUN_END; floor++)
+        {
+            u32 id = RunHoennTrainerAt(floor);
+            if (floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0)
+            {
+                EXPECT_EQ(id, HT_COUNT);
+                continue;
+            }
+            EXPECT(id < HT_COUNT && !seen[id]);
+            seen[id] = covered[id] = TRUE;
+            EXPECT_EQ(id >= HOENN_SINGLES, RunHoennDoubleAt(floor));
+            if (id >= HOENN_SINGLES)
+                doubles++;
+            else
+                singles++;
+        }
+        EXPECT_EQ(singles, 11);
+        EXPECT_EQ(doubles, 5);
+    }
+    for (u32 i = 0; i < HT_COUNT; i++)
+        EXPECT(covered[i]);
+}
+
+TEST("Hoenn trainers: weighted family pools cover the whole standard dex")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    bool8 covered[SPECIES_DEOXYS + 1] = {};
+    u8 stats[NUM_STATS] = {};
+    for (u32 id = 0; id < HT_COUNT; id++)
+    {
+        const struct HoennTrainer *p = &gHoennTrainers[id];
+        EXPECT(p->stat < NUM_STATS);
+        stats[p->stat]++;
+        EXPECT(p->trainerClass < TRAINER_CLASS_COUNT);
+        for (u32 i = 0; i < ARRAY_COUNT(p->variants); i++)
+        {
+            EXPECT(p->variants[i].portrait && p->variants[i].portrait < TRAINER_PIC_COUNT);
+            EXPECT(StringLength(p->variants[i].name) <= TRAINER_NAME_LENGTH);
+        }
+        u32 total = 0;
+        for (u32 i = 0; i < ARRAY_COUNT(p->families); i++)
+        {
+            u32 s = p->families[i].species;
+            if (!s)
+                break;
+            EXPECT(p->families[i].weight);
+            if (id >= HOENN_SINGLES)
+                EXPECT_EQ(p->families[i].weight, p->families[i ^ 1].weight);
+            total += p->families[i].weight;
+            EXPECT(s <= SPECIES_DEOXYS);
+            if (s > SPECIES_DEOXYS) continue;
+            EXPECT(gHoennSpecies[s].pool == HOENN_STANDARD || s == SPECIES_SHEDINJA);
+            for (; s; s = gHoennSpecies[s].previous)
+                covered[s] = TRUE;
+        }
+        EXPECT_EQ(total, id < HOENN_SINGLES ? 100 : 200);
+    }
+    for (u32 i = 0; i < NUM_STATS; i++)
+        EXPECT(stats[i] == 6 || stats[i] == 7);
+    for (u32 s = 1; s <= SPECIES_DEOXYS; s++)
+        EXPECT_EQ(covered[s], gHoennSpecies[s].pool == HOENN_STANDARD || s == SPECIES_SHEDINJA);
+}
+
+static bool32 HoennNaturalMove(u32 species, u32 level, u32 move)
+{
+    for (u32 s = species; s; s = gHoennSpecies[s].previous)
+        for (const struct LevelUpMove *m = GetSpeciesLevelUpLearnset(s); m->move != LEVEL_UP_MOVE_END && m->level <= level; m++)
+            if (m->move == move)
+                return TRUE;
+    return FALSE;
+}
+
+TEST("Hoenn trainers: each profile generates legal teams, paired leads and normal rewards")
+{
+    u32 id = 0;
+    for (u32 i = 0; i < HT_COUNT; i++) PARAMETRIZE { id = i; }
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_READY;
+    SetDoubleParties();
+    const struct HoennTrainer *profile = &gHoennTrainers[id];
+    bool32 pair = id >= HOENN_SINGLES;
+    const u8 floors[] = {pair ? 4 : 1, 13, 23};
+    for (u32 f = 0; f < ARRAY_COUNT(floors); f++)
+    {
+        RUN.floor = floors[f];
+        for (u32 seed = 0; seed < 1024; seed++)
+        {
+            RunSeedHoennSchedule(seed);
+            if (RunHoennTrainerAt(RUN.floor) == id)
+                break;
+        }
+        EXPECT_EQ(RunHoennTrainerAt(RUN.floor), id);
+        RunGenerateEnemy();
+        EXPECT_EQ(gRunOpponent, HOENN_TRAINER_BASE + id);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), profile->trainerClass);
+        EXPECT(gRunTrainer < 2);
+        EXPECT_EQ(RunPortrait(gRunOpponent, gRunTrainer), profile->variants[gRunTrainer].portrait);
+        u8 name[32];
+        GetTrainerTowerOpponentName(name);
+        EXPECT_EQ(StringCompare(name, profile->variants[gRunTrainer].name), 0);
+        struct RunRewards rewards = RunCalculateRewards((struct RunBonuses){});
+        EXPECT_EQ(rewards.evGain, 14);
+        EXPECT_EQ(rewards.stat, profile->stat);
+        EXPECT_EQ(rewards.baseMoney, 600 + RUN.floor * 70);
+        EXPECT_EQ(!!(RunTrainerBattleFlags() & BATTLE_TYPE_DOUBLE), pair);
+        u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+        EXPECT(count >= 1 + pair && count <= PARTY_SIZE);
+        struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+        bool32 attack = FALSE;
+        u32 first = 0;
+        for (u32 i = 0; i < count; i++)
+        {
+            u32 s = GetMonData(&party[i], MON_DATA_SPECIES);
+            u32 level = GetMonData(&party[i], MON_DATA_LEVEL);
+            EXPECT(s && RunHoennBaseSpecies(s) == s);
+            EXPECT_EQ(RunStageAtLevel(s, level), s);
+            EXPECT(s != SPECIES_SHEDINJA || (RUN.floor >= 7 && level >= 20));
+            EXPECT(level <= RunLevel(RUN.floor) && level + 2 >= RunLevel(RUN.floor));
+            EXPECT(GetMonData(&party[i], MON_DATA_MOVE1));
+            bool32 match = FALSE;
+            for (u32 j = 0; j < ARRAY_COUNT(profile->families); j++)
+                for (u32 k = profile->families[j].species; k; k = gHoennSpecies[k].previous)
+                    if (s == k && (!pair || i > 1 || (!i ? j % 2 == 0 : j == first + 1)))
+                    {
+                        match = TRUE;
+                        if (!i)
+                            first = j;
+                    }
+            EXPECT(match);
+            for (u32 j = 0; j < MAX_MON_MOVES; j++)
+            {
+                u32 move = GetMonData(&party[i], MON_DATA_MOVE1 + j);
+                if (!move)
+                    continue;
+                EXPECT(HoennNaturalMove(s, level, move));
+                attack |= GetMovePower(move) || move == MOVE_COUNTER || move == MOVE_HIDDEN_POWER;
+            }
+        }
+        EXPECT(attack);
+        u32 personality = GetMonData(party, MON_DATA_PERSONALITY);
+        RunGenerateEnemy();
+        EXPECT_EQ(GetMonData(party, MON_DATA_PERSONALITY), personality);
+        EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], count);
     }
 }

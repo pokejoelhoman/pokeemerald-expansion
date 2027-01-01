@@ -1535,7 +1535,8 @@ static void DrawPrep(u32 boss, u32 bossBattle)
     }
     StringCopy(end, boss == PROF_OAK ? T("Professor Oak") : gRunOpponents[boss].name);
     PrintFitted(3, 19, 158, line);
-    PrintFitted(15, 43, 70, RUN.phase == RUN_REWARD ? T("Choose reward") : next ? T("Face boss") : T("Face trainer"));
+    PrintFitted(15, 43, 70, RUN.phase == RUN_REWARD ? T("Choose reward")
+                : RunHoennDoubleNext() ? T("Double battle") : next ? T("Face boss") : T("Face trainer"));
     Print(99, 43, T("Party"));
     Print(15, 62, T("Bag"));
     Print(99, 62, T("Main Menu"));
@@ -1829,7 +1830,7 @@ static void Draw(void)
         bool32 bossNext = RUN.floor == bossBattle;
         u8 line[48];
         Print(4, 0, sRegions[RUN.region].heading);
-        Print(74, 0, T("Next battle"));
+        Print(74, 0, RunHoennDoubleNext() ? T("Double battle") : T("Next battle"));
         ConvertIntToDecimalStringN(line, RUN.floor, STR_CONV_MODE_LEFT_ALIGN, 3);
         StringAppend(line, T(" / 30"));
         Print(145, 0, line);
@@ -1859,7 +1860,8 @@ static void Draw(void)
             gSprites[UI.pic].oam.priority = 0;
         Print(4, 58, T("Money"));
         Money(52, 58, GetMoney(&gSaveBlock1Ptr->money));
-        Row(88, bossNext ? T("Save and fight boss") : T("Save and battle"));
+        Row(88, RunHoennDoubleNext() ? T("Save and fight duo")
+                : bossNext ? T("Save and fight boss") : T("Save and battle"));
         Row(110, T("Go back"));
         break;
     }

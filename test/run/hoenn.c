@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle.h"
 #include "item.h"
 #include "item_use.h"
 #include "pokemon.h"
@@ -469,4 +470,94 @@ TEST("Hoenn evolutions: a Nincada faint survives revival and qualifies on the sa
     AdjustFriendship(&TEAM[5], FRIENDSHIP_EVENT_FAINT_LARGE);
     EXPECT_EQ(RunHoennShedinjaTarget(5), SPECIES_SHEDINJA);
     EXPECT_EQ(TEAM_SIZE, PARTY_SIZE);
+}
+
+static void SetDoubleParties(void)
+{
+    TEAM_SIZE = gPartiesCount[B_TRAINER_OPPONENT_A] = 2;
+    CreateMonWithIVs(&TEAM[0], SPECIES_MUDKIP, 25, 1, OTID_STRUCT_PLAYER_ID, 24);
+    CreateMonWithIVs(&TEAM[1], SPECIES_TORCHIC, 25, 2, OTID_STRUCT_PLAYER_ID, 24);
+    CreateMonWithIVs(&gParties[B_TRAINER_OPPONENT_A][0], SPECIES_ARON, 22, 3, OTID_STRUCT_PLAYER_ID, 24);
+    CreateMonWithIVs(&gParties[B_TRAINER_OPPONENT_A][1], SPECIES_SHROOMISH, 22, 4, OTID_STRUCT_PLAYER_ID, 24);
+}
+
+TEST("Hoenn doubles: trainer schedule, paired bosses and weather finale use shared parties")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    SetDoubleParties();
+    RUN.phase = RUN_READY;
+    const u32 single = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
+    EXPECT(!RunHoennScheduledDouble(0));
+    EXPECT(!RunHoennScheduledDouble(RUN_END + 1));
+    for (u32 seed = 0; seed < 32; seed++)
+    {
+        RunSeedHoennSchedule(seed);
+        u32 trainerDoubles = 0;
+        for (RUN.floor = 1; RUN.floor <= RUN_END; RUN.floor++)
+        {
+            u32 id = RunBoss(RUN.floor);
+            bool32 trainer = RUN.floor < RUN_GAUNTLET && RUN.floor % 3;
+            bool32 paired = trainer ? RunHoennDoubleAt(RUN.floor)
+                : id == HB_TATE_LIZA || id == HB_MAGMA_ADMINS || id == HB_AQUA_ADMINS || id == HG_WEATHER;
+            EXPECT_EQ(RunHoennDoubleNext(), paired);
+            EXPECT_EQ(RunTrainerBattleFlags(), single | (paired ? BATTLE_TYPE_DOUBLE : 0));
+            trainerDoubles += trainer && paired;
+        }
+        EXPECT_EQ(trainerDoubles, 5);
+    }
+    RUN.floor = 3;
+    for (u32 id = HB_FIRST; id < HB_END; id++)
+    {
+        RUN.bosses[0] = id;
+        EXPECT_EQ(RunHoennDoubleNext(), id == HB_TATE_LIZA || id == HB_MAGMA_ADMINS || id == HB_AQUA_ADMINS);
+    }
+    RUN.floor = 28;
+    EXPECT(RunHoennDoubleNext());
+    RUN.floor = 29;
+    EXPECT_EQ(RunTrainerBattleFlags(), single);
+}
+
+TEST("Hoenn doubles: wild slots stay single, party fallback never redraws a scheduled battle")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RunSeedHoennSchedule(42);
+    SetDoubleParties();
+    RUN.phase = RUN_READY;
+    for (RUN.floor = 4; RUN.floor < RUN_GAUNTLET && !RunHoennDoubleAt(RUN.floor); RUN.floor++)
+        ;
+    EXPECT(RunHoennDoubleNext());
+    struct RunSave saved = RUN;
+    RUN.phase = RUN_WILD;
+    EXPECT(!RunHoennDoubleNext());
+    RUN.phase = RUN_WILD_RECRUIT;
+    EXPECT(!RunHoennDoubleNext());
+    RUN = saved;
+    RunContinue();
+    EXPECT(RunHoennDoubleNext());
+    TEAM_SIZE = 1;
+    EXPECT(!RunHoennDoubleNext());
+    TEAM_SIZE = 2;
+    u32 egg = TRUE, zero = 0;
+    SetMonData(&TEAM[1], MON_DATA_IS_EGG, &egg);
+    EXPECT(!RunHoennDoubleNext());
+    SetMonData(&TEAM[1], MON_DATA_IS_EGG, &zero);
+    SetMonData(&TEAM[1], MON_DATA_HP, &zero);
+    EXPECT(!RunHoennDoubleNext());
+    TEAM_SIZE = 3;
+    CreateMonWithIVs(&TEAM[2], SPECIES_TREECKO, 20, 7, OTID_STRUCT_PLAYER_ID, 22);
+    EXPECT(RunHoennDoubleNext());
+    gPartiesCount[B_TRAINER_OPPONENT_A] = 1;
+    EXPECT(!(RunTrainerBattleFlags() & BATTLE_TYPE_DOUBLE));
+    gPartiesCount[B_TRAINER_OPPONENT_A] = 2;
+    EXPECT(RunTrainerBattleFlags() & BATTLE_TYPE_DOUBLE);
+    EXPECT_EQ(RUN.hoenn.doubleSlots, saved.hoenn.doubleSlots);
+    EXPECT_EQ(RUN.seed, saved.seed);
+    for (u32 region = RUN_REGION_KANTO; region <= RUN_REGION_JOHTO; region++)
+    {
+        EXPECT(RunStartRegion(region));
+        SetDoubleParties();
+        RUN.phase = RUN_READY;
+        for (RUN.floor = 1; RUN.floor <= RUN_END; RUN.floor++)
+            EXPECT_EQ(RunTrainerBattleFlags(), BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER);
+    }
 }

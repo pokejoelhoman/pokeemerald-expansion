@@ -609,6 +609,51 @@ bool32 RunHoennDoubleAt(u32 floor)
     return (RUN.hoenn.doubleSlots & (1u << trainer)) != 0;
 }
 
+// Derive the format from the saved floor, including when replaying a boss
+// for recruitment. A trainer immediately before a paired boss stays independent.
+bool32 RunHoennScheduledDouble(u32 floor)
+{
+    if (!RunIsHoenn() || !floor || floor > RUN_END)
+        return FALSE;
+    if (floor < RUN_GAUNTLET && floor % RUN_STAGE_SIZE)
+        return RunHoennDoubleAt(floor);
+    switch (RunBoss(floor))
+    {
+    case HB_TATE_LIZA:
+    case HB_MAGMA_ADMINS:
+    case HB_AQUA_ADMINS:
+    case HG_WEATHER:
+        return TRUE;
+    default:
+        return FALSE;
+    }
+}
+
+static bool32 HasPair(enum BattleTrainer trainer)
+{
+    u32 usable = 0;
+    for (u32 i = 0; i < gPartiesCount[trainer]; i++)
+        if (IsMonValidAndAliveForBattle(&gParties[trainer][i]) && ++usable == 2)
+            return TRUE;
+    return FALSE;
+}
+
+bool32 RunHoennDoubleNext(void)
+{
+    return RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT
+        && RunHoennScheduledDouble(RUN.floor) && HasPair(B_TRAINER_PLAYER);
+}
+
+u32 RunTrainerBattleFlags(void)
+{
+    // One shared opposing party. Multi-trainer flags would partition it and
+    // hand control of the player's second slot to a partner.
+    u32 flags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
+    if (RunHoennDoubleNext() && HasPair(B_TRAINER_OPPONENT_A))
+        flags |= BATTLE_TYPE_DOUBLE;
+    return flags;
+}
+
 bool32 RunHoennScheduleValid(void)
 {
     u32 seen = 0, doubles = 0;
@@ -1648,13 +1693,16 @@ static u32 OrderJohtoBoss(u16 *pool, const u16 *roster, u32 size, u32 level, u32
     return count;
 }
 
-static u32 PlanEnemyTeam(struct EnemyPick *team, const u16 *pool, u32 size, u32 level, bool32 boss)
+static u32 PlanEnemyTeam(struct EnemyPick *team, const u16 *pool, u32 size, u32 level, bool32 boss, u32 floor)
 {
     // Grow from roughly two ordinary opponents to five. Bosses get an extra slot's worth.
     u32 budget = 180 + 4 * (level - 5) + Roll(21) + (boss ? 90 : 0);
     if (level > 20)
         budget += 2 * (level - 20);
     u32 limit = min(PARTY_SIZE, 3 + boss + (level >= 20) + (level >= 35) + (level >= 50));
+    // The opponent roster must replay identically even if the player had
+    // only one usable partner. Reserve both leads before applying the cap.
+    u32 minimum = RunHoennScheduledDouble(floor) ? 2 : 1;
     u32 count = 0, spent = 0;
 
     bool32 johto = RunIsJohtoTrainer(gRunOpponent);
@@ -1662,7 +1710,7 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u16 *pool, u32 size, u32 
     bool32 needsAttack = FALSE;
     // Always keep the shuffled lead or signature ace. Try cheaper alternatives when
     // a support would overspend. Only cycle narrow pools after using every entry.
-    for (u32 i = 0; count < limit && (needsAttack || spent * 10 < budget * 9); i++)
+    for (u32 i = 0; count < limit && (count < minimum || needsAttack || spent * 10 < budget * 9); i++)
     {
         if (((johto || RunIsJohtoBoss(gRunOpponent)) && i >= size) || (i % size == 0 && count < i))
             break;
@@ -1684,7 +1732,7 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u16 *pool, u32 size, u32 
         u32 cost = RunSpeciesPower(species, lvl) * (100 + 5 * lvl - 5 * level) / 100;
         if (needsAttack && !HasTrainerAttack(species, lvl))
             continue;
-        if (!needsAttack && count != 0 && spent + cost > budget + budget / 12)
+        if (!needsAttack && count >= minimum && spent + cost > budget + budget / 12)
             continue;
         needsAttack = johto && !count && !HasTrainerAttack(species, lvl);
         team[count++] = (struct EnemyPick){species, lvl};
@@ -1937,7 +1985,7 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         u16 order[3 * ARRAY_COUNT(gJohtoTrainers[0].families)];
         u32 size = OrderJohtoFamilies(order, trainer);
         struct EnemyPick team[PARTY_SIZE];
-        u32 count = PlanEnemyTeam(team, order, size, level, FALSE);
+        u32 count = PlanEnemyTeam(team, order, size, level, FALSE, floor);
         bool32 strong = count <= 2 + (level > 25) + (level > 54);
         for (u32 i = 0; i < count; i++)
             Generate(&party[i], team[i].species, team[i].level, ENEMY_MON, strong, NULL);
@@ -2022,7 +2070,7 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         }
     }
     else
-        count = PlanEnemyTeam(team, pool, size, level, boss);
+        count = PlanEnemyTeam(team, pool, size, level, boss, floor);
 
     // Two real opponents are needed for the first two boss offers, even
     // when an early ace would otherwise use the entire power budget.

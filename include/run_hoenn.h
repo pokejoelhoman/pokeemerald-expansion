@@ -75,6 +75,9 @@ _Static_assert(HG_END - HG_BRANDON == RUN_END - RUN_GAUNTLET + 1, "Hoenn finale 
 #define HOENN_DOUBLE_COUNT 5
 void RunSeedHoennSchedule(u32 seed);
 bool32 RunHoennDoubleAt(u32 floor);
+bool32 RunHoennScheduledDouble(u32 floor);
+bool32 RunHoennDoubleNext(void);
+u32 RunTrainerBattleFlags(void);
 bool32 RunHoennScheduleValid(void);
 
 #endif

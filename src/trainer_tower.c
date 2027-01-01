@@ -1,5 +1,5 @@
 #include "global.h"
-#include "run_johto.h"
+#include "run_hoenn.h"
 #include "data.h"
 #include "battle.h"
 #include "battle_main.h"
@@ -784,7 +784,7 @@ void RunLaunch(void)
         return;
     }
     RunGenerateEnemy();
-    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
+    gBattleTypeFlags = RunTrainerBattleFlags();
     PlayMapChosenOrBattleBGM(RunBattleMusic(gRunOpponent));
     BattleTransition_StartOnField(GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL));
 }

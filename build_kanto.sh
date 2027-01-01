@@ -6,6 +6,7 @@ if [[ ${1:-} == --clean ]]; then
 fi
 python3 tools/kanto_data.py
 python3 tools/johto_data.py
+python3 tools/hoenn_data.py
 rm -f pokefirered.gba
 make BUILD=firered -j"${JOBS:-6}"
 test -s pokefirered.gba

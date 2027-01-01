@@ -1,5 +1,5 @@
 #include "global.h"
-#include "run_johto.h"
+#include "run_hoenn.h"
 #include "malloc.h"
 #include "apprentice.h"
 #include "battle.h"
@@ -3233,6 +3233,8 @@ static bool32 IsKantoRunAbility(enum Ability ability)
 enum Ability GetSpeciesAbility(enum Species species, u8 slot)
 {
     species = SanitizeSpeciesId(species);
+    if (RunIsHoenn())
+        return slot < 2 ? gHoennSpecies[RunHoennBaseSpecies(species)].abilities[slot] : ABILITY_NONE;
     if (RunIsJohto() && species && species <= SPECIES_CELEBI)
         return slot < 2 ? gJohtoSpecies[species].abilities[slot] : ABILITY_NONE;
     const enum Ability *abilities = gSpeciesInfo[species].abilities;
@@ -3313,9 +3315,24 @@ u32 GetSpeciesBaseStatTotal(enum Species species)
 #include "data/run/learnsets.inc"
 #include "data/run/johto_levelmoves.inc"
 #include "data/run/johto_tmmoves.inc"
+#include "data/run/hoenn_moves.inc"
+
+const struct HoennMoves *RunHoennMoves(u32 species)
+{
+    static const struct LevelUpMove noLevels[] = {{LEVEL_UP_MOVE_END, 0}};
+    static const u16 noMoves[] = {MOVE_UNAVAILABLE};
+    static const struct HoennMoves empty = {noLevels, noMoves, noMoves, noMoves};
+
+    if (species >= SPECIES_DEOXYS_ATTACK && species <= SPECIES_DEOXYS_SPEED)
+        return &sHoennDeoxysForms[species - SPECIES_DEOXYS_ATTACK];
+    species = RunHoennBaseSpecies(species);
+    return species ? &sHoennMoves[species] : &empty;
+}
 
 const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 {
+    if (RunIsHoenn())
+        return RunHoennMoves(species)->levels;
     if (species >= SPECIES_QUAGSIRE_QUAGGY && species < SPECIES_CUSTOM_END)
         species = GetBaseSpecies(species);
     if (RunIsJohto() && species && species <= SPECIES_CELEBI)
@@ -3338,6 +3355,8 @@ const struct LevelUpMove *GetSpeciesLevelUpLearnset(enum Species species)
 
 const u16 *GetSpeciesTeachableLearnset(enum Species species)
 {
+    if (RunIsHoenn())
+        return RunHoennMoves(species)->machines;
     if (species >= SPECIES_QUAGSIRE_QUAGGY && species < SPECIES_CUSTOM_END)
         species = GetBaseSpecies(species);
     if (RunIsJohto() && species && species <= SPECIES_CELEBI)
@@ -3356,6 +3375,8 @@ const u16 *GetSpeciesTeachableLearnset(enum Species species)
 
 const u16 *GetSpeciesEggMoves(enum Species species)
 {
+    if (RunIsHoenn())
+        return RunHoennMoves(species)->eggs;
     const u16 *learnset = gSpeciesInfo[SanitizeSpeciesId(species)].eggMoveLearnset;
     if (learnset == NULL)
         return gSpeciesInfo[SPECIES_NONE].eggMoveLearnset;

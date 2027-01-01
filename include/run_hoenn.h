@@ -24,10 +24,29 @@ struct HoennSpecies
     u8 pool, level, bossLevel;
     bool8 isBaby;
     u8 power[4];
+    u8 abilities[2];
 };
 
 extern const struct HoennSpecies gHoennSpecies[SPECIES_DEOXYS + 1];
 bool32 RunHoennCanRecruit(u32 species, u32 level);
+
+// Forms share the regional species entry but may have different move lists.
+static inline u32 RunHoennBaseSpecies(u32 species)
+{
+    if (species >= SPECIES_CASTFORM_SUNNY && species <= SPECIES_CASTFORM_SNOWY)
+        return SPECIES_CASTFORM;
+    if (species >= SPECIES_DEOXYS_ATTACK && species <= SPECIES_DEOXYS_SPEED)
+        return SPECIES_DEOXYS;
+    return species < ARRAY_COUNT(gHoennSpecies) && gHoennSpecies[species].pool ? species : SPECIES_NONE;
+}
+
+struct HoennMoves
+{
+    const struct LevelUpMove *levels;
+    const u16 *machines, *eggs, *tutors;
+};
+
+const struct HoennMoves *RunHoennMoves(u32 species);
 
 // Save opponent IDs separately from species IDs. Reserve the regular trainer
 // range now so adding the rosters won't change an existing boss schedule.

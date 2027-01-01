@@ -1,4 +1,5 @@
 #include "global.h"
+#include "item.h"
 #include "pokemon.h"
 #include "run_hoenn.h"
 #include "test/test.h"
@@ -259,4 +260,99 @@ TEST("Hoenn species: standard offers respect species eligibility and baby guaran
         }
     }
     EXPECT(babies && highIds);
+}
+
+TEST("Hoenn: Emerald abilities and moves cover the regional dex and alternate forms")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    u32 count = 0;
+    for (u32 s = 1; s <= SPECIES_DEOXYS_SPEED; s++)
+    {
+        if (!RunHoennBaseSpecies(s))
+            continue;
+        count++;
+        EXPECT(GetSpeciesAbility(s, 0) != ABILITY_NONE);
+        EXPECT(GetSpeciesAbility(s, 0) < ABILITIES_COUNT_GEN3);
+        EXPECT(GetSpeciesAbility(s, 1) < ABILITIES_COUNT_GEN3);
+        EXPECT_EQ(GetSpeciesAbility(s, 2), ABILITY_NONE);
+        const struct LevelUpMove *level = GetSpeciesLevelUpLearnset(s);
+        EXPECT(level->move != LEVEL_UP_MOVE_END);
+        u32 last = 0;
+        for (; level->move != LEVEL_UP_MOVE_END; level++)
+        {
+            EXPECT(level->level >= last && level->level <= MAX_LEVEL);
+            EXPECT(level->move && level->move < MOVES_COUNT_GEN3);
+            last = level->level;
+        }
+        const u16 *pools[] = {GetSpeciesTeachableLearnset(s), GetSpeciesEggMoves(s), RunHoennMoves(s)->tutors};
+        for (u32 i = 0; i < ARRAY_COUNT(pools); i++)
+            for (const u16 *m = pools[i]; *m != MOVE_UNAVAILABLE; m++)
+                EXPECT(*m && *m < MOVES_COUNT_GEN3);
+    }
+    EXPECT_EQ(count, 208);
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_CASTFORM_RAINY, 0), ABILITY_FORECAST);
+    EXPECT(GetSpeciesLevelUpLearnset(SPECIES_CASTFORM_SUNNY) == GetSpeciesLevelUpLearnset(SPECIES_CASTFORM));
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_DEOXYS_SPEED, 0), ABILITY_PRESSURE);
+    EXPECT_EQ(GetSpeciesLevelUpLearnset(SPECIES_DEOXYS)[4].move, MOVE_KNOCK_OFF);
+    EXPECT_EQ(GetSpeciesLevelUpLearnset(SPECIES_DEOXYS_ATTACK)[7].move, MOVE_SUPERPOWER);
+    EXPECT_EQ(GetSpeciesLevelUpLearnset(SPECIES_DEOXYS_DEFENSE)[5].move, MOVE_SPIKES);
+    EXPECT_EQ(GetSpeciesLevelUpLearnset(SPECIES_DEOXYS_SPEED)[11].move, MOVE_EXTREME_SPEED);
+    EXPECT_EQ(GetSpeciesLevelUpLearnset(SPECIES_CHIKORITA)->move, LEVEL_UP_MOVE_END);
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_RHYHORN, 1), ABILITY_LIGHTNING_ROD);
+    RUN.region = RUN_REGION_JOHTO;
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_RHYHORN, 1), ABILITY_NONE);
+    RUN.region = RUN_REGION_KANTO;
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_RHYHORN, 1), ABILITY_NONE);
+}
+
+static bool32 HasHoennLesson(const struct RunTutorList *list, u32 move, u32 source)
+{
+    for (u32 i = 0; i < list->count; i++)
+        if (list->moves[i] == move)
+            return list->sources[i] == source;
+    return FALSE;
+}
+
+TEST("Hoenn: tutor offers prior levels, eggs, Emerald tutors and six compatible HMs")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    TEAM_SIZE = 1;
+    RUN.phase = RUN_TUTOR;
+    struct RunTutorList list;
+    CreateMon(&TEAM[0], SPECIES_SWAMPERT, 40, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&TEAM[0], &list);
+    EXPECT(HasHoennLesson(&list, MOVE_MIRROR_COAT, TUTOR_EGG));
+    EXPECT(HasHoennLesson(&list, MOVE_ICE_PUNCH, TUTOR_NPC));
+    EXPECT(HasHoennLesson(&list, MOVE_DIVE, TUTOR_NPC));
+    EXPECT_EQ(GetItemTMHMMoveId(ITEM_HM08), MOVE_DIVE);
+    EXPECT(CanLearnTeachableMove(SPECIES_SWAMPERT, MOVE_SURF));
+    EXPECT(CanLearnTeachableMove(SPECIES_SWAMPERT, MOVE_WATERFALL));
+    EXPECT(CanLearnTeachableMove(SPECIES_SWAMPERT, MOVE_ICE_BEAM));
+    EXPECT(!CanLearnTeachableMove(SPECIES_BELDUM, MOVE_EARTHQUAKE));
+    EXPECT(!RunTeachMove(0, MOVE_SURF, 0));
+    EXPECT(!RunTeachMove(0, MOVE_WATERFALL, 0));
+    EXPECT(!RunTeachMove(0, MOVE_ICE_BEAM, 0));
+    EXPECT(RunTeachMove(0, MOVE_ICE_PUNCH, 0));
+    EXPECT(!RunTeachMove(0, MOVE_MIRROR_COAT, 1));
+    RUN.phase = RUN_TUTOR;
+    CreateMon(&TEAM[0], SPECIES_BRELOOM, 53, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT(!RunTeachMove(0, MOVE_SPORE, 0));
+    CreateMon(&TEAM[0], SPECIES_BRELOOM, 54, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT(RunTeachMove(0, MOVE_SPORE, 0));
+    CreateMon(&TEAM[0], SPECIES_GOREBYSS, 60, 1, OTID_STRUCT_PLAYER_ID);
+    RunTutorMoves(&TEAM[0], &list);
+    EXPECT(!HasHoennLesson(&list, MOVE_CRUNCH, TUTOR_LEVEL));
+}
+
+TEST("Hoenn: generated Pokemon use personality for dual abilities and exclude later abilities")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    struct Pokemon mon;
+    for (u32 pid = 2; pid <= 3; pid++)
+    {
+        CreateMon(&mon, SPECIES_ELECTRIKE, 15, pid, OTID_STRUCT_PLAYER_ID);
+        EXPECT_EQ(GetMonAbility(&mon), pid & 1 ? ABILITY_LIGHTNING_ROD : ABILITY_STATIC);
+        CreateMon(&mon, SPECIES_POOCHYENA, 15, pid, OTID_STRUCT_PLAYER_ID);
+        EXPECT_EQ(GetMonAbility(&mon), ABILITY_RUN_AWAY);
+    }
 }

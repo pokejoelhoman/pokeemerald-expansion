@@ -362,12 +362,13 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
     // MissingNo. shares Mew's tutor pool, without extra encounter-only moves.
     if (species == SPECIES_MISSINGNO)
         species = SPECIES_MEW;
-    u32 base = GetBaseSpecies(species);
+    bool32 hoenn = RunIsHoenn();
+    u32 base = hoenn ? RunHoennBaseSpecies(species) : GetBaseSpecies(species);
     list->count = 0;
     if (GetMonData(mon, MON_DATA_IS_EGG))
         return;
     bool32 johto = RunIsJohto();
-    if (!base || base > (johto ? SPECIES_CELEBI : SPECIES_MEW))
+    if (!base || (!hoenn && base > (johto ? SPECIES_CELEBI : SPECIES_MEW)))
         return;
 
     // Use the actual form for Doodles' extra level-up moves, then walk only
@@ -380,10 +381,30 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
     }
     for (u32 stage = base; stage; stage = PreviousStage(stage))
     {
+        if (hoenn)
+        {
+            const struct HoennMoves *moves = RunHoennMoves(stage == base ? species : stage);
+            for (const u16 *m = moves->eggs; *m != MOVE_UNAVAILABLE; m++)
+                AddTutorMove(mon, list, *m, TUTOR_EGG);
+            for (const u16 *m = moves->tutors; *m != MOVE_UNAVAILABLE; m++)
+                AddTutorMove(mon, list, *m, TUTOR_NPC);
+            continue;
+        }
         const struct TutorEntry *entry = johto ? sJohtoTutorExtras[stage] : sTutorExtras[stage];
         for (; entry && entry->move; entry++)
             if (level >= entry->level)
                 AddTutorMove(mon, list, entry->move, entry->source);
+    }
+
+    if (hoenn)
+    {
+        // The other two HMs (Surf and Waterfall) are boss prizes. Check the
+        // current species so a prior stage cannot grant incompatible HMs.
+        static const u16 lessons[] = {MOVE_CUT, MOVE_FLY, MOVE_STRENGTH, MOVE_FLASH, MOVE_ROCK_SMASH, MOVE_DIVE};
+        for (u32 i = 0; i < ARRAY_COUNT(lessons); i++)
+            if (CanLearnTeachableMove(species, lessons[i]))
+                AddTutorMove(mon, list, lessons[i], TUTOR_NPC);
+        return;
     }
 
     // A special recruit can recover its own starting moves even after evolution.
@@ -1312,11 +1333,8 @@ u32 RunSpeciesPower(u32 species, u32 level)
     const u8 *power;
     if (RunIsHoenn())
     {
-        if (species >= SPECIES_CASTFORM_SUNNY && species <= SPECIES_CASTFORM_SNOWY)
-            species = SPECIES_CASTFORM;
-        else if (species >= SPECIES_DEOXYS_ATTACK && species <= SPECIES_DEOXYS_SPEED)
-            species = SPECIES_DEOXYS;
-        if (species >= ARRAY_COUNT(gHoennSpecies) || !gHoennSpecies[species].pool)
+        species = RunHoennBaseSpecies(species);
+        if (!species)
             return 0;
         power = species <= SPECIES_CELEBI ? gJohtoSpecies[species].power : gHoennSpecies[species].power;
     }

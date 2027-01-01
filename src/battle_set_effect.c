@@ -1689,6 +1689,7 @@ static bool32 ShouldGroundAirborneBattler(enum BattlerId battler, enum Ability a
     if (IS_BATTLER_OF_TYPE(battler, TYPE_FLYING)
      || ability == ABILITY_LEVITATE
      || ability == ABILITY_EELEVATE
+     || ability == ABILITY_DREAM_FLIGHT
      || state == STATE_ON_AIR
      || state == STATE_SKY_DROP_ATTACKER
      || state == STATE_SKY_DROP_TARGET

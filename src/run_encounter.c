@@ -364,6 +364,21 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .support = {SPECIES_BRELOOM, SPECIES_MANECTRIC},
         .moves = {MOVE_SECRET_POWER, MOVE_HYPER_VOICE, MOVE_SHADOW_BALL, MOVE_FLAMETHROWER},
     },
+    [SPECIAL_SMOKEY] = {
+        .species = SPECIES_TORKOAL_SMOKEY, .nickname = COMPOUND_STRING("Smokey"), .floor = 11,
+        .nature = NATURE_BOLD, .item = ITEM_CHARCOAL,
+        .moves = {MOVE_FLAMETHROWER, MOVE_BODY_SLAM, MOVE_IRON_DEFENSE, MOVE_YAWN},
+    },
+    [SPECIAL_TWIG] = {
+        .species = SPECIES_GROVYLE_TWIG, .nickname = COMPOUND_STRING("Twig"), .floor = 14,
+        .nature = NATURE_HASTY, .item = ITEM_SCOPE_LENS,
+        .moves = {MOVE_LEAF_BLADE, MOVE_SLASH, MOVE_DRAGON_CLAW, MOVE_QUICK_ATTACK},
+    },
+    [SPECIAL_DREAMER] = {
+        .species = SPECIES_BAGON_DREAMER, .nickname = COMPOUND_STRING("Dreamer"), .floor = 17,
+        .nature = NATURE_JOLLY, .item = ITEM_SHARP_BEAK,
+        .moves = {MOVE_FLY, MOVE_DRAGON_CLAW, MOVE_ROCK_SLIDE, MOVE_DRAGON_DANCE},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

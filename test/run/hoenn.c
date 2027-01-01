@@ -1463,3 +1463,60 @@ SINGLE_BATTLE_TEST("Hoenn specials: Secret Keeper triggers Secret Power on plain
         EXPECT(opponent->status1 & STATUS1_PARALYSIS);
     }
 }
+
+TEST("Hoenn specials: Peeko, Twig and Dreamer evolve into their own variants")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    const u16 paths[][4] = {
+        {SPECIES_WINGULL_PEEKO, 25, SPECIES_PELIPPER_PEEKO, ABILITY_DRIZZLE},
+        {SPECIES_GROVYLE_TWIG, 36, SPECIES_SCEPTILE_TWIG, ABILITY_SWORDSMAN},
+        {SPECIES_BAGON_DREAMER, 43, SPECIES_SHELGON_DREAMER, ABILITY_DREAM_FLIGHT},
+        {SPECIES_SHELGON_DREAMER, 50, SPECIES_SALAMENCE_DREAMER, ABILITY_AERILATE},
+        {SPECIES_MUDKIP_MUDKIPZ, 100, SPECIES_NONE, ABILITY_NONE},
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(paths); i++)
+    {
+        struct Pokemon mon;
+        CreateMon(&mon, paths[i][0], paths[i][1], 2, OTID_STRUCT_PLAYER_ID);
+        EXPECT_EQ(HoennTarget(&mon, ITEM_NONE), paths[i][2]);
+        if (paths[i][2])
+            EXPECT_EQ(GetSpeciesAbility(paths[i][2], 0), paths[i][3]);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Waterworks raises Special Attack after direct hits")
+{
+    GIVEN {
+        PLAYER(SPECIES_TORKOAL_SMOKEY);
+        OPPONENT(SPECIES_POOCHYENA);
+    } WHEN {
+        TURN { MOVE(opponent, MOVE_TACKLE); }
+    } THEN {
+        EXPECT_EQ(player->statStages[STAT_SPATK], DEFAULT_STAT_STAGE + 1);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Dreamer avoids Ground moves before evolution")
+{
+    GIVEN {
+        PLAYER(SPECIES_BAGON_DREAMER);
+        OPPONENT(SPECIES_GOLEM);
+    } WHEN {
+        TURN { MOVE(opponent, MOVE_EARTHQUAKE); }
+    } SCENE {
+        NOT HP_BAR(player);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Twig gains Speed on a knockout")
+{
+    GIVEN {
+        PLAYER(SPECIES_GROVYLE_TWIG);
+        OPPONENT(SPECIES_WINGULL) { HP(1); }
+        OPPONENT(SPECIES_MAGIKARP);
+    } WHEN {
+        TURN { MOVE(player, MOVE_QUICK_ATTACK); SEND_OUT(opponent, 1); }
+    } THEN {
+        EXPECT_EQ(player->statStages[STAT_SPEED], DEFAULT_STAT_STAGE + 1);
+    }
+}

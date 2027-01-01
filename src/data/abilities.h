@@ -2721,6 +2721,24 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Secret Power always triggers."),
         .aiRating = 7,
     },
+    [ABILITY_WATERWORKS] =
+    {
+        .name = _("Waterworks"),
+        .description = COMPOUND_STRING("Hits raise Sp. Atk."),
+        .aiRating = 7,
+    },
+    [ABILITY_SWORDSMAN] =
+    {
+        .name = _("Swordsman"),
+        .description = COMPOUND_STRING("Better crits. KOs raise Speed."),
+        .aiRating = 7,
+    },
+    [ABILITY_DREAM_FLIGHT] =
+    {
+        .name = _("Dream Flight"),
+        .description = COMPOUND_STRING("Floats. Flying moves +50%."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

@@ -1,5 +1,5 @@
 #include "global.h"
-#include "run_johto.h"
+#include "run_hoenn.h"
 #include "move.h"
 #include "item.h"
 #include "berry.h"
@@ -925,6 +925,22 @@ enum Move GetJohtoMachineMove(enum Item item)
 
 const u8 *GetItemDescription(enum Item itemId)
 {
+    if (RunIsHoenn())
+    {
+        switch (itemId)
+        {
+        case ITEM_DEEP_SEA_TOOTH:
+            return COMPOUND_STRING("Use on Clamperl\nfor Huntail. Hold\nto raise Sp. Atk.");
+        case ITEM_DEEP_SEA_SCALE:
+            return COMPOUND_STRING("Use on Clamperl\nfor Gorebyss. Hold\nto raise Sp. Def.");
+        case ITEM_DRAGON_SCALE:
+            return COMPOUND_STRING("Use on Seadra\nto evolve it\ninto Kingdra.");
+        case ITEM_WATER_STONE:
+            return COMPOUND_STRING("Evolves Feebas,\nStaryu or\nLombre.");
+        default:
+            break;
+        }
+    }
     enum Move move = GetJohtoMachineMove(itemId);
     // Move summaries are wider than the three-line Mart and Bag panel.
     // Reuse the original item text only when the move itself matches.
@@ -1005,22 +1021,24 @@ enum Pocket GetItemPocket(enum Item itemId)
     return gItemsInfo[SanitizeItemId(itemId)].pocket;
 }
 
-static bool32 IsJohtoEvolutionItem(enum Item item)
+static bool32 IsRegionalEvolutionItem(enum Item item)
 {
+    if (RunIsHoenn())
+        return item == ITEM_DRAGON_SCALE || item == ITEM_DEEP_SEA_TOOTH || item == ITEM_DEEP_SEA_SCALE;
     return RunIsJohto() && (item == ITEM_KINGS_ROCK || item == ITEM_METAL_COAT
         || item == ITEM_DRAGON_SCALE || item == ITEM_UPGRADE);
 }
 
 enum ItemType GetItemType(enum Item itemId)
 {
-    if (IsJohtoEvolutionItem(itemId))
+    if (IsRegionalEvolutionItem(itemId))
         return ITEM_USE_PARTY_MENU;
     return gItemsInfo[SanitizeItemId(itemId)].type;
 }
 
 ItemUseFunc GetItemFieldFunc(enum Item itemId)
 {
-    if (IsJohtoEvolutionItem(itemId))
+    if (IsRegionalEvolutionItem(itemId))
         return ItemUseOutOfBattle_EvolutionStone;
     return gItemsInfo[SanitizeItemId(itemId)].fieldUseFunc;
 }

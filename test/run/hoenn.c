@@ -1,5 +1,6 @@
 #include "global.h"
 #include "item.h"
+#include "item_use.h"
 #include "pokemon.h"
 #include "run_hoenn.h"
 #include "test/test.h"
@@ -355,4 +356,117 @@ TEST("Hoenn: generated Pokemon use personality for dual abilities and exclude la
         CreateMon(&mon, SPECIES_POOCHYENA, 15, pid, OTID_STRUCT_PLAYER_ID);
         EXPECT_EQ(GetMonAbility(&mon), ABILITY_RUN_AWAY);
     }
+}
+
+static u32 HoennTarget(struct Pokemon *mon, u32 item)
+{
+    bool32 cancel = TRUE;
+    return GetEvolutionTargetSpecies(mon, item ? EVO_MODE_ITEM_USE : EVO_MODE_NORMAL, item, NULL, &cancel, CHECK_EVO);
+}
+
+TEST("Hoenn evolutions: only Emerald branches exist, with exact level and usable item triggers")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    u32 levels = 0, items = 0;
+    struct Pokemon mon;
+    for (u32 s = 1; s <= SPECIES_DEOXYS; s++)
+    {
+        for (const struct Evolution *e = GetSpeciesEvolutions(s); e && e->method != EVOLUTIONS_END; e++)
+        {
+            EXPECT_EQ(RunHoennBaseSpecies(e->targetSpecies), e->targetSpecies);
+            EXPECT_EQ(gHoennSpecies[e->targetSpecies].previous, s);
+            EXPECT(e->method == EVO_LEVEL || e->method == EVO_ITEM);
+            if (e->method == EVO_ITEM)
+            {
+                items++;
+                CreateMon(&mon, s, 5, 1, OTID_STRUCT_PLAYER_ID);
+                EXPECT_EQ(HoennTarget(&mon, e->param), e->targetSpecies);
+                EXPECT(GetItemFieldFunc(e->param) == ItemUseOutOfBattle_EvolutionStone);
+                EXPECT(GetItemEffect(e->param) != NULL);
+                EXPECT(RunPrice(e->param));
+            }
+            else
+            {
+                levels++;
+                u32 pid = e->targetSpecies == SPECIES_SILCOON ? 5 << 16 : 1;
+                CreateMon(&mon, s, e->param - 1, pid, OTID_STRUCT_PLAYER_ID);
+                EXPECT_EQ(HoennTarget(&mon, ITEM_NONE), SPECIES_NONE);
+                CreateMon(&mon, s, e->param, pid, OTID_STRUCT_PLAYER_ID);
+                EXPECT_EQ(HoennTarget(&mon, ITEM_NONE), e->targetSpecies);
+            }
+        }
+    }
+    EXPECT_EQ(levels, 76);
+    EXPECT_EQ(items, 16);
+    CreateMon(&mon, SPECIES_CLAMPERL, 5, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT_EQ(HoennTarget(&mon, ITEM_DEEP_SEA_TOOTH), SPECIES_HUNTAIL);
+    EXPECT_EQ(HoennTarget(&mon, ITEM_DEEP_SEA_SCALE), SPECIES_GOREBYSS);
+    EXPECT_EQ(HoennTarget(&mon, ITEM_LINKING_CORD), SPECIES_NONE);
+    CreateMon(&mon, SPECIES_FEEBAS, 50, 1, OTID_STRUCT_PLAYER_ID);
+    u32 beauty = 255;
+    SetMonData(&mon, MON_DATA_BEAUTY, &beauty);
+    EXPECT_EQ(HoennTarget(&mon, ITEM_NONE), SPECIES_NONE);
+    EXPECT_EQ(HoennTarget(&mon, ITEM_WATER_STONE), SPECIES_MILOTIC);
+    EXPECT_EQ(RunPrice(ITEM_DEEP_SEA_TOOTH), 3000);
+    EXPECT_EQ(RunPrice(ITEM_DRAGON_SCALE), 3000);
+    EXPECT(RunStartRegion(RUN_REGION_JOHTO));
+    EXPECT_EQ(RunPrice(ITEM_DEEP_SEA_TOOTH), 0);
+    EXPECT_EQ(HoennTarget(&mon, ITEM_WATER_STONE), SPECIES_NONE);
+    EXPECT(RunStartRegion(RUN_REGION_KANTO));
+    EXPECT_EQ(RunPrice(ITEM_DEEP_SEA_SCALE), 0);
+    EXPECT_EQ(RunPrice(ITEM_DRAGON_SCALE), 0);
+}
+
+TEST("Hoenn evolutions: friendship requires a boss victory at the qualifying stage")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    const u16 paths[][2] = {
+        {SPECIES_AZURILL, SPECIES_MARILL}, {SPECIES_GOLBAT, SPECIES_CROBAT},
+        {SPECIES_PICHU, SPECIES_PIKACHU}, {SPECIES_IGGLYBUFF, SPECIES_JIGGLYPUFF},
+    };
+    struct Pokemon mon;
+    for (u32 i = 0; i < ARRAY_COUNT(paths); i++)
+    {
+        u32 s = paths[i][0], maxFriendship = 255;
+        CreateMon(&mon, s, 50, 1, OTID_STRUCT_PLAYER_ID);
+        SetMonData(&mon, MON_DATA_FRIENDSHIP, &maxFriendship);
+        EXPECT_EQ(HoennTarget(&mon, ITEM_NONE), SPECIES_NONE);
+        EXPECT_EQ(RunHoennBossEvolution(s, 2), SPECIES_NONE);
+        EXPECT_EQ(RunHoennBossEvolution(s, 3), paths[i][1]);
+        EXPECT_EQ(RunHoennBossEvolution(s, 25), paths[i][1]);
+        EXPECT_EQ(RunHoennBossEvolution(s, 29), paths[i][1]);
+        EXPECT_EQ(RunHoennBossEvolution(s, 30), SPECIES_NONE);
+    }
+    EXPECT_EQ(RunHoennBossEvolution(SPECIES_ZUBAT, 3), SPECIES_NONE);
+    EXPECT_EQ(RunHoennBossEvolution(SPECIES_TOGEPI, 3), SPECIES_NONE);
+}
+
+TEST("Hoenn evolutions: a Nincada faint survives revival and qualifies on the same payout in a full party")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_READY;
+    TEAM_SIZE = PARTY_SIZE;
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+        CreateMon(&TEAM[i], SPECIES_NINCADA, i ? 20 : 19, 1, OTID_STRUCT_PLAYER_ID);
+    struct Pokemon *mon = &TEAM[0];
+    u32 hp = 0;
+    SetMonData(mon, MON_DATA_HP, &hp);
+    AdjustFriendship(mon, FRIENDSHIP_EVENT_FAINT_SMALL);
+    EXPECT_EQ(RunHoennShedinjaTarget(0), SPECIES_NONE);
+    hp = GetMonData(mon, MON_DATA_MAX_HP);
+    SetMonData(mon, MON_DATA_HP, &hp);
+    SetMonData(mon, MON_DATA_EXP, &gExperienceTables[gSpeciesInfo[SPECIES_NINCADA].growthRate][20]);
+    CalculateMonStats(mon);
+    EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), 20);
+    EXPECT_EQ(RunHoennShedinjaTarget(0), SPECIES_SHEDINJA);
+    EXPECT_EQ(RunHoennShedinjaTarget(1), SPECIES_NONE);
+    EXPECT_EQ(HoennTarget(&TEAM[1], ITEM_NONE), SPECIES_NINJASK);
+    EXPECT(!RunHoennCanRecruit(SPECIES_SHEDINJA, MAX_LEVEL));
+    u32 stone = ITEM_EVERSTONE;
+    SetMonData(mon, MON_DATA_HELD_ITEM, &stone);
+    EXPECT_EQ(RunHoennShedinjaTarget(0), SPECIES_NONE);
+    RUN.phase = RUN_WILD;
+    AdjustFriendship(&TEAM[5], FRIENDSHIP_EVENT_FAINT_LARGE);
+    EXPECT_EQ(RunHoennShedinjaTarget(5), SPECIES_SHEDINJA);
+    EXPECT_EQ(TEAM_SIZE, PARTY_SIZE);
 }

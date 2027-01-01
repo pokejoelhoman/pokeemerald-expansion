@@ -43,7 +43,7 @@
 
 enum Screen {
     INTRO, OVERWRITE, DRAFT_SAVE, PICK, ACCEPT, REPLACE, DISCARD, SAVE_FIGHT,
-    LAUNCH, BUSY, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, TUTOR_DONE,
+    LAUNCH, BUSY, WILD_EVOLUTION, SETTLE, LEVELS, LEARN, PAY, REPORT, REWARD, ITEM_PICK, TUTOR_DONE,
     MART, SHOP, PREP, CONFIRM, FINISH, RESULT, REGION, SAVE_ERROR, FULL_BAG, INVALID,
     SAVE_WIN, SAVE_CHOICE, OPEN_CHOICE, SAVE_PREP, TUTOR_PARTY, SAVE_ITEM, ITEM_RECEIPT, CONFIRM_MOVE, ITEM_SAVED, TUTOR_LIST, TUTOR_CONFIRM,
     CONFIRM_SKIP, RETURNED_ITEM, NAME_DONE, SAVE_RECRUIT, OAK_INTRO, SAVE_TUTOR, TUTOR_EMPTY, DUPE_NOTICE, TYROGUE_CHOICE,
@@ -69,7 +69,7 @@ struct RunUi {
     u8 returnScreen, returnCursor;
     bool8 giveNickname;
     u8 nickname[POKEMON_NAME_LENGTH + 1];
-    u16 bossEvolution[PARTY_SIZE];
+    u16 pendingEvolution[PARTY_SIZE];
     u8 scene;
     bool8 settling;
 };
@@ -148,6 +148,13 @@ static const u16 sJohtoStock[] = {
     ITEM_FIRE_STONE, ITEM_WATER_STONE, ITEM_THUNDER_STONE, ITEM_LEAF_STONE,
     ITEM_MOON_STONE, ITEM_SUN_STONE, ITEM_KINGS_ROCK, ITEM_METAL_COAT,
     ITEM_DRAGON_SCALE, ITEM_UPGRADE, ITEM_NONE
+};
+static const u16 sHoennStock[] = {
+    ITEM_FULL_HEAL, ITEM_HYPER_POTION, ITEM_MAX_POTION, ITEM_FULL_RESTORE,
+    ITEM_REVIVE, ITEM_MAX_REVIVE, ITEM_RARE_CANDY, ITEM_LINKING_CORD,
+    ITEM_FIRE_STONE, ITEM_WATER_STONE, ITEM_THUNDER_STONE, ITEM_LEAF_STONE,
+    ITEM_MOON_STONE, ITEM_SUN_STONE, ITEM_DRAGON_SCALE, ITEM_DEEP_SEA_TOOTH,
+    ITEM_DEEP_SEA_SCALE, ITEM_NONE
 };
 static const u16 sMachines[] = {
     ITEM_TM01, ITEM_TM02, ITEM_TM03, ITEM_TM04, ITEM_TM05, ITEM_TM06, ITEM_TM07, ITEM_TM08, ITEM_TM09, ITEM_TM10,
@@ -292,7 +299,11 @@ u32 RunPrice(u32 item)
     case ITEM_REVIVE: return 1500;
     case ITEM_MAX_REVIVE: return 3000;
     case ITEM_RARE_CANDY: return 4000;
-    case ITEM_KINGS_ROCK: case ITEM_METAL_COAT: case ITEM_DRAGON_SCALE: case ITEM_UPGRADE:
+    case ITEM_DEEP_SEA_TOOTH: case ITEM_DEEP_SEA_SCALE:
+        return RunIsHoenn() ? 3000 : 0;
+    case ITEM_DRAGON_SCALE:
+        return RunIsHoenn() || RunIsJohto() ? 3000 : 0;
+    case ITEM_KINGS_ROCK: case ITEM_METAL_COAT: case ITEM_UPGRADE:
         return RunIsJohto() ? 3000 : 0;
     case ITEM_LINKING_CORD: case ITEM_FIRE_STONE: case ITEM_WATER_STONE:
     case ITEM_THUNDER_STONE: case ITEM_LEAF_STONE: case ITEM_MOON_STONE:
@@ -591,9 +602,17 @@ void RunBattleReturn(void)
         }
         if (gBattleOutcome == B_OUTCOME_WON)
         {
-            HealPlayerParty();
-            RUN.phase = RUN_WILD_RECRUIT;
-            Go(SAVE_CHOICE);
+            if (RunIsHoenn())
+            {
+                UI.slot = 0;
+                Go(WILD_EVOLUTION);
+            }
+            else
+            {
+                HealPlayerParty();
+                RUN.phase = RUN_WILD_RECRUIT;
+                Go(SAVE_CHOICE);
+            }
             SetMainCallback2(CB2_ReturnToFieldFadeFromBlack);
             return;
         }
@@ -737,6 +756,41 @@ bool32 RunChooseTyrogueEvolution(u32 slot)
     return TRUE;
 }
 
+u32 RunHoennBossEvolution(u32 species, u32 floor)
+{
+    if (!RunIsHoenn() || !floor || floor >= RUN_END || (floor < RUN_GAUNTLET && floor % RUN_STAGE_SIZE))
+        return SPECIES_NONE;
+    switch (species)
+    {
+    case SPECIES_AZURILL: return SPECIES_MARILL;
+    case SPECIES_GOLBAT: return SPECIES_CROBAT;
+    case SPECIES_IGGLYBUFF: return SPECIES_JIGGLYPUFF;
+    case SPECIES_PICHU: return SPECIES_PIKACHU;
+    default: return SPECIES_NONE;
+    }
+}
+
+void RunHoennRecordFaint(struct Pokemon *mon)
+{
+    if (!RunIsHoenn() || (RUN.phase != RUN_READY && RUN.phase != RUN_WILD)
+        || GetMonData(mon, MON_DATA_SPECIES) != SPECIES_NINCADA)
+        return;
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+        if (mon == &TEAM[i])
+            UI.pendingEvolution[i] = SPECIES_SHEDINJA;
+}
+
+u32 RunHoennShedinjaTarget(u32 slot)
+{
+    if (!RunIsHoenn() || slot >= TEAM_SIZE || UI.pendingEvolution[slot] != SPECIES_SHEDINJA)
+        return SPECIES_NONE;
+    struct Pokemon *mon = &TEAM[slot];
+    // The normal Ninjask check enforces both the level and Everstone.
+    bool32 cancel = TRUE;
+    return GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO) == SPECIES_NINJASK
+        ? SPECIES_SHEDINJA : SPECIES_NONE;
+}
+
 static void StartLevels(void)
 {
     UI.gainedLevel = UI.gainedExp = FALSE;
@@ -775,11 +829,11 @@ static void Progress(void)
     if (GetMonData(mon, MON_DATA_IS_EGG))
     {
         u32 slot = UI.slot++;
-        if (UI.bossEvolution[slot] == SPECIES_TOGETIC_OMELETTE)
+        if (UI.pendingEvolution[slot] == SPECIES_TOGETIC_OMELETTE)
         {
             // Consume the first boss win by hatching. Resume at the next
             // party slot when the native hatch scene returns to the field.
-            UI.bossEvolution[slot] = SPECIES_NONE;
+            UI.pendingEvolution[slot] = SPECIES_NONE;
             Close();
             gSpecialVar_0x8004 = slot;
             EggHatch();
@@ -805,7 +859,8 @@ static void Progress(void)
             return;
         bool32 cancel = TRUE;
         enum Species to = GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, CHECK_EVO);
-        if (to)
+        // A fainted Nincada resolves once, after all the XP for this win.
+        if (to && UI.pendingEvolution[UI.slot] != SPECIES_SHEDINJA)
         {
             GetEvolutionTargetSpecies(mon, EVO_MODE_NORMAL, ITEM_NONE, NULL, &cancel, DO_EVO);
             Close();
@@ -825,10 +880,12 @@ static void Progress(void)
     else
     {
         SetMonData(mon, MON_DATA_EXP, &target);
-        if (UI.bossEvolution[UI.slot])
+        if (UI.pendingEvolution[UI.slot] == SPECIES_SHEDINJA)
+            UI.pendingEvolution[UI.slot] = RunHoennShedinjaTarget(UI.slot);
+        if (UI.pendingEvolution[UI.slot])
         {
-            u32 to = UI.bossEvolution[UI.slot];
-            UI.bossEvolution[UI.slot] = SPECIES_NONE; // Cancellation lasts until the next boss.
+            u32 to = UI.pendingEvolution[UI.slot];
+            UI.pendingEvolution[UI.slot] = SPECIES_NONE; // Offer only once per qualifying win.
             CalculateMonStats(mon);
             Close();
             gCB2_AfterEvolution = CB2_ReturnToFieldFadeFromBlack;
@@ -2146,7 +2203,8 @@ static void SelectRow(u32 row)
         {
             Close();
             Go(SHOP);
-            CreatePokemartMenu(row ? sMachines : (RunIsJohto() ? sJohtoStock : sStock));
+            const u16 *stock = RunIsHoenn() ? sHoennStock : RunIsJohto() ? sJohtoStock : sStock;
+            CreatePokemartMenu(row ? sMachines : stock);
         }
         break;
     case PREP:
@@ -2276,11 +2334,32 @@ void RunField(void)
         // Record the stage before battle. A Zubat that becomes Golbat during
         // the payout must wait until another boss victory to become Crobat.
         for (u32 i = 0; i < TEAM_SIZE; i++)
-            UI.bossEvolution[i] = RunJohtoBossEvolution(GetMonData(&TEAM[i], MON_DATA_SPECIES), RUN.floor);
+        {
+            u32 species = GetMonData(&TEAM[i], MON_DATA_SPECIES);
+            UI.pendingEvolution[i] = RUN.phase == RUN_WILD ? SPECIES_NONE
+                : RunIsHoenn() ? RunHoennBossEvolution(species, RUN.floor) : RunJohtoBossEvolution(species, RUN.floor);
+        }
         UI.bonuses = RunHeldBonuses();
         RunLaunch();
         return;
     case BUSY: case SHOP: return;
+    case WILD_EVOLUTION:
+        // A wild win gives no XP, but a level 20+ Nincada can still qualify.
+        while (UI.slot < TEAM_SIZE)
+        {
+            u32 slot = UI.slot++;
+            if (RunHoennShedinjaTarget(slot))
+            {
+                Close();
+                gCB2_AfterEvolution = CB2_ReturnToFieldFadeFromBlack;
+                BeginEvolutionScene(&TEAM[slot], SPECIES_SHEDINJA, TRUE, slot);
+                return;
+            }
+        }
+        HealPlayerParty();
+        RUN.phase = RUN_WILD_RECRUIT;
+        Go(SAVE_CHOICE);
+        return;
     case SETTLE: StartLevels(); return;
     case LEVELS: Progress(); return;
     case PAY: Pay(); return;

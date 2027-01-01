@@ -3221,6 +3221,7 @@ enum Type GetSpeciesType(enum Species species, u8 slot)
 }
 
 #include "data/run/johto_species.h"
+#include "data/run/hoenn_evolutions.h"
 
 static bool32 IsKantoRunAbility(enum Ability ability)
 {
@@ -3398,7 +3399,13 @@ bool32 SpeciesHasEggMove(enum Species species, enum Move move)
 const struct Evolution *GetSpeciesEvolutions(enum Species species)
 {
     const struct Evolution *evolutions;
-    if (RunIsJohto() && species <= SPECIES_CELEBI)
+    if (RunIsHoenn())
+    {
+        // Wurmple already has the two native personality branches.
+        evolutions = species == SPECIES_WURMPLE ? gSpeciesInfo[species].evolutions
+                                                : sHoennEvolutions[RunHoennBaseSpecies(species)];
+    }
+    else if (RunIsJohto() && species <= SPECIES_CELEBI)
         evolutions = sJohtoEvolutions[species];
     else
         evolutions = gSpeciesInfo[SanitizeSpeciesId(species)].evolutions;
@@ -4692,6 +4699,8 @@ enum Species GetEvolutionTargetSpecies(struct Pokemon *mon, enum EvolutionMode m
         return SPECIES_NONE;
     }
 
+    if (RunIsHoenn())
+        return RunHoennBaseSpecies(targetSpecies);
     if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END
         && targetSpecies >= SPECIES_PIKACHU_ASH && targetSpecies < SPECIES_CUSTOM_END)
         return targetSpecies;
@@ -4925,6 +4934,11 @@ void AdjustFriendship(struct Pokemon *mon, u8 event)
     enum Item heldItem;
     enum HoldEffect holdEffect;
     s8 mod;
+
+    // Observe the existing player faint event before friendship modifiers or
+    // a subsequent Revive can obscure it. No battle rules change.
+    if (RunIsHoenn() && (event == FRIENDSHIP_EVENT_FAINT_SMALL || event == FRIENDSHIP_EVENT_FAINT_LARGE))
+        RunHoennRecordFaint(mon);
 
     if (ShouldSkipFriendshipChange())
         return;

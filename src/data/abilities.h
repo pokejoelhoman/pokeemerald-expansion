@@ -2739,6 +2739,24 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Floats. Flying moves +50%."),
         .aiRating = 7,
     },
+    [ABILITY_THUNDER_ARMOR] =
+    {
+        .name = _("Thunder Armor"),
+        .description = COMPOUND_STRING("Electric hits raise Atk and Speed."),
+        .aiRating = 7,
+    },
+    [ABILITY_BEAUTY_SLEEP] =
+    {
+        .name = _("Beauty Sleep"),
+        .description = COMPOUND_STRING("Short Rest. Sleep boosts defenses."),
+        .aiRating = 7,
+    },
+    [ABILITY_SCAVENGER] =
+    {
+        .name = _("Scavenger"),
+        .description = COMPOUND_STRING("30% item chance on victory."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

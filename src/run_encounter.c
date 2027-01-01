@@ -379,6 +379,23 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_JOLLY, .item = ITEM_SHARP_BEAK,
         .moves = {MOVE_FLY, MOVE_DRAGON_CLAW, MOVE_ROCK_SLIDE, MOVE_DRAGON_DANCE},
     },
+    [SPECIAL_VOLTAGE] = {
+        .species = SPECIES_SWELLOW_VOLTAGE, .nickname = COMPOUND_STRING("Voltage"), .floor = 20,
+        .nature = NATURE_ADAMANT, .item = ITEM_SHARP_BEAK,
+        .trainer = COMPOUND_STRING("Ash"), .portrait = TRAINER_PIC_RED,
+        .support = {SPECIES_PIKACHU},
+        .moves = {MOVE_DOUBLE_EDGE, MOVE_AERIAL_ACE, MOVE_STEEL_WING, MOVE_QUICK_ATTACK},
+    },
+    [SPECIAL_TILES] = {
+        .species = SPECIES_FEEBAS_TILES, .nickname = COMPOUND_STRING("Six Tiles"), .floor = 14,
+        .nature = NATURE_BOLD, .item = ITEM_LEFTOVERS, .shiny = TRUE,
+        .moves = {MOVE_SURF, MOVE_ICE_BEAM, MOVE_REST, MOVE_MIRROR_COAT},
+    },
+    [SPECIAL_MENACE] = {
+        .species = SPECIES_ZIGZAGOON_MENACE, .nickname = COMPOUND_STRING("Menace"), .floor = 2,
+        .nature = NATURE_ADAMANT, .item = ITEM_SILK_SCARF,
+        .moves = {MOVE_EXTREME_SPEED, MOVE_HEADBUTT, MOVE_THIEF, MOVE_SAND_ATTACK},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -1386,6 +1403,29 @@ static const u16 boosts[] = {
     ITEM_DRAGON_FANG, ITEM_SILVER_POWDER, ITEM_BLACK_GLASSES,
 };
 
+static const u16 utility[] = {
+    ITEM_QUICK_CLAW, ITEM_SHELL_BELL, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND,
+    ITEM_SCOPE_LENS, ITEM_KINGS_ROCK, ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_MENTAL_HERB,
+    ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE, ITEM_LUCKY_EGG,
+};
+
+u32 RunScavenge(void)
+{
+    if (!RunIsHoenn() || RUN.phase != RUN_READY || !RUN.floor || RUN.floor >= RUN_END)
+        return ITEM_NONE;
+    for (u32 i = 0; i < TEAM_SIZE; i++)
+    {
+        if (GetMonAbility(&TEAM[i]) != ABILITY_SCAVENGER)
+            continue;
+        sRandom = LocalRandomSeed(RUN.seed ^ (RUN.floor * 0x37238AD5));
+        if (UniformRoll(10) >= 3)
+            return ITEM_NONE;
+        u32 pick = UniformRoll(ARRAY_COUNT(boosts) + ARRAY_COUNT(utility));
+        return pick < ARRAY_COUNT(boosts) ? boosts[pick] : utility[pick - ARRAY_COUNT(boosts)];
+    }
+    return ITEM_NONE;
+}
+
 u32 RunSantaDelivery(void)
 {
     if (!RunIsJohto() || RUN.phase != RUN_READY || !RUN.floor || RUN.floor > RUN_END
@@ -1410,11 +1450,6 @@ u32 RunSantaDelivery(void)
 
 void RunGenerateOffers(void)
 {
-    static const u16 utility[] = {
-        ITEM_QUICK_CLAW, ITEM_SHELL_BELL, ITEM_FOCUS_BAND, ITEM_CHOICE_BAND,
-        ITEM_SCOPE_LENS, ITEM_KINGS_ROCK, ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_MENTAL_HERB,
-        ITEM_AMULET_COIN, ITEM_EXP_SHARE, ITEM_MACHO_BRACE, ITEM_LUCKY_EGG,
-    };
     static const u16 berries[] = {
         ITEM_LUM_BERRY, ITEM_SITRUS_BERRY, ITEM_CHESTO_BERRY, ITEM_PERSIM_BERRY,
         ITEM_LIECHI_BERRY, ITEM_GANLON_BERRY, ITEM_SALAC_BERRY, ITEM_PETAYA_BERRY,

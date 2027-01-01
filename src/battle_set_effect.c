@@ -2682,7 +2682,7 @@ static void HandleSetEffectRest(struct BattleCalcValues *cv, struct SetEffect *s
         gBattleCommunication[MULTISTRING_CHOOSER] = gBattleMons[se->effectBattler].status1 & ((u8)(~STATUS1_SLEEP))
                                                     ? B_MSG_REST_STATUSED
                                                     : B_MSG_REST;
-        gBattleMons[se->effectBattler].status1 = STATUS1_SLEEP_TURN(3);
+        gBattleMons[se->effectBattler].status1 = STATUS1_SLEEP_TURN(ability == ABILITY_BEAUTY_SLEEP ? 2 : 3);
         BtlController_EmitSetMonData(se->effectBattler, B_COMM_TO_CONTROLLER, REQUEST_STATUS_BATTLE, 0,
                                      sizeof(gBattleMons[se->effectBattler].status1), &gBattleMons[se->effectBattler].status1);
         MarkBattlerForControllerExec(se->effectBattler);

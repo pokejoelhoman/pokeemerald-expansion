@@ -1520,3 +1520,68 @@ SINGLE_BATTLE_TEST("Hoenn specials: Twig gains Speed on a knockout")
         EXPECT_EQ(player->statStages[STAT_SPEED], DEFAULT_STAT_STAGE + 1);
     }
 }
+
+DOUBLE_BATTLE_TEST("Hoenn specials: an ally's Thunderbolt gives Voltage both boosts and no damage")
+{
+    GIVEN {
+        PLAYER(SPECIES_PIKACHU);
+        PLAYER(SPECIES_SWELLOW_VOLTAGE);
+        OPPONENT(SPECIES_WOBBUFFET);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(playerLeft, MOVE_THUNDERBOLT, target: playerRight); }
+    } SCENE {
+        ABILITY_POPUP(playerRight, ABILITY_THUNDER_ARMOR);
+        NOT HP_BAR(playerRight);
+    } THEN {
+        EXPECT_EQ(playerRight->statStages[STAT_ATK], DEFAULT_STAT_STAGE + 1);
+        EXPECT_EQ(playerRight->statStages[STAT_SPEED], DEFAULT_STAT_STAGE + 1);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Beauty Sleep loses one turn after Rest")
+{
+    GIVEN {
+        PLAYER(SPECIES_MILOTIC_TILES) { HP(20); MaxHP(300); }
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_REST); }
+        TURN { MOVE(player, MOVE_SURF); }
+        TURN { MOVE(player, MOVE_SURF); }
+    } SCENE {
+        HP_BAR(player, hp: 300);
+        MESSAGE("Milotic is fast asleep.");
+        MESSAGE("Milotic woke up!");
+        HP_BAR(opponent);
+    } THEN {
+        EXPECT(!(player->status1 & STATUS1_SLEEP));
+    }
+}
+
+TEST("Hoenn specials: Six Tiles evolves on the next level and Menace scavenges with an item")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    TEAM_SIZE = 1;
+    CreateMon(&TEAM[0], SPECIES_FEEBAS_TILES, 36, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT_EQ(HoennTarget(&TEAM[0], ITEM_NONE), SPECIES_MILOTIC_TILES);
+    CreateMon(&TEAM[0], SPECIES_ZIGZAGOON_MENACE, 20, 1, OTID_STRUCT_PLAYER_ID);
+    EXPECT_EQ(HoennTarget(&TEAM[0], ITEM_NONE), SPECIES_LINOONE_MENACE);
+    u16 held = ITEM_SILK_SCARF;
+    SetMonData(&TEAM[0], MON_DATA_HELD_ITEM, &held);
+    RUN.phase = RUN_READY;
+    RUN.floor = 1;
+    u32 found = 0;
+    for (RUN.seed = 0; RUN.seed < 512; RUN.seed++)
+    {
+        u32 item = RunScavenge();
+        EXPECT_EQ(item, RunScavenge());
+        if (item)
+        {
+            EXPECT(GetItemPocket(item) != POCKET_BERRIES);
+            found++;
+        }
+    }
+    EXPECT(found > 110 && found < 195);
+    RUN.phase = RUN_WILD;
+    EXPECT_EQ(RunScavenge(), ITEM_NONE);
+}

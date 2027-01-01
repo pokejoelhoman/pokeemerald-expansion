@@ -9,6 +9,7 @@ static inline bool32 RunIsHoenn(void)
     return gSaveBlock1Ptr && RUN.version == RUN_VERSION && RUN.region == RUN_REGION_HOENN;
 }
 
+u32 RunScavenge(void);
 u32 RunHoennBossEvolution(u32 species, u32 floor);
 void RunHoennRecordFaint(struct Pokemon *mon);
 u32 RunHoennShedinjaTarget(u32 slot);

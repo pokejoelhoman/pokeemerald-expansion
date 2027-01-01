@@ -2207,6 +2207,22 @@ bool32 CanAbilityAbsorbMove(struct DamageContext *ctx)
         if (ctx->moveType == TYPE_GROUND)
             battleScript = AbsorbedByDrainHpAbility(ctx->battlerDef);
         break;
+    case ABILITY_THUNDER_ARMOR:
+        if (ctx->moveType == TYPE_ELECTRIC)
+        {
+            enum BattlerId target = ctx->battlerDef;
+            battleScript = BattleScript_AbilityProtectedTarget;
+            if (ctx->runScript)
+            {
+                if (CompareStat(target, STAT_ATK, MAX_STAT_STAGE, CMP_LESS_THAN, ABILITY_THUNDER_ARMOR))
+                    SetStatChange(target, STAT_ATK, 1);
+                if (CompareStat(target, STAT_SPEED, MAX_STAT_STAGE, CMP_LESS_THAN, ABILITY_THUNDER_ARMOR))
+                    SetStatChange(target, STAT_SPEED, 1);
+                if (gSpecialStatuses[target].statStageAmount)
+                    battleScript = BattleScript_MoveStatDrain;
+            }
+        }
+        break;
     case ABILITY_MOTOR_DRIVE:
         if (ctx->moveType == TYPE_ELECTRIC)
             battleScript = AbsorbedByStatIncreaseAbility(ctx, STAT_SPEED, 1);
@@ -7384,6 +7400,10 @@ static inline u32 CalcDefenseStat(struct DamageContext *ctx)
     // target's abilities
     switch (ctx->abilities[ctx->battlerDef])
     {
+    case ABILITY_BEAUTY_SLEEP:
+        if (gBattleMons[battlerDef].status1 & STATUS1_SLEEP)
+            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.5));
+        break;
     case ABILITY_MARVEL_SCALE:
         if (gBattleMons[battlerDef].status1 & STATUS1_ANY && usesDefStat)
         {

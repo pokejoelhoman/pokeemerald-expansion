@@ -999,7 +999,7 @@ static void Pay(void)
     UI.prize = (RunIsJohtoTrainer(id) || RunIsHoennTrainer(id)) ? ITEM_NONE : gRunOpponents[id].item;
     if (UI.prize)
         AddBagItem(UI.prize, 1);
-    UI.delivery = RunSantaDelivery();
+    UI.delivery = RunIsHoenn() ? RunScavenge() : RunSantaDelivery();
     if (UI.delivery && !AddBagItem(UI.delivery, 1))
         UI.delivery = ITEM_NONE;
     UI.pickup = UI.bonuses.pickup ? RunPickupItem() : ITEM_NONE;
@@ -1817,7 +1817,7 @@ static void Draw(void)
         if (UI.delivery)
         {
             y += spacing;
-            Print(4, y, T("{COLOR BLUE}Santa"));
+            Print(4, y, RunIsHoenn() ? T("{COLOR BLUE}Found") : T("{COLOR BLUE}Santa"));
             Print(66, y, GetItemName(UI.delivery));
         }
         if (UI.pickup)

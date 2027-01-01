@@ -14,6 +14,7 @@
 #include "data/run/boss_moves.h"
 #include "data/run/kanto_power.h"
 #include "data/run/natures.h"
+#include "data/run/hoenn_species.h"
 #include "data/run/johto_trainers.h"
 #include "data/run/johto_bosses.h"
 #include "data/run/johto_finale.h"
@@ -46,8 +47,17 @@ static u32 UniformRoll(u32 count)
     return value % count;
 }
 
+// Only base species occupy recruitment slots, including Castform and Deoxys.
+bool32 RunHoennCanRecruit(u32 species, u32 level)
+{
+    return species < ARRAY_COUNT(gHoennSpecies) && gHoennSpecies[species].pool == HOENN_STANDARD
+        && level >= gHoennSpecies[species].level;
+}
+
 static u32 PreviousStage(u32 species)
 {
+    if (RunIsHoenn())
+        return species < ARRAY_COUNT(gHoennSpecies) ? gHoennSpecies[species].previous : SPECIES_NONE;
     if (RunIsJohto())
         return species <= SPECIES_CELEBI ? gJohtoSpecies[species].previous : SPECIES_NONE;
     return species < ARRAY_COUNT(sStage) ? sStage[species].previous : SPECIES_NONE;
@@ -942,7 +952,8 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         shiny = TRUE;
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
-    bool32 baby = RunIsJohto() && species <= SPECIES_CELEBI && gJohtoSpecies[species].isBaby;
+    bool32 baby = RunIsHoenn() ? species < ARRAY_COUNT(gHoennSpecies) && gHoennSpecies[species].isBaby
+                               : RunIsJohto() && species <= SPECIES_CELEBI && gJohtoSpecies[species].isBaby;
     if (baby || shiny || (player && (RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT)))
     {
         u32 nature = RunFavorableNature(species, pid);
@@ -989,8 +1000,27 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
     SetMonData(mon, MON_DATA_HP, &hp);
 }
 
+// Trainer pools can contain Shedinja even though it never enters a recruit bag.
+// Legendary and mythical encounters have their own generators.
+static u32 HoennStage(u32 species, u32 level, bool32 boss)
+{
+    if (species >= ARRAY_COUNT(gHoennSpecies))
+        return SPECIES_NONE;
+    const struct HoennSpecies *entry = &gHoennSpecies[species];
+    if (entry->pool != HOENN_STANDARD && entry->pool != HOENN_EVOLUTION_ONLY)
+        return SPECIES_NONE;
+    while (entry->previous && level < (boss ? entry->bossLevel : entry->level))
+    {
+        species = entry->previous;
+        entry = &gHoennSpecies[species];
+    }
+    return species;
+}
+
 u32 RunStageAtLevel(u32 species, u32 level)
 {
+    if (RunIsHoenn())
+        return HoennStage(species, level, FALSE);
     if (RunIsJohto())
     {
         if (species > SPECIES_CELEBI)
@@ -1008,6 +1038,8 @@ u32 RunStageAtLevel(u32 species, u32 level)
 
 u32 RunBossStageAtLevel(u32 species, u32 level)
 {
+    if (RunIsHoenn())
+        return HoennStage(species, level, TRUE);
     if (RunIsJohto())
     {
         if (species > SPECIES_CELEBI)
@@ -1201,7 +1233,13 @@ void RunGenerateOffers(void)
         BuildTeam(RUN.floor - 1, original, TRUE);
         return;
     }
-    if (RunIsJohto())
+    if (RunIsHoenn())
+    {
+        for (u32 s = 1; s < ARRAY_COUNT(gHoennSpecies); s++)
+            if (RunHoennCanRecruit(s, level))
+                choices[count++] = s;
+    }
+    else if (RunIsJohto())
     {
         // Keep focused candidates in the prefix of the full species bag.
         for (u32 pool = JOHTO_BOTH; pool >= JOHTO_FULL_ONLY; pool--)
@@ -1240,7 +1278,7 @@ void RunGenerateOffers(void)
     for (u32 i = 0; i < (wild ? 1 : ARRAY_COUNT(gRunOffers)); i++)
     {
         u32 j = Roll(count + allowMythical);
-        u32 species = RunIsJohto() ? SPECIES_CELEBI : SPECIES_MEW;
+        u32 species = RunIsHoenn() ? SPECIES_JIRACHI : RunIsJohto() ? SPECIES_CELEBI : SPECIES_MEW;
         if (j == count && Roll(2) == 0)
             j = Roll(count);
         if (j == count)
@@ -1271,9 +1309,23 @@ void RunGenerateOffers(void)
 u32 RunSpeciesPower(u32 species, u32 level)
 {
     static const u8 levels[] = {5, 20, 35, 70};
-    if (species > (RunIsJohto() ? SPECIES_CELEBI : SPECIES_MEW))
-        return 0;
-    const u8 *power = RunIsJohto() ? gJohtoSpecies[species].power : sPower[species];
+    const u8 *power;
+    if (RunIsHoenn())
+    {
+        if (species >= SPECIES_CASTFORM_SUNNY && species <= SPECIES_CASTFORM_SNOWY)
+            species = SPECIES_CASTFORM;
+        else if (species >= SPECIES_DEOXYS_ATTACK && species <= SPECIES_DEOXYS_SPEED)
+            species = SPECIES_DEOXYS;
+        if (species >= ARRAY_COUNT(gHoennSpecies) || !gHoennSpecies[species].pool)
+            return 0;
+        power = species <= SPECIES_CELEBI ? gJohtoSpecies[species].power : gHoennSpecies[species].power;
+    }
+    else
+    {
+        if (species > (RunIsJohto() ? SPECIES_CELEBI : SPECIES_MEW))
+            return 0;
+        power = RunIsJohto() ? gJohtoSpecies[species].power : sPower[species];
+    }
     if (level <= levels[0])
         return power[0];
     for (u32 i = 1; i < ARRAY_COUNT(levels); i++)

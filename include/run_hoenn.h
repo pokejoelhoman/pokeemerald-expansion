@@ -8,6 +8,27 @@ static inline bool32 RunIsHoenn(void)
     return gSaveBlock1Ptr && RUN.version == RUN_VERSION && RUN.region == RUN_REGION_HOENN;
 }
 
+enum HoennPool
+{
+    HOENN_UNAVAILABLE,
+    HOENN_STANDARD,
+    HOENN_EVOLUTION_ONLY,
+    HOENN_MYTHICAL,
+    HOENN_ROAMING,
+    HOENN_GAUNTLET_ONLY,
+};
+
+struct HoennSpecies
+{
+    u16 previous;
+    u8 pool, level, bossLevel;
+    bool8 isBaby;
+    u8 power[4];
+};
+
+extern const struct HoennSpecies gHoennSpecies[SPECIES_DEOXYS + 1];
+bool32 RunHoennCanRecruit(u32 species, u32 level);
+
 // Save opponent IDs separately from species IDs. Reserve the regular trainer
 // range now so adding the rosters won't change an existing boss schedule.
 enum HoennOpponent

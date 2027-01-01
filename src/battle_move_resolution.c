@@ -3398,7 +3398,7 @@ static enum MoveEndResult MoveEndQueueDancerToxicChain(struct BattleCalcValues *
 {
     for (enum BattlerId effectBattler = 0; effectBattler < gBattlersCount; effectBattler++)
     {
-        if (cv->abilities[cv->battlerAtk] == ABILITY_TOXIC_CHAIN
+        if ((cv->abilities[cv->battlerAtk] == ABILITY_TOXIC_CHAIN || cv->abilities[cv->battlerAtk] == ABILITY_TOXIC_DUST)
          && IsBattlerAlive(effectBattler)
          && CanBePoisoned(cv->battlerAtk, effectBattler, cv->abilities[cv->battlerAtk], cv->abilities[effectBattler])
          && IsBattlerTurnDamaged(effectBattler, EXCLUDING_SUBSTITUTES)

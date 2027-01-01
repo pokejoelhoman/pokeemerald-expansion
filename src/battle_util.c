@@ -3353,6 +3353,19 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 effect++;
             }
             break;
+        case ABILITY_BUTTERFLY_EFFECT:
+            // The entry boost belongs to the party slot, so switching cannot reset it.
+            if (shouldAbilityTrigger && !GetBattlerPartyState(battler)->intrepidSwordBoost)
+            {
+                GetBattlerPartyState(battler)->intrepidSwordBoost = TRUE;
+                gEffectBattler = gBattlerAbility = battler;
+                SetStatChange(battler, STAT_SPATK, 1);
+                SetStatChange(battler, STAT_SPDEF, 1);
+                SetStatChange(battler, STAT_SPEED, 1);
+                BattleScriptCall(BattleScript_AbilityStatChange);
+                effect++;
+            }
+            break;
         case ABILITY_INTREPID_SWORD:
             if (shouldAbilityTrigger && !GetBattlerPartyState(battler)->intrepidSwordBoost)
             {
@@ -4296,6 +4309,7 @@ u32 AbilityBattleEffects(enum AbilityEffect caseID, enum BattlerId battler, enum
                 effect++;
             }
             break;
+        case ABILITY_TOXIC_DUST:
         case ABILITY_TOXIC_CHAIN:
             if (gBattleStruct->battlerState[battler].toxicChainActivates)
             {

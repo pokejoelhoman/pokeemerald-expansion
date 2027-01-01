@@ -396,6 +396,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_ADAMANT, .item = ITEM_SILK_SCARF,
         .moves = {MOVE_EXTREME_SPEED, MOVE_HEADBUTT, MOVE_THIEF, MOVE_SAND_ATTACK},
     },
+    [SPECIAL_SURPRISE] = {
+        .species = SPECIES_WURMPLE_SURPRISE, .nickname = COMPOUND_STRING("Surprise!"), .floor = 2,
+        .nature = NATURE_MODEST, .item = ITEM_SILVER_POWDER, .shiny = TRUE,
+        .moves = {MOVE_BUG_BITE, MOVE_POISON_STING, MOVE_STRING_SHOT, MOVE_HARDEN},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -474,6 +479,16 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
 
     if (hoenn)
     {
+        if (species == SPECIES_BEAUTIFLY_SURPRISE)
+        {
+            AddTutorMove(mon, list, MOVE_PSYCHIC, TUTOR_SPECIAL);
+            AddTutorMove(mon, list, MOVE_GIGA_DRAIN, TUTOR_SPECIAL);
+        }
+        if (species == SPECIES_DUSTOX_SURPRISE)
+        {
+            AddTutorMove(mon, list, MOVE_MOONLIGHT, TUTOR_SPECIAL);
+            AddTutorMove(mon, list, MOVE_PROTECT, TUTOR_SPECIAL);
+        }
         // The other two HMs (Surf and Waterfall) are boss prizes. Check the
         // current species so a prior stage cannot grant incompatible HMs.
         static const u16 lessons[] = {MOVE_CUT, MOVE_FLY, MOVE_STRENGTH, MOVE_FLASH, MOVE_ROCK_SMASH, MOVE_DIVE};
@@ -492,6 +507,8 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
             // Boss-only evolution has no native level or item evolution entry.
             if (form == SPECIES_TOGEPI_OMELETTE && species == SPECIES_TOGETIC_OMELETTE)
                 form = species;
+            if (form == SPECIES_WURMPLE_SURPRISE && (species == SPECIES_CASCOON_SURPRISE || species == SPECIES_DUSTOX_SURPRISE))
+                form = SPECIES_CASCOON_SURPRISE;
             while (form && form != species)
             {
                 const struct Evolution *next = GetSpeciesEvolutions(form);
@@ -1321,6 +1338,17 @@ static void GenerateSpecial(struct Pokemon *mon, const struct RunSpecialData *da
     u32 pid = Roll(65536) << 16;
     pid |= Roll(65536);
     ModifyPersonalityForNature(&pid, data->nature);
+    // Pick the branch independently, then generate a matching personality.
+    if (data->species == SPECIES_WURMPLE_SURPRISE)
+    {
+        bool32 silcoon = UniformRoll(2);
+        while (((pid >> 16) % 10 >= 5) != silcoon)
+        {
+            pid = Roll(65536) << 16;
+            pid |= Roll(65536);
+            ModifyPersonalityForNature(&pid, data->nature);
+        }
+    }
     if (data->species == SPECIES_AMPHAROS_AMPHY)
         while ((pid & 255) >= 127)
             pid += NUM_NATURES;

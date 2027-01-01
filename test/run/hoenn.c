@@ -1585,3 +1585,60 @@ TEST("Hoenn specials: Six Tiles evolves on the next level and Menace scavenges w
     RUN.phase = RUN_WILD;
     EXPECT_EQ(RunScavenge(), ITEM_NONE);
 }
+
+TEST("Hoenn specials: Surprise has two stable personality branches with distinct final forms")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_WILD;
+    RUN.special = SPECIAL_SURPRISE;
+    RUN.hoenn.specialStage = 1;
+    RUN.hoenn.roamerSpecies = RUN.hoenn.roamerSlots = RUN.hoenn.roamerShiny = 0;
+    RUN.floor = 2;
+    u32 silk = 0;
+    for (RUN.seed = 0; RUN.seed < 128; RUN.seed++)
+    {
+        RunGenerateOffers();
+        u32 cocoon = HoennTarget(&gRunOffers[0], ITEM_NONE);
+        EXPECT(cocoon == SPECIES_SILCOON_SURPRISE || cocoon == SPECIES_CASCOON_SURPRISE);
+        silk += cocoon == SPECIES_SILCOON_SURPRISE;
+        RunGenerateOffers();
+        EXPECT_EQ(HoennTarget(&gRunOffers[0], ITEM_NONE), cocoon);
+        CreateMon(&gRunOffers[0], cocoon, 10, 1, OTID_STRUCT_PLAYER_ID);
+        EXPECT_EQ(HoennTarget(&gRunOffers[0], ITEM_NONE), cocoon == SPECIES_SILCOON_SURPRISE
+            ? SPECIES_BEAUTIFLY_SURPRISE : SPECIES_DUSTOX_SURPRISE);
+    }
+    EXPECT(silk > 42 && silk < 86);
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Butterfly Effect dances only on the first entry")
+{
+    GIVEN {
+        PLAYER(SPECIES_BEAUTIFLY_SURPRISE);
+        PLAYER(SPECIES_RALTS);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { SWITCH(player, 1); }
+        TURN { SWITCH(player, 0); }
+    } SCENE {
+        ABILITY_POPUP(player, ABILITY_BUTTERFLY_EFFECT);
+        MESSAGE("Beautifly's Sp. Atk rose!");
+        MESSAGE("Beautifly's Sp. Def rose!");
+        MESSAGE("Beautifly's Speed rose!");
+        NOT ABILITY_POPUP(player, ABILITY_BUTTERFLY_EFFECT);
+    } THEN {
+        EXPECT_EQ(player->statStages[STAT_SPEED], DEFAULT_STAT_STAGE);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Toxic Dust badly poisons on 30 percent of damaging hits")
+{
+    PASSES_RANDOMLY(3, 10, RNG_TOXIC_CHAIN);
+    GIVEN {
+        PLAYER(SPECIES_DUSTOX_SURPRISE);
+        OPPONENT(SPECIES_WOBBUFFET);
+    } WHEN {
+        TURN { MOVE(player, MOVE_GUST); }
+    } THEN {
+        EXPECT(opponent->status1 & STATUS1_TOXIC_POISON);
+    }
+}

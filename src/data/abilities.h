@@ -2757,6 +2757,18 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("30% item chance on victory."),
         .aiRating = 7,
     },
+    [ABILITY_BUTTERFLY_EFFECT] =
+    {
+        .name = _("Butterfly Effect"),
+        .description = COMPOUND_STRING("Dances once on entry."),
+        .aiRating = 7,
+    },
+    [ABILITY_TOXIC_DUST] =
+    {
+        .name = _("Toxic Dust"),
+        .description = COMPOUND_STRING("Hits may badly poison foes."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

@@ -421,6 +421,9 @@ static void ShowTrainerPartner(enum BattlerId battler, u32 primary)
     u16 pic;
     if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && (gRunOpponent == HB_MAGMA_ADMINS || gRunOpponent == HB_AQUA_ADMINS || gRunOpponent == HG_WEATHER))
         pic = RunBossPartnerPortrait(gRunOpponent);
+    else if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER)
+          && (gRunOpponent == HOENN_TRAINER_BASE + HT_MAGMA_PAIR || gRunOpponent == HOENN_TRAINER_BASE + HT_AQUA_PAIR))
+        pic = RunPortrait(gRunOpponent, gRunTrainer ^ 1);
     else if (primary == TRAINER_PIC_JOHTO_LUGIA)
         pic = TRAINER_PIC_JOHTO_HO_OH;
     else if (primary == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && (RunCurrentSpecial() == SPECIAL_ROCKET || RunCurrentSpecial() == SPECIAL_WOBBA))

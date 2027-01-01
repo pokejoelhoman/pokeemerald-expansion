@@ -62,6 +62,32 @@ JG_TOWERS TinTower_RoofDay 10 10 @lugia @ho_oh
 JG_RED MtSilver_SummitDay 10 6 red_normal
 JANINE FuchsiaCity_Gym 7 13 janine
 BLUE_GYM ViridianCity_Gym 2 2 blue
+HB_ROXANNE RustboroCity_Gym 5 2 gym_leaders/roxanne
+HB_BRAWLY DewfordTown_Gym 4 3 gym_leaders/brawly
+HB_WATTSON MauvilleCity_Gym 5 2 gym_leaders/wattson
+HB_FLANNERY LavaridgeTown_Gym_1F 13 9 gym_leaders/flannery
+HB_NORMAN PetalburgCity_Gym 4 2 gym_leaders/norman
+HB_WINONA FortreeCity_Gym 15 2 gym_leaders/winona
+HB_TATE_LIZA MossdeepCity_Gym 23 7 gym_leaders/tate gym_leaders/liza
+HB_JUAN SootopolisCity_Gym_1F 8 2 gym_leaders/juan
+HB_SIDNEY EverGrandeCity_SidneysRoom 6 5 elite_four/sidney
+HB_PHOEBE EverGrandeCity_PhoebesRoom 6 5 elite_four/phoebe
+HB_GLACIA EverGrandeCity_GlaciasRoom 6 5 elite_four/glacia
+HB_DRAKE EverGrandeCity_DrakesRoom 6 5 elite_four/drake
+HB_MAXIE MagmaHideout_4F 16 21 team_magma/maxie
+HB_ARCHIE SeafloorCavern_Room9 17 42 team_aqua/archie
+HB_MAGMA_ADMINS MossdeepCity_SpaceCenter_2F 11 3 team_magma/magma_member_f team_magma/magma_member_m
+HB_AQUA_ADMINS AquaHideout_B2F 26 19 team_aqua/aqua_member_f team_aqua/aqua_member_m
+HB_MAY Route110 34 54 may/walking
+HB_WALLY VictoryRoad_1F 31 9 wally
+HB_WINSTRATES Route111 13 115 expert_f pokefan_f cooltrainer_m pokefan_m lass
+HB_KECLEON Route120 27 2 @kecleon
+HG_BRANDON BattleFrontier_BattlePyramidTop 17 7 frontier_brains/brandon
+HG_WALLACE EverGrandeCity_ChampionsRoom 6 5 wallace
+HG_DEOXYS BirthIsland_Exterior 15 12 @deoxys
+HG_WEATHER SootopolisCity 31 34 @groudon @kyogre
+HG_STEVEN MeteorFalls_StevensCave 19 3 steven
+HG_RAYQUAZA SkyPillar_Top 14 7 @rayquaza
 """
 
 
@@ -121,7 +147,7 @@ def render(root, layout, cx, cy, emerald=False):
     return frame
 
 
-def actor(frame, root, name, center):
+def actor(frame, root, name, center, top=68):
     folder = root / 'graphics/object_events/pics/people'
     if name.startswith('@'):
         path = Path('graphics/pokemon') / name[1:] / 'overworld.png'
@@ -140,7 +166,7 @@ def actor(frame, root, name, center):
         for x in range(width):
             i = sprite.getpixel((x, y))
             if i:
-                frame[y + 68][center - width // 2 + x] = colors[i] if colors else rgb555(rgb.getpixel((x, y)))
+                frame[y + top][center - width // 2 + x] = colors[i] if colors else rgb555(rgb.getpixel((x, y)))
 
 
 def distance(a, b):
@@ -200,9 +226,26 @@ def main():
     for line in SCENES.strip().splitlines():
         boss, name, x, y, *people = line.split()
         root, suffix = (JOHTO, '_hns') if boss.startswith(('JB_', 'JG_')) else (Path('.'), '_Frlg')
-        frame = render(root, layouts[name + suffix], int(x), int(y))
+        emerald = boss.startswith(('HB_', 'HG_'))
+        frame = render(root, layouts[name if emerald else name + suffix], int(x), int(y), emerald)
         for i, person in enumerate(people):
-            actor(frame, JOHTO if boss in ('JANINE', 'BLUE_GYM') else root, person, 120 + (2 * i + 1 - len(people)) * (36 if len(people) == 2 else 16))
+            # Hand-place groups on walkable tiles. Keep tall sprites clear of
+            # the player at (120, 50) and the menu below the scene.
+            spacing = 36 if len(people) == 2 else 16
+            center = 120 + (2 * i + 1 - len(people)) * spacing
+            top = 68
+            if boss == 'HB_TATE_LIZA':
+                center = 120 + i * 16
+            elif boss in ('HB_MAGMA_ADMINS', 'HB_AQUA_ADMINS'):
+                center = 104 + 32 * i
+            elif boss == 'HB_WINSTRATES':
+                center = 80 + 20 * i
+            elif boss == 'HG_WEATHER':
+                center = 70 + 136 * i
+                top = 56
+            elif boss == 'HG_RAYQUAZA':
+                center, top = 88, 53
+            actor(frame, JOHTO if boss in ('JANINE', 'BLUE_GYM') else root, person, center, top)
         (OUTPUT / (boss.lower() + '.bin')).write_bytes(pack(frame))
 
 

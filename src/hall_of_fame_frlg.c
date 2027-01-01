@@ -18,7 +18,7 @@
 #include "palette.h"
 #include "pc_screen_effect.h"
 #include "random.h"
-#include "run.h"
+#include "run_hoenn.h"
 #include "save.h"
 #include "scanline_effect.h"
 #include "sound.h"
@@ -342,7 +342,7 @@ static bool8 InitHallOfFameScreen(void)
         if (!gPaletteFade.active)
         {
             SetMainCallback2(CB2_HofIdle);
-            PlayBGM(MUS_RG_HALL_OF_FAME);
+            PlayBGM(RunIsHoenn() ? MUS_HALL_OF_FAME : MUS_RG_HALL_OF_FAME);
             return FALSE;
         }
         break;

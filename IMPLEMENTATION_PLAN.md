@@ -186,7 +186,7 @@ Only the six listed medicines are purchasable. No sale or buyback loop. With no 
 
 ## Hoenn implementation sequence
 
-Use this numbering for Hoenn. Preserve Kanto and Johto, build the ROM, test all three regions, and push a resumable checkpoint after each step. Phases 5.1 through 5.9 are complete.
+Use this numbering for Hoenn. Preserve Kanto and Johto, build the ROM, test all three regions, and push a resumable checkpoint after each step. Phases 5.1 through 5.10 are complete.
 
 | Phase | Scope |
 |---|---|

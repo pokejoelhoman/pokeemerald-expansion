@@ -110,7 +110,7 @@ static const struct RunRegionConfig sRegions[] = {
 #if TESTING // Headless scheduling tests only until Hoenn has playable encounters.
     [RUN_REGION_HOENN] = {
         .name = T("Hoenn"),
-        .intro = T("Hoenn region!"),
+        .intro = T("A new adventure in Hoenn!"),
         .heading = T("{COLOR BLUE}HOENN"),
         .labHeading = T("{COLOR BLUE}BIRCH'S LAB"),
         .firstFinale = HG_BRANDON,
@@ -177,6 +177,40 @@ static bool32 InBirchLab(void)
     return RunIsHoenn() && ((RUN.floor == 1 && !UI.settling) || UI.screen == PICK || UI.screen == NAME_DONE);
 }
 
+// The FireRed map table has no Hoenn headers. Keep both tracks with
+// the same opponent ID used by the field backdrop and battle terrain.
+static const struct
+{
+    u16 setup, battle;
+} sHoennMusic[HG_END - HB_FIRST] = {
+    [HB_ROXANNE - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_BRAWLY - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_WATTSON - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_FLANNERY - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_NORMAN - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_WINONA - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_TATE_LIZA - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_JUAN - HB_FIRST] = {MUS_GYM, MUS_VS_GYM_LEADER},
+    [HB_SIDNEY - HB_FIRST] = {MUS_VICTORY_ROAD, MUS_VS_ELITE_FOUR},
+    [HB_PHOEBE - HB_FIRST] = {MUS_VICTORY_ROAD, MUS_VS_ELITE_FOUR},
+    [HB_GLACIA - HB_FIRST] = {MUS_VICTORY_ROAD, MUS_VS_ELITE_FOUR},
+    [HB_DRAKE - HB_FIRST] = {MUS_VICTORY_ROAD, MUS_VS_ELITE_FOUR},
+    [HB_MAXIE - HB_FIRST] = {MUS_AQUA_MAGMA_HIDEOUT, MUS_VS_AQUA_MAGMA_LEADER},
+    [HB_ARCHIE - HB_FIRST] = {MUS_MT_CHIMNEY, MUS_VS_AQUA_MAGMA_LEADER},
+    [HB_MAGMA_ADMINS - HB_FIRST] = {MUS_RUSTBORO, MUS_VS_AQUA_MAGMA},
+    [HB_AQUA_ADMINS - HB_FIRST] = {MUS_AQUA_MAGMA_HIDEOUT, MUS_VS_AQUA_MAGMA},
+    [HB_MAY - HB_FIRST] = {MUS_ROUTE110, MUS_VS_RIVAL},
+    [HB_WALLY - HB_FIRST] = {MUS_VICTORY_ROAD, MUS_VS_RIVAL},
+    [HB_WINSTRATES - HB_FIRST] = {MUS_ROUTE110, MUS_VS_TRAINER},
+    [HB_KECLEON - HB_FIRST] = {MUS_ROUTE120, MUS_VS_WILD},
+    [HG_BRANDON - HB_FIRST] = {MUS_B_PYRAMID_TOP, MUS_VS_REGI},
+    [HG_WALLACE - HB_FIRST] = {MUS_VICTORY_ROAD, MUS_VS_CHAMPION},
+    [HG_DEOXYS - HB_FIRST] = {MUS_RG_ENCOUNTER_DEOXYS, MUS_RG_VS_DEOXYS},
+    [HG_WEATHER - HB_FIRST] = {MUS_ABNORMAL_WEATHER, MUS_VS_KYOGRE_GROUDON},
+    [HG_STEVEN - HB_FIRST] = {MUS_CAVE_OF_ORIGIN, MUS_VS_CHAMPION},
+    [HG_RAYQUAZA - HB_FIRST] = {MUS_RAYQUAZA_APPEARS, MUS_VS_RAYQUAZA},
+};
+
 u16 RunSetupMusic(void)
 {
     static const u16 locations[] = {
@@ -207,14 +241,10 @@ u16 RunSetupMusic(void)
         [FINAL_BOSS] = MAP_CERULEAN_CAVE_B1F,
     };
     u32 boss = StageBoss();
-    if (InBirchLab() || RunIsHoennBoss(boss))
+    if (InBirchLab())
         return MUS_BIRCH_LAB;
-    if (RunIsHoennFinale(boss))
-    {
-        static const u16 music[] = {MUS_B_PYRAMID_TOP, MUS_VICTORY_ROAD, MUS_RG_ENCOUNTER_DEOXYS,
-            MUS_ABNORMAL_WEATHER, MUS_CAVE_OF_ORIGIN, MUS_RAYQUAZA_APPEARS};
-        return music[boss - HG_BRANDON];
-    }
+    if (RunIsHoennBoss(boss) || RunIsHoennFinale(boss))
+        return sHoennMusic[boss - HB_FIRST].setup;
     if (RunIsJohtoFinale(boss))
     {
         static const u16 music[] = {MUS_RG_PALLET, MUS_RG_VICTORY_ROAD, MUS_HG_POKEMON_LEAGUE,
@@ -273,17 +303,21 @@ u16 RunMenuMusic(void)
 
 u16 RunBattleMusic(u32 opponent)
 {
+    if (RunIsHoennBoss(opponent) || RunIsHoennFinale(opponent))
+        return sHoennMusic[opponent - HB_FIRST].battle;
+    if (RunIsHoennTrainer(opponent))
+    {
+        u32 trainer = opponent - HOENN_TRAINER_BASE;
+        if (trainer == HT_MAGMA || trainer == HT_AQUA || trainer == HT_MAGMA_PAIR || trainer == HT_AQUA_PAIR)
+            return MUS_VS_AQUA_MAGMA;
+        return MUS_VS_TRAINER;
+    }
     if (opponent >= JB_FALKNER && opponent <= JB_KAREN)
         return MUS_RG_VS_GYM_LEADER;
     if ((opponent >= BROCK && opponent <= VIRIDIAN) || (opponent >= LORELEI && opponent <= LANCE))
         return MUS_RG_VS_GYM_LEADER;
     switch (opponent)
     {
-    case HG_BRANDON: return MUS_VS_REGI;
-    case HG_WALLACE: case HG_STEVEN: return MUS_VS_CHAMPION;
-    case HG_DEOXYS: return MUS_RG_VS_DEOXYS;
-    case HG_WEATHER: return MUS_VS_KYOGRE_GROUDON;
-    case HG_RAYQUAZA: return MUS_VS_RAYQUAZA;
     case JB_SUDOWOODO: case JB_RED_GYARADOS:
     case SLEEPER: case GHOST_BOSS: return MUS_RG_VS_WILD;
     case JG_LEADERS: return MUS_RG_VS_GYM_LEADER;
@@ -483,8 +517,7 @@ static u32 LeaderScene(u32 species);
 // normal field camera starts at y=40 and pans to y=68 for the compact menu.
 static void ShowScene(u32 id)
 {
-    // Keep the lab visible until the Hoenn boss backdrops are assigned.
-    if (RunIsHoenn() && (InBirchLab() || id >= ARRAY_COUNT(sScenes) || !sScenes[id].data))
+    if (InBirchLab())
         id = SCENE_BIRCH_LAB;
     if (UI.scene == id || id >= ARRAY_COUNT(sScenes) || !sScenes[id].data)
         return;
@@ -1296,7 +1329,8 @@ static const u8 *MoveEffectText(enum Move move)
     case MOVE_THIEF: case MOVE_COVET:
         return T("Deals damage without stealing\nthe foe's item.");
     case MOVE_TRICK:
-        return RunIsJohto() ? T("Fails in Johto Run. Held items\ncannot be swapped.")
+        return RunIsHoenn() ? T("Fails in Hoenn Run. Held items\ncannot be swapped.")
+             : RunIsJohto() ? T("Fails in Johto Run. Held items\ncannot be swapped.")
                             : T("Fails in Kanto Run. Held items\ncannot be swapped.");
     default:
         return GetMoveDescription(move);
@@ -1580,8 +1614,8 @@ static void DrawPrep(u32 boss, u32 bossBattle)
 
 static void Draw(void)
 {
-    // Leave the town and Elm visible above the opening dialogue.
-    bool32 opening = (UI.screen == INTRO || UI.screen == DRAFT_SAVE) && RunIsJohto();
+    // Keep the regional opening visible above the dialogue.
+    bool32 opening = (UI.screen == INTRO || UI.screen == DRAFT_SAVE) && (RunIsJohto() || RunIsHoenn());
     u32 height = UI.screen == PREP ? 10 : opening ? 7 : 18;
     RemovePic();
     if (UI.window != WINDOW_NONE && GetWindowAttribute(UI.window, WINDOW_HEIGHT) != height)
@@ -1604,7 +1638,7 @@ static void Draw(void)
     case SAVE_RECRUIT: case SAVE_PREP: case SAVE_ITEM: case FINISH:
         if (opening)
         {
-            Print(4, 0, T("{COLOR BLUE}PROF. ELM'S LAB"));
+            Print(4, 0, RunIsHoenn() ? T("{COLOR BLUE}PROF. BIRCH'S LAB") : T("{COLOR BLUE}PROF. ELM'S LAB"));
             Print(4, 18, T("Saving your run..."));
             Print(4, 36, T("Please don't turn off the power."));
             break;

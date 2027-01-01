@@ -1,12 +1,14 @@
 #include "global.h"
 #include "battle.h"
 #include "constants/trainers.h"
+#include "constants/songs.h"
 #include "move.h"
 #include "string_util.h"
 #include "trainer_tower.h"
 #include "item.h"
 #include "item_use.h"
 #include "pokemon.h"
+#include "party_menu.h"
 #include "run_hoenn.h"
 #include "test/test.h"
 
@@ -1125,4 +1127,150 @@ TEST("Hoenn wild: invalid species, slot counts and reserved stage conflicts cann
     RUN.hoenn.roamerSlots = 7;
     RUN.floor = 3;
     EXPECT(!RunCanContinue());
+}
+
+TEST("Hoenn presentation: every boss has regional setup, battle music and matching terrain")
+{
+    static const u16 setup[] = {
+        MUS_GYM, MUS_GYM, MUS_GYM, MUS_GYM,
+        MUS_GYM, MUS_GYM, MUS_GYM, MUS_GYM,
+        MUS_VICTORY_ROAD, MUS_VICTORY_ROAD, MUS_VICTORY_ROAD, MUS_VICTORY_ROAD,
+        MUS_AQUA_MAGMA_HIDEOUT, MUS_MT_CHIMNEY, MUS_RUSTBORO, MUS_AQUA_MAGMA_HIDEOUT,
+        MUS_ROUTE110, MUS_VICTORY_ROAD, MUS_ROUTE110, MUS_ROUTE120,
+        MUS_B_PYRAMID_TOP, MUS_VICTORY_ROAD, MUS_RG_ENCOUNTER_DEOXYS, MUS_ABNORMAL_WEATHER,
+        MUS_CAVE_OF_ORIGIN, MUS_RAYQUAZA_APPEARS,
+    };
+    static const u16 battle[] = {
+        MUS_VS_GYM_LEADER, MUS_VS_GYM_LEADER, MUS_VS_GYM_LEADER, MUS_VS_GYM_LEADER,
+        MUS_VS_GYM_LEADER, MUS_VS_GYM_LEADER, MUS_VS_GYM_LEADER, MUS_VS_GYM_LEADER,
+        MUS_VS_ELITE_FOUR, MUS_VS_ELITE_FOUR, MUS_VS_ELITE_FOUR, MUS_VS_ELITE_FOUR,
+        MUS_VS_AQUA_MAGMA_LEADER, MUS_VS_AQUA_MAGMA_LEADER, MUS_VS_AQUA_MAGMA, MUS_VS_AQUA_MAGMA,
+        MUS_VS_RIVAL, MUS_VS_RIVAL, MUS_VS_TRAINER, MUS_VS_WILD,
+        MUS_VS_REGI, MUS_VS_CHAMPION, MUS_RG_VS_DEOXYS, MUS_VS_KYOGRE_GROUDON,
+        MUS_VS_CHAMPION, MUS_VS_RAYQUAZA,
+    };
+    static const u8 terrain[] = {
+        BATTLE_ENVIRONMENT_MOUNTAIN, BATTLE_ENVIRONMENT_GYM, BATTLE_ENVIRONMENT_LEADER,
+        BATTLE_ENVIRONMENT_SAND, BATTLE_ENVIRONMENT_GYM, BATTLE_ENVIRONMENT_RAYQUAZA,
+        BATTLE_ENVIRONMENT_LEADER, BATTLE_ENVIRONMENT_POND, BATTLE_ENVIRONMENT_SIDNEY,
+        BATTLE_ENVIRONMENT_PHOEBE, BATTLE_ENVIRONMENT_GLACIA, BATTLE_ENVIRONMENT_DRAKE,
+        BATTLE_ENVIRONMENT_GROUDON, BATTLE_ENVIRONMENT_UNDERWATER, BATTLE_ENVIRONMENT_MAGMA,
+        BATTLE_ENVIRONMENT_AQUA, BATTLE_ENVIRONMENT_GRASS, BATTLE_ENVIRONMENT_CAVE,
+        BATTLE_ENVIRONMENT_GRASS, BATTLE_ENVIRONMENT_LONG_GRASS, BATTLE_ENVIRONMENT_MOUNTAIN,
+        BATTLE_ENVIRONMENT_CHAMPION, BATTLE_ENVIRONMENT_PLAIN, BATTLE_ENVIRONMENT_WATER,
+        BATTLE_ENVIRONMENT_CAVE, BATTLE_ENVIRONMENT_RAYQUAZA,
+    };
+
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    EXPECT_EQ(RunSetupMusic(), MUS_BIRCH_LAB);
+    u32 flags = gBattleTypeFlags;
+    for (u32 i = 0; i < HG_END - HB_FIRST; i++)
+    {
+        u32 id = HB_FIRST + i;
+        for (u32 seed = 0; seed < 1000; seed++)
+        {
+            RunSeedHoennSchedule(seed);
+            if (RunIsHoennFinale(id) || RunBoss(3) == id)
+                break;
+        }
+        RUN.floor = RunIsHoennFinale(id) ? RUN_GAUNTLET + id - HG_BRANDON : 3;
+        RUN.phase = RUN_READY;
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER_TOWER | BATTLE_TYPE_TRAINER;
+        EXPECT_EQ(RunBoss(RUN.floor), id);
+        EXPECT_EQ(RunSetupMusic(), setup[i]);
+        EXPECT_EQ(RunBattleMusic(id), battle[i]);
+        EXPECT_EQ(RunBattleEnvironment(), terrain[i]);
+        if (RunIsHoennBoss(id))
+        {
+            RUN.floor = 2;
+            EXPECT_EQ(RunSetupMusic(), setup[i]);
+            EXPECT_EQ(RunBattleEnvironment(), terrain[i]);
+            RUN.phase = RUN_WILD;
+            gBattleTypeFlags = BATTLE_TYPE_TRAINER_TOWER;
+            EXPECT_EQ(RunBattleEnvironment(), terrain[i]);
+        }
+    }
+    gBattleTypeFlags = flags;
+    for (u32 i = 0; i < HT_COUNT; i++)
+    {
+        bool32 grunt = i == HT_MAGMA || i == HT_AQUA || i == HT_MAGMA_PAIR || i == HT_AQUA_PAIR;
+        EXPECT_EQ(RunBattleMusic(HOENN_TRAINER_BASE + i), grunt ? MUS_VS_AQUA_MAGMA : MUS_VS_TRAINER);
+    }
+}
+
+TEST("Hoenn economy: all Emerald machine IDs, prices and regional compatibility counts")
+{
+    static const u16 moves[] = {
+        MOVE_FOCUS_PUNCH, MOVE_DRAGON_CLAW, MOVE_WATER_PULSE, MOVE_CALM_MIND, MOVE_ROAR,
+        MOVE_TOXIC, MOVE_HAIL, MOVE_BULK_UP, MOVE_BULLET_SEED, MOVE_HIDDEN_POWER,
+        MOVE_SUNNY_DAY, MOVE_TAUNT, MOVE_ICE_BEAM, MOVE_BLIZZARD, MOVE_HYPER_BEAM,
+        MOVE_LIGHT_SCREEN, MOVE_PROTECT, MOVE_RAIN_DANCE, MOVE_GIGA_DRAIN, MOVE_SAFEGUARD,
+        MOVE_FRUSTRATION, MOVE_SOLAR_BEAM, MOVE_IRON_TAIL, MOVE_THUNDERBOLT, MOVE_THUNDER,
+        MOVE_EARTHQUAKE, MOVE_RETURN, MOVE_DIG, MOVE_PSYCHIC, MOVE_SHADOW_BALL,
+        MOVE_BRICK_BREAK, MOVE_DOUBLE_TEAM, MOVE_REFLECT, MOVE_SHOCK_WAVE, MOVE_FLAMETHROWER,
+        MOVE_SLUDGE_BOMB, MOVE_SANDSTORM, MOVE_FIRE_BLAST, MOVE_ROCK_TOMB, MOVE_AERIAL_ACE,
+        MOVE_TORMENT, MOVE_FACADE, MOVE_SECRET_POWER, MOVE_REST, MOVE_ATTRACT,
+        MOVE_THIEF, MOVE_STEEL_WING, MOVE_SKILL_SWAP, MOVE_SNATCH, MOVE_OVERHEAT,
+        MOVE_CUT, MOVE_FLY, MOVE_SURF, MOVE_STRENGTH, MOVE_FLASH,
+        MOVE_ROCK_SMASH, MOVE_WATERFALL, MOVE_DIVE,
+    };
+    static const u16 prices[] = {
+        3500, 3500, 3500, 3500, 2000, 3500, 2000, 3500, 3500, 3500,
+        2000, 2000, 6000, 3500, 3500, 3500, 3500, 2000, 3500, 2000,
+        3500, 3500, 3500, 6000, 3500, 6000, 3500, 3500, 6000, 6000,
+        3500, 3500, 3500, 3500, 6000, 6000, 2000, 3500, 3500, 3500,
+        2000, 3500, 3500, 3500, 2000, 3500, 3500, 2000, 2000, 3500,
+    };
+    static const u8 compatible[] = {
+        54, 11, 82, 34, 42, 195, 50, 17, 23, 195,
+        141, 44, 83, 72, 96, 44, 195, 143, 46, 43,
+        195, 63, 57, 55, 52, 68, 195, 70, 39, 73,
+        64, 195, 34, 70, 47, 28, 50, 46, 76, 60,
+        39, 195, 195, 195, 173, 73, 20, 25, 31, 15,
+        52, 18, 53, 100, 87, 104, 44, 42,
+    };
+
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    EXPECT_EQ(ARRAY_COUNT(moves), 58);
+    for (u32 i = 0; i < ARRAY_COUNT(moves); i++)
+    {
+        u32 item = i < 50 ? ITEM_TM01 + i : ITEM_HM01 + i - 50;
+        EXPECT_EQ(GetItemTMHMMoveId(item), moves[i]);
+        EXPECT_EQ(GetTMHMMoveId(GetItemTMHMIndex(item)), moves[i]);
+        EXPECT_EQ(RunPrice(item), i < 50 ? prices[i] : 0);
+        if (i < 50)
+            EXPECT_EQ(GetItemPrice(item), prices[i]);
+        u32 count = 0;
+        for (u32 species = 1; species < ARRAY_COUNT(gHoennSpecies); species++)
+            if (gHoennSpecies[species].pool && CanLearnTeachableMove(species, moves[i]))
+                count++;
+        EXPECT_EQ(count, compatible[i]);
+    }
+}
+
+TEST("Hoenn tutor: every species fits the scrolling list with no known or duplicate moves")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_TUTOR;
+    TEAM_SIZE = 1;
+    for (u32 species = 1; species < ARRAY_COUNT(gHoennSpecies); species++)
+    {
+        if (!gHoennSpecies[species].pool)
+            continue;
+        struct RunTutorList list;
+        CreateMon(&TEAM[0], species, MAX_LEVEL, 1, OTID_STRUCT_PLAYER_ID);
+        RunTutorMoves(&TEAM[0], &list);
+        EXPECT(list.count < RUN_TUTOR_CAPACITY);
+        for (u32 j = 0; j < list.count; j++)
+        {
+            u32 move = list.moves[j];
+            EXPECT(move && move < MOVES_COUNT_GEN3);
+            EXPECT(!MonKnowsMove(&TEAM[0], move));
+            // Goldeen and Seaking can relearn Waterfall by level.
+            if (move == MOVE_SURF || move == MOVE_WATERFALL)
+                EXPECT(list.sources[j] == TUTOR_LEVEL && HoennNaturalMove(species, MAX_LEVEL, move));
+            for (u32 k = 0; k < j; k++)
+                EXPECT(move != list.moves[k]);
+        }
+    }
 }

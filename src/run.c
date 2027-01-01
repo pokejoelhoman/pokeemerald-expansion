@@ -201,6 +201,12 @@ u16 RunSetupMusic(void)
         [FINAL_BOSS] = MAP_CERULEAN_CAVE_B1F,
     };
     u32 boss = StageBoss();
+    if (RunIsHoennFinale(boss))
+    {
+        static const u16 music[] = {MUS_B_PYRAMID_TOP, MUS_VICTORY_ROAD, MUS_RG_ENCOUNTER_DEOXYS,
+            MUS_ABNORMAL_WEATHER, MUS_CAVE_OF_ORIGIN, MUS_RAYQUAZA_APPEARS};
+        return music[boss - HG_BRANDON];
+    }
     if (RunIsJohtoFinale(boss))
     {
         static const u16 music[] = {MUS_RG_PALLET, MUS_RG_VICTORY_ROAD, MUS_HG_POKEMON_LEAGUE,
@@ -265,6 +271,11 @@ u16 RunBattleMusic(u32 opponent)
         return MUS_RG_VS_GYM_LEADER;
     switch (opponent)
     {
+    case HG_BRANDON: return MUS_VS_REGI;
+    case HG_WALLACE: case HG_STEVEN: return MUS_VS_CHAMPION;
+    case HG_DEOXYS: return MUS_RG_VS_DEOXYS;
+    case HG_WEATHER: return MUS_VS_KYOGRE_GROUDON;
+    case HG_RAYQUAZA: return MUS_VS_RAYQUAZA;
     case JB_SUDOWOODO: case JB_RED_GYARADOS:
     case SLEEPER: case GHOST_BOSS: return MUS_RG_VS_WILD;
     case JG_LEADERS: return MUS_RG_VS_GYM_LEADER;
@@ -1879,7 +1890,13 @@ static void Draw(void)
         {
             Print(4, 2, T("{COLOR BLUE}Congratulations, Champion!"));
             Print(4, 24, T("And so, with 30 victories,"));
-            if (RunIsJohto())
+            if (RunIsHoenn())
+            {
+                Print(4, 41, T("our heroes conquer Hoenn!"));
+                Print(4, 61, T("Even up on Sky Pillar,"));
+                Print(4, 78, T("this team was a cut above!"));
+            }
+            else if (RunIsJohto())
             {
                 Print(4, 41, T("our heroes conquer Johto!"));
                 Print(4, 61, T("Even Red had to admit..."));

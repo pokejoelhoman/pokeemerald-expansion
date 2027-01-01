@@ -867,3 +867,114 @@ TEST("Hoenn bosses: signature power gates and enemy-only Shedinja")
     for (u32 i = 0; i < 3; i++)
         EXPECT(GetMonData(&gRunOffers[i], MON_DATA_SPECIES) != SPECIES_SHEDINJA);
 }
+
+static bool32 FinaleMove(u32 species, u32 level, u32 move)
+{
+    const struct HoennMoves *pool = RunHoennMoves(species);
+    for (const struct LevelUpMove *m = pool->levels; m->move != LEVEL_UP_MOVE_END && m->level <= level; m++)
+        if (m->move == move)
+            return TRUE;
+    const u16 *lists[] = {pool->machines, pool->eggs, pool->tutors};
+    for (u32 i = 0; i < ARRAY_COUNT(lists); i++)
+        for (const u16 *m = lists[i]; *m != MOVE_UNAVAILABLE; m++)
+            if (*m == move)
+                return TRUE;
+    return FALSE;
+}
+
+TEST("Hoenn finale: all six fights replay legal teams, rewards, portraits and terrain")
+{
+    static const u8 sizes[] = {3, 6, 4, 2, 6, 1};
+    static const u8 levels[] = {64, 63, 65, 72, 69, 100};
+    static const u16 aces[] = {0, SPECIES_MILOTIC, SPECIES_DEOXYS_ATTACK, SPECIES_GROUDON, SPECIES_METAGROSS, SPECIES_RAYQUAZA};
+    static const u8 environments[] = {BATTLE_ENVIRONMENT_MOUNTAIN, BATTLE_ENVIRONMENT_CHAMPION,
+        BATTLE_ENVIRONMENT_PLAIN, BATTLE_ENVIRONMENT_WATER, BATTLE_ENVIRONMENT_CAVE, BATTLE_ENVIRONMENT_RAYQUAZA};
+    static const u16 items[] = {ITEM_FULL_RESTORE, ITEM_MAX_REVIVE, ITEM_FULL_RESTORE, ITEM_MAX_REVIVE, ITEM_MAX_REVIVE, ITEM_MASTER_BALL};
+    u32 index = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(sizes); i++) PARAMETRIZE { index = i; }
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    SetDoubleParties();
+    RUN.phase = RUN_READY;
+    RUN.floor = RUN_GAUNTLET + index;
+    u32 id = HG_BRANDON + index;
+    u32 flags = gBattleTypeFlags;
+    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
+    EXPECT_EQ(RunBattleEnvironment(), environments[index]);
+    gBattleTypeFlags = flags;
+    EXPECT_EQ(gRunOpponents[id].item, items[index]);
+    EXPECT_EQ(RunPortrait(id, 0), gRunOpponents[id].trainer);
+    EXPECT_EQ(RunBossPartnerPortrait(id), id == HG_WEATHER ? TRAINER_PIC_RUN_GROUDON : TRAINER_PIC_NONE);
+    EXPECT_EQ(!!(RunTrainerBattleFlags() & BATTLE_TYPE_DOUBLE), id == HG_WEATHER);
+    if (id != HG_RAYQUAZA)
+        EXPECT_EQ(RunNextPhase(RUN.floor + 1, FALSE), RUN_REWARD);
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    for (u32 seed = 0; seed < 12; seed++)
+    {
+        RUN.seed = seed;
+        RunGenerateEnemy();
+        EXPECT_EQ(gRunOpponent, id);
+        EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], sizes[index]);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), RunHoennBossClass(id));
+        u8 name[32];
+        GetTrainerTowerOpponentName(name);
+        EXPECT(StringLength(name) && StringLength(name) <= TRAINER_NAME_LENGTH);
+        EXPECT_EQ(RunCalculateRewards((struct RunBonuses){}).baseXp == 0, id == HG_RAYQUAZA);
+        if (aces[index])
+            EXPECT_EQ(GetMonData(&party[sizes[index] - 1], MON_DATA_SPECIES), aces[index]);
+        for (u32 i = 0; i < sizes[index]; i++)
+        {
+            struct Pokemon *mon = &party[i];
+            u32 s = GetMonData(mon, MON_DATA_SPECIES);
+            if (id == HG_BRANDON)
+                EXPECT(s == SPECIES_REGIROCK || s == SPECIES_REGICE || s == SPECIES_REGISTEEL);
+            if (id == HG_DEOXYS)
+                EXPECT_EQ(RunHoennBaseSpecies(s), SPECIES_DEOXYS);
+            for (u32 j = 0; j < i; j++)
+                EXPECT(s != GetMonData(&party[j], MON_DATA_SPECIES));
+            EXPECT_EQ(GetMonData(mon, MON_DATA_LEVEL), levels[index]);
+            EXPECT_EQ(GetMonData(mon, MON_DATA_HELD_ITEM) == ITEM_NONE, id == HG_RAYQUAZA);
+            for (u32 j = 0; j < MAX_MON_MOVES; j++)
+            {
+                u32 move = GetMonData(mon, MON_DATA_MOVE1 + j);
+                EXPECT(move && move < MOVES_COUNT_GEN3);
+                EXPECT(FinaleMove(s, levels[index], move));
+                for (u32 k = 0; k < j; k++)
+                    EXPECT(move != GetMonData(mon, MON_DATA_MOVE1 + k));
+            }
+            gRunOffers[0] = *mon;
+            RunGenerateEnemy();
+            EXPECT(SameBossRecruit(&gRunOffers[0], &party[i]));
+        }
+    }
+}
+
+TEST("Hoenn finale: the slower weather setter determines the coverage pool")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_READY;
+    RUN.floor = RUN_GAUNTLET + HG_WEATHER - HG_BRANDON;
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    u32 sun = 0, solar = 0, protect = 0;
+    for (u32 seed = 0; seed < 128; seed++)
+    {
+        RUN.seed = seed;
+        RunGenerateEnemy();
+        EXPECT_EQ(GetMonAbility(&party[0]), ABILITY_DRIZZLE);
+        EXPECT_EQ(GetMonAbility(&party[1]), ABILITY_DROUGHT);
+        u32 kyogre = GetMonData(&party[0], MON_DATA_SPEED);
+        u32 groudon = GetMonData(&party[1], MON_DATA_SPEED);
+        EXPECT(kyogre != groudon);
+        sun += groudon < kyogre;
+        EXPECT_EQ(GetMonData(&party[0], MON_DATA_MOVE3), groudon < kyogre ? MOVE_THUNDERBOLT : MOVE_THUNDER);
+        EXPECT_EQ(GetMonData(&party[1], MON_DATA_MOVE1), MOVE_EARTHQUAKE);
+        protect += GetMonData(&party[0], MON_DATA_MOVE4) == MOVE_PROTECT;
+        if (GetMonData(&party[1], MON_DATA_MOVE4) == MOVE_SOLAR_BEAM)
+        {
+            EXPECT(groudon < kyogre);
+            solar++;
+        }
+    }
+    EXPECT(sun > 40 && sun < 88);
+    EXPECT(solar > sun / 2 && solar < sun);
+    EXPECT(protect > 40 && protect < 88);
+}

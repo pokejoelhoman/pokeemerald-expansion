@@ -390,7 +390,7 @@ u8 GetTrainerTowerOpponentClass(void)
     case SPECIAL_NONE: break;
     default: return TRAINER_CLASS_BOSS_FRLG;
     }
-    if (RunIsHoennBoss(gRunOpponent))
+    if (RunIsHoennBoss(gRunOpponent) || RunIsHoennFinale(gRunOpponent))
         return RunHoennBossClass(gRunOpponent);
     if (RunIsJohtoBoss(gRunOpponent) || RunIsJohtoFinale(gRunOpponent))
         return RunJohtoBossClass(gRunOpponent);
@@ -417,6 +417,8 @@ void GetTrainerTowerOpponentName(u8 *dest)
         StringCopy(dest, COMPOUND_STRING("Tate&Liza"));
     else if (gRunOpponent == HB_MAGMA_ADMINS || gRunOpponent == HB_AQUA_ADMINS)
         StringCopy(dest, COMPOUND_STRING("Duo"));
+    else if (gRunOpponent == HG_WEATHER)
+        StringCopy(dest, COMPOUND_STRING("Sea & Land"));
     else if (gRunOpponent == JG_TOWERS)
         StringCopy(dest, COMPOUND_STRING("Tower Duo"));
     else if (gRunOpponent == JB_KIMONO_GIRLS)
@@ -458,6 +460,7 @@ u8 RunBossPartnerPortrait(u32 id)
     {
     case HB_MAGMA_ADMINS: return TRAINER_PIC_RUN_COURTNEY;
     case HB_AQUA_ADMINS: return TRAINER_PIC_AQUA_ADMIN_F;
+    case HG_WEATHER: return TRAINER_PIC_RUN_GROUDON;
     case JG_TOWERS: return TRAINER_PIC_JOHTO_HO_OH;
     default: return TRAINER_PIC_NONE;
     }
@@ -467,7 +470,7 @@ u8 RunPortrait(u32 opponent, u32 trainer)
 {
     if (opponent == JG_LEADERS)
         return RunLeaderPortrait(RunJohtoLeaderAt(RUN.seed, 0));
-    if (RunIsHoennBoss(opponent) || RunIsJohtoBoss(opponent) || RunIsJohtoFinale(opponent))
+    if (RunIsHoennBoss(opponent) || RunIsHoennFinale(opponent) || RunIsJohtoBoss(opponent) || RunIsJohtoFinale(opponent))
         return gRunOpponents[opponent].trainer;
     if (RunIsHoennTrainer(opponent))
         return gHoennTrainers[opponent - HOENN_TRAINER_BASE].variants[trainer].portrait;

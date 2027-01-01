@@ -77,6 +77,11 @@ static inline bool32 RunIsHoennBoss(u32 id)
     return id >= HB_FIRST && id < HB_END;
 }
 
+static inline bool32 RunIsHoennFinale(u32 id)
+{
+    return id >= HG_BRANDON && id < HG_END;
+}
+
 u8 RunHoennBossClass(u32 id);
 u8 RunBossPartnerPortrait(u32 id);
 u8 RunWinstratePortrait(u32 species);

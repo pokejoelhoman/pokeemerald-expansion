@@ -590,6 +590,14 @@ extern const u32 gMonFrontPic_Butterfree[], gMonFrontPic_Squirtle[], gMonFrontPi
 extern const u16 gMonShinyPalette_Butterfree[], gMonPalette_Squirtle[], gMonPalette_Tentacruel[], gMonPalette_Aerodactyl[];
 extern const u32 gMonFrontPic_Sudowoodo[], gMonFrontPic_Gyarados[];
 extern const u16 gMonPalette_Sudowoodo[], gMonShinyPalette_Gyarados[];
+extern const u32 gMonFrontPic_DeoxysNormal[];
+extern const u16 gMonPalette_DeoxysNormal[];
+extern const u32 gMonFrontPic_Kyogre[];
+extern const u16 gMonPalette_Kyogre[];
+extern const u32 gMonFrontPic_Groudon[];
+extern const u16 gMonPalette_Groudon[];
+extern const u32 gMonFrontPic_Rayquaza[];
+extern const u16 gMonPalette_Rayquaza[];
 extern const u32 gMonFrontPic_Kecleon[];
 extern const u16 gMonPalette_Kecleon[];
 extern const u32 gMonFrontPic_Snorlax[], gMonFrontPic_Mewtwo[];
@@ -714,6 +722,10 @@ const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =
     [TRAINER_PIC_RUN_TENTACRUEL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Tentacruel, gMonPalette_Tentacruel)},
     [TRAINER_PIC_RUN_AERODACTYL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Aerodactyl, gMonPalette_Aerodactyl)},
     [TRAINER_PIC_RUN_COURTNEY] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_Courtney, gTrainerPalette_Courtney)},
+    [TRAINER_PIC_RUN_DEOXYS] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_DeoxysNormal, gMonPalette_DeoxysNormal)},
+    [TRAINER_PIC_RUN_KYOGRE] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Kyogre, gMonPalette_Kyogre)},
+    [TRAINER_PIC_RUN_GROUDON] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Groudon, gMonPalette_Groudon)},
+    [TRAINER_PIC_RUN_RAYQUAZA] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Rayquaza, gMonPalette_Rayquaza)},
     [TRAINER_PIC_RUN_KECLEON] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Kecleon, gMonPalette_Kecleon)},
     [TRAINER_PIC_RUN_SNORLAX] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Snorlax, gMonPalette_Snorlax)},
     [TRAINER_PIC_RUN_GHOST] = {.frontPic = TRAINER_FRONT_PIC(gGhostFrontPic, gGhostPalette)},

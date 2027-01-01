@@ -17,6 +17,7 @@
 #include "data/run/hoenn_species.h"
 #include "data/run/hoenn_trainers.h"
 #include "data/run/hoenn_bosses.h"
+#include "data/run/hoenn_finale.h"
 #include "data/run/johto_trainers.h"
 #include "data/run/johto_bosses.h"
 #include "data/run/johto_finale.h"
@@ -1018,7 +1019,7 @@ u32 RunFavorableNature(u32 species, u32 personality)
 
 enum GenerationRole { ENEMY_MON, PLAYER_OFFER, BOSS_REPLAY };
 
-static void Generate(struct Pokemon *mon, u32 species, u32 level, enum GenerationRole role, bool32 strong, const struct OakPartner *oak)
+static void GenerateWithNature(struct Pokemon *mon, u32 species, u32 level, enum GenerationRole role, bool32 strong, const struct OakPartner *oak, u32 nature)
 {
     bool32 player = role == PLAYER_OFFER;
     u32 shiny = player && species == RunBeastSpecies() ? RUN.beastShiny : Roll(512) == 0;
@@ -1028,9 +1029,10 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
     pid |= Roll(65536);
     bool32 baby = RunIsHoenn() ? species < ARRAY_COUNT(gHoennSpecies) && gHoennSpecies[species].isBaby
                                : RunIsJohto() && species <= SPECIES_CELEBI && gJohtoSpecies[species].isBaby;
-    if (baby || shiny || (player && (RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT)))
+    if (nature != NATURE_RANDOM || baby || shiny || (player && (RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT)))
     {
-        u32 nature = RunFavorableNature(species, pid);
+        if (nature == NATURE_RANDOM)
+            nature = RunFavorableNature(species, pid);
         ModifyPersonalityForNature(&pid, nature);
         // The helper can wrap at the ends of the 32-bit personality range.
         if (GetNatureFromPersonality(pid) != nature)
@@ -1042,7 +1044,7 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
     if (baby)
         for (u32 stat = 0; stat < NUM_STATS; stat++)
             ivs |= 24u << (5 * stat);
-    if (shiny || (!player && (gRunOpponent == JG_TOWERS || gRunOpponent == JG_RED)))
+    if (shiny || (!player && (gRunOpponent == JG_TOWERS || gRunOpponent == JG_RED || RunIsHoennFinale(gRunOpponent))))
         ivs = 0x3FFFFFFF;
     if (oak)
     {
@@ -1068,11 +1070,16 @@ static void Generate(struct Pokemon *mon, u32 species, u32 level, enum Generatio
         blocked = TYPE_MYSTERY;
         SetMonData(mon, MON_DATA_TERA_TYPE, &blocked);
         CalculateMonStats(mon);
-        if (!oak && gRunOpponent >= BROCK && !regionalTrainer && !RunIsJohtoFinale(gRunOpponent))
+        if (!oak && gRunOpponent >= BROCK && !regionalTrainer && !RunIsJohtoFinale(gRunOpponent) && !RunIsHoennFinale(gRunOpponent))
             SetBossMoves(mon, species, level, gRunOpponent);
     }
     u32 hp = GetMonData(mon, MON_DATA_MAX_HP);
     SetMonData(mon, MON_DATA_HP, &hp);
+}
+
+static void Generate(struct Pokemon *mon, u32 species, u32 level, enum GenerationRole role, bool32 strong, const struct OakPartner *oak)
+{
+    GenerateWithNature(mon, species, level, role, strong, oak, NATURE_RANDOM);
 }
 
 // Trainer pools can contain Shedinja even though it never enters a recruit bag.
@@ -1685,6 +1692,8 @@ u8 RunBattleEnvironment(void)
         return BATTLE_ENVIRONMENT_COUNT;
 
     u32 boss = RunBoss(RUN.floor);
+    if (RunIsHoennFinale(boss))
+        return sHoennFinale[boss - HG_BRANDON].environment;
     if (RunIsHoennBoss(boss))
         return sHoennBossRules[boss - HB_FIRST].environment;
     if (RunIsJohtoBoss(boss) || RunIsJohtoFinale(boss))
@@ -1727,6 +1736,8 @@ static u32 BossPartnerKey(u32 id, u32 species)
 
 u8 RunHoennBossClass(u32 id)
 {
+    if (RunIsHoennFinale(id))
+        return sHoennFinale[id - HG_BRANDON].trainerClass;
     return sHoennBossRules[id - HB_FIRST].trainerClass;
 }
 
@@ -2057,6 +2068,33 @@ static u32 SilverPartner(u32 usual, u32 uncommon, u32 rare)
     return roll < 75 ? usual : roll < 90 ? uncommon : rare;
 }
 
+static u32 BuildHoennFinale(struct Pokemon *party, u32 id)
+{
+    const struct HoennFinale *fight = &sHoennFinale[id - HG_BRANDON];
+    const struct HoennFinalist *team = fight->team;
+    // Both have base 90 Speed, equal IVs and no EVs. Quiet Kyogre or
+    // Brave Groudon activates last. Leave Drizzle, Drought and AI intact.
+    if (id == HG_WEATHER && UniformRoll(2))
+        team = sHoennSun;
+    u32 lead = id == HG_BRANDON ? UniformRoll(fight->count) : 0;
+    for (u32 i = 0; i < fight->count; i++)
+    {
+        const struct HoennFinalist *set = &team[(lead + i) % fight->count];
+        struct Pokemon *mon = &party[i];
+        GenerateWithNature(mon, set->species, fight->level, ENEMY_MON, TRUE, NULL, set->nature);
+        SetMonData(mon, MON_DATA_HELD_ITEM, &set->item);
+        for (u32 slot = 0; slot < MAX_MON_MOVES; slot++)
+        {
+            const u16 *moves = set->moves[slot];
+            u32 move = moves[moves[1] ? UniformRoll(2) : 0];
+            if (move == MOVE_SOLAR_BEAM && UniformRoll(4) == 0)
+                move = MOVE_PROTECT;
+            SetMonMoveSlot(mon, move, slot);
+        }
+    }
+    return fight->count;
+}
+
 static u32 BuildJohtoFinale(struct Pokemon *party, u32 id, u32 level)
 {
     u8 team[PARTY_SIZE] = {};
@@ -2178,6 +2216,8 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         }
         return PARTY_SIZE;
     }
+    if (RunIsHoennFinale(id))
+        return BuildHoennFinale(party, id);
     if (RunIsJohtoFinale(id))
         return BuildJohtoFinale(party, id, level);
     if (!boss)

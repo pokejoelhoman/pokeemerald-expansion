@@ -120,6 +120,10 @@ hoenn_variants = {
     'KECLEON_INCOGNITO': ('PROTEAN', None),
     'WINGULL_PEEKO': ('DRIZZLE', 'EVO_LEVEL, 25, SPECIES_PELIPPER_PEEKO'),
     'PELIPPER_PEEKO': ('DRIZZLE', None),
+    'MUDKIP_MUDKIPZ': ('MUDKIPZ', None),
+    'WAILORD_RATING': ('TOO_MUCH_WATER', None),
+    'RELICANTH_BRAILLE': ('LIVING_FOSSIL', None),
+    'EXPLOUD_SECRET': ('SECRET_KEEPER', None),
 }
 variants.update(hoenn_variants)
 forms = []
@@ -144,6 +148,7 @@ for name, (ability, evolution) in variants.items():
             "it away. Its stamina is remarkable."),
 ''' + block[end:]
     overrides = {
+        'MUDKIP_MUDKIPZ': dict(HP=95, Attack=100, Defense=85, SpAttack=80, SpDefense=85, Speed=55),
         'SPINDA_TIPSY': dict(HP=80, Attack=80, Defense=80, SpAttack=80, SpDefense=80, Speed=80),
         'KECLEON_INCOGNITO': dict(SpAttack=90),
         'CHARIZARD_LAZY': dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100),

@@ -340,6 +340,30 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .support = {SPECIES_POOCHYENA},
         .moves = {MOVE_WATER_PULSE, MOVE_WING_ATTACK, MOVE_MIST, MOVE_QUICK_ATTACK},
     },
+    [SPECIAL_MUDKIPZ] = {
+        .species = SPECIES_MUDKIP_MUDKIPZ, .nickname = COMPOUND_STRING("Mudkipz"), .floor = 5,
+        .nature = NATURE_QUIET, .item = ITEM_SOFT_SAND,
+        .moves = {MOVE_MUD_SHOT, MOVE_WATER_PULSE, MOVE_ICE_BEAM, MOVE_PROTECT},
+    },
+    [SPECIAL_RATING] = {
+        .species = SPECIES_WAILORD_RATING, .nickname = COMPOUND_STRING("7.8/10"), .floor = 23,
+        .nature = NATURE_MODEST, .item = ITEM_MYSTIC_WATER,
+        .moves = {MOVE_WATER_SPOUT, MOVE_SURF, MOVE_ICE_BEAM, MOVE_REST},
+    },
+    [SPECIAL_BRAILLE] = {
+        .species = SPECIES_RELICANTH_BRAILLE, .nickname = COMPOUND_STRING("Braille"), .floor = 23,
+        .nature = NATURE_ADAMANT, .item = ITEM_HARD_STONE, .shiny = TRUE,
+        .trainer = COMPOUND_STRING("Ruins"), .portrait = TRAINER_PIC_RUIN_MANIAC,
+        .support = {SPECIES_WAILORD},
+        .moves = {MOVE_HEAD_SMASH, MOVE_DOUBLE_EDGE, MOVE_EARTHQUAKE, MOVE_REST},
+    },
+    [SPECIAL_SECRET] = {
+        .species = SPECIES_EXPLOUD_SECRET, .nickname = COMPOUND_STRING("Keep Quiet"), .floor = 20,
+        .nature = NATURE_BRAVE, .item = ITEM_SILK_SCARF,
+        .trainer = COMPOUND_STRING("Base Ace"), .portrait = TRAINER_PIC_COOLTRAINER_M,
+        .support = {SPECIES_BRELOOM, SPECIES_MANECTRIC},
+        .moves = {MOVE_SECRET_POWER, MOVE_HYPER_VOICE, MOVE_SHADOW_BALL, MOVE_FLAMETHROWER},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.

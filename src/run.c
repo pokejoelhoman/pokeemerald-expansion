@@ -1347,6 +1347,8 @@ static void DrawMoveDetails(struct Pokemon *mon, enum Move move)
     bool32 payday = move == MOVE_PAY_DAY && GetMonAbility(mon) == ABILITY_PAYDAY;
     if (payday)
         power *= 3;
+    if (move == MOVE_SECRET_POWER && GetMonAbility(mon) == ABILITY_SECRET_KEEPER)
+        power = 100;
     if (move == MOVE_HIDDEN_POWER)
     {
         type = GetDynamicMoveType(mon, move, 0, ABILITY_NONE, HOLD_EFFECT_NONE, MON_OUTSIDE_BATTLE);

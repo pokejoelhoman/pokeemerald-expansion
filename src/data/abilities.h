@@ -2697,6 +2697,30 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Powers up egg moves."),
         .aiRating = 7,
     },
+    [ABILITY_MUDKIPZ] =
+    {
+        .name = _("Mudkipz"),
+        .description = COMPOUND_STRING("Water and Ground moves +50%."),
+        .aiRating = 7,
+    },
+    [ABILITY_TOO_MUCH_WATER] =
+    {
+        .name = _("Too Much Water"),
+        .description = COMPOUND_STRING("Water +78% above half HP."),
+        .aiRating = 7,
+    },
+    [ABILITY_LIVING_FOSSIL] =
+    {
+        .name = _("Living Fossil"),
+        .description = COMPOUND_STRING("No recoil. Softens weaknesses."),
+        .aiRating = 7,
+    },
+    [ABILITY_SECRET_KEEPER] =
+    {
+        .name = _("Secret Keeper"),
+        .description = COMPOUND_STRING("Secret Power always triggers."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

@@ -6346,6 +6346,8 @@ static inline u32 CalcMoveBasePower(struct DamageContext *ctx)
         break;
     }
 
+    if (move == MOVE_SECRET_POWER && ctx->abilities[battlerAtk] == ABILITY_SECRET_KEEPER)
+        return 100;
     if (ctx->abilities[battlerAtk] == ABILITY_EGGSTRAVAGANZA)
     {
         if (move == MOVE_EGG_BOMB)
@@ -6768,6 +6770,14 @@ static inline u32 CalcMoveBasePowerAfterModifiers(struct DamageContext *ctx)
     case ABILITY_FOUR_FISTS:
         if (IsPunchingMove(move))
             modifier = uq4_12_multiply(modifier, UQ_4_12(0.4));
+        break;
+    case ABILITY_MUDKIPZ:
+        if (moveType == TYPE_WATER || moveType == TYPE_GROUND)
+            modifier = uq4_12_multiply(modifier, UQ_4_12(1.5));
+        break;
+    case ABILITY_TOO_MUCH_WATER:
+        if (moveType == TYPE_WATER && gBattleMons[battlerAtk].hp * 2 > gBattleMons[battlerAtk].maxHP)
+            modifier = uq4_12_multiply(modifier, UQ_4_12(1.78));
         break;
     case ABILITY_SQUAD:
         if (moveType == TYPE_WATER || moveType == TYPE_DARK)
@@ -7702,6 +7712,7 @@ static inline uq4_12_t GetDefenderAbilitiesModifier(struct DamageContext *ctx)
         modifier = UQ_4_12(0.75);
         recordAbility = TRUE;
         break;
+    case ABILITY_LIVING_FOSSIL:
     case ABILITY_FILTER:
     case ABILITY_SOLID_ROCK:
     case ABILITY_PRISM_ARMOR:

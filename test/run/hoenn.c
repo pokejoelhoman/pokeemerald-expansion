@@ -1297,7 +1297,11 @@ TEST("Hoenn launch: seeded campaigns preserve encounter pacing and the full rewa
             if (RUN.phase == RUN_WILD)
             {
                 RunGenerateWild();
-                EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 1);
+                u32 expected = 1;
+                const struct RunSpecialData *special = &gRunSpecials[RunCurrentSpecial()];
+                while (expected < PARTY_SIZE && special->support[expected - 1])
+                    expected++;
+                EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], expected);
                 wilds++;
             }
             else if (RUN.phase == RUN_RECRUIT)
@@ -1415,5 +1419,47 @@ SINGLE_BATTLE_TEST("Hoenn specials: Incognito changes type more than once withou
         TURN { MOVE(player, MOVE_ICE_BEAM); }
     } THEN {
         EXPECT_EQ(player->types[0], TYPE_ICE);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Too Much Water switches off at exactly half HP", s16 damage)
+{
+    u32 hp;
+    PARAMETRIZE { hp = 101; }
+    PARAMETRIZE { hp = 100; }
+    GIVEN {
+        PLAYER(SPECIES_WAILORD_RATING) { MaxHP(200); HP(hp); }
+        OPPONENT(SPECIES_SNORLAX) { MaxHP(900); HP(900); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_SURF); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].damage);
+    } FINALLY {
+        EXPECT_GT(results[0].damage, results[1].damage * 3 / 2);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Living Fossil prevents Head Smash recoil")
+{
+    GIVEN {
+        PLAYER(SPECIES_RELICANTH_BRAILLE);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_HEAD_SMASH); }
+    } SCENE {
+        HP_BAR(opponent);
+        NOT HP_BAR(player);
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Secret Keeper triggers Secret Power on plain terrain")
+{
+    GIVEN {
+        PLAYER(SPECIES_EXPLOUD_SECRET);
+        OPPONENT(SPECIES_SNORLAX);
+    } WHEN {
+        TURN { MOVE(player, MOVE_SECRET_POWER); }
+    } THEN {
+        EXPECT(opponent->status1 & STATUS1_PARALYSIS);
     }
 }

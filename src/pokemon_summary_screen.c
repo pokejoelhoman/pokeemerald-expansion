@@ -4192,6 +4192,8 @@ static void PrintMovePowerAndAccuracy(enum Move moveIndex, bool32 payday)
             power = RunFriendshipPower(&sMonSummaryScreen->currentMon, moveIndex);
         if (payday)
             power *= 3;
+        if (moveIndex == MOVE_SECRET_POWER && GetMonAbility(&sMonSummaryScreen->currentMon) == ABILITY_SECRET_KEEPER)
+            power = 100;
         if (power < 2)
         {
             text = gText_ThreeDashes;

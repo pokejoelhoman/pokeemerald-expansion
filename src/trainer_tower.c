@@ -374,6 +374,8 @@ u8 GetTrainerTowerOpponentClass(void)
 {
     switch (RunCurrentSpecial())
     {
+    case SPECIAL_BRAILLE: return TRAINER_CLASS_RUIN_MANIAC;
+    case SPECIAL_SECRET: return TRAINER_CLASS_COOLTRAINER;
     case SPECIAL_PEEKO: return TRAINER_CLASS_TEAM_AQUA;
     case SPECIAL_SAPLING: return TRAINER_CLASS_BUG_CATCHER_FRLG;
     case SPECIAL_PICASSO: return TRAINER_CLASS_PAINTER_FRLG;

@@ -4946,6 +4946,7 @@ static enum MoveEndResult MoveEndMoveBlockRecoil(struct BattleCalcValues *cv)
         if (IsBattlerTurnDamaged(cv->battlerDef, INCLUDING_SUBSTITUTES) && IsBattlerAlive(cv->battlerAtk))
         {
             if (IsAbilityAndRecord(cv->battlerAtk, cv->abilities[cv->battlerAtk], ABILITY_ROCK_HEAD)
+             || IsAbilityAndRecord(cv->battlerAtk, cv->abilities[cv->battlerAtk], ABILITY_LIVING_FOSSIL)
              || IsAbilityAndRecord(cv->battlerAtk, cv->abilities[cv->battlerAtk], ABILITY_REINDEER_GAMES)
              || IsAbilityAndRecord(cv->battlerAtk, cv->abilities[cv->battlerAtk], ABILITY_MAGIC_GUARD))
                 break;
@@ -5086,7 +5087,7 @@ static enum MoveEndResult MoveEndMoveBlock(struct BattleCalcValues *cv)
                 if (hasRainbow && !(hasSereneGrace && hasFlinchEffect))
                     chance *= 2;
 
-                if (RandomPercentage(RNG_SECONDARY_EFFECT, chance))
+                if (cv->abilities[cv->battlerAtk] == ABILITY_SECRET_KEEPER || RandomPercentage(RNG_SECONDARY_EFFECT, chance))
                 {
                     const u8 *moveEndScript = gBattlescriptCurrInstr;
                     struct SetEffect se = {0};

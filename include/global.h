@@ -1138,9 +1138,21 @@ struct RunSave
     u8 evs[6];
     u8 declinedCount;
     u16 wildSlots; // Uses the previous padding before oakTeam.
-    struct OakPartner oakTeam[PARTY_SIZE];
+    // Hoenn has no Oak battle. Reuse the same bytes without moving later save fields.
+    union
+    {
+        struct OakPartner oakTeam[PARTY_SIZE];
+        struct
+        {
+            u16 doubleSlots; // Two trainer bits per stage, earliest first.
+            u16 roamerSpecies;
+            u8 roamerSlots;
+            bool8 roamerShiny;
+            u8 specialStage; // Reserved until the regional roster is enabled.
+        } hoenn;
+    };
 };
-_Static_assert(sizeof(struct RunSave) <= 212, "Run exceeds freed chat space");
+_Static_assert(sizeof(struct RunSave) == 104, "Preserve existing run checkpoints");
 
 struct SaveBlock1
 {

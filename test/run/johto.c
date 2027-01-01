@@ -1719,7 +1719,7 @@ TEST("Run battle terrain and scenery follow the stage boss through trainer fight
     gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_TRAINER_TOWER;
     SetJohto();
     RUN.phase = RUN_READY;
-    for (u32 region = 0; region < RUN_REGION_COUNT; region++)
+    for (u32 region = RUN_REGION_KANTO; region <= RUN_REGION_JOHTO; region++)
     {
         RUN.region = region;
         u32 first = RunIsJohto() ? JB_FIRST : BROCK;

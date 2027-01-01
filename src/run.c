@@ -23,7 +23,7 @@
 #include "overworld.h"
 #include "palette.h"
 #include "party_menu.h"
-#include "run_johto.h"
+#include "run_hoenn.h"
 #include "save.h"
 #include "script.h"
 #include "script_pokemon_util.h"
@@ -80,18 +80,20 @@ static EWRAM_DATA struct RunUi sUi = {};
 // A region cannot start or resume until it has a schedule generator.
 struct RunRegionConfig
 {
-    const u8 *name, *intro, *heading;
+    const u8 *name, *intro, *heading, *labHeading;
     void (*shuffle)(void);
     u16 lab;
-    u8 x, y;
+    u8 x, y, firstFinale;
 };
 
-static const struct RunRegionConfig sRegions[RUN_REGION_COUNT] = {
+static const struct RunRegionConfig sRegions[] = {
     [RUN_REGION_KANTO] = {
         .name = T("Kanto"),
         .intro = T("Kanto region!"),
         .heading = T("{COLOR BLUE}KANTO"),
         .shuffle = RunShuffle,
+        .labHeading = T("{COLOR BLUE}OAK'S LAB"),
+        .firstFinale = PROF_OAK,
         .lab = MAP_PALLET_TOWN_PROFESSOR_OAKS_LAB,
         .x = 6, .y = 6,
     },
@@ -100,14 +102,38 @@ static const struct RunRegionConfig sRegions[RUN_REGION_COUNT] = {
         .intro = T("A new adventure in Johto!"),
         .heading = T("{COLOR BLUE}JOHTO"),
         .shuffle = RunShuffle,
+        .labHeading = T("{COLOR BLUE}ELM'S LAB"),
+        .firstFinale = JG_OAK,
         .lab = MAP_NEW_BARK_TOWN_LAB,
         .x = 7, .y = 6,
     },
+#if TESTING // Headless scheduling tests only until Hoenn has playable encounters.
+    [RUN_REGION_HOENN] = {
+        .name = T("Hoenn"),
+        .intro = T("Hoenn region!"),
+        .heading = T("{COLOR BLUE}HOENN"),
+        .labHeading = T("{COLOR BLUE}BIRCH'S LAB"),
+        .firstFinale = HG_BRANDON,
+        .shuffle = RunShuffle,
+        .lab = MAP_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB,
+        .x = 6, .y = 6,
+    },
+#endif
 };
 
 bool32 RunRegionEnabled(u32 region)
 {
     return region < ARRAY_COUNT(sRegions) && sRegions[region].shuffle != NULL;
+}
+
+u32 RunBoss(u32 floor)
+{
+    if (floor >= RUN_GAUNTLET)
+    {
+        u32 region = RunRegionEnabled(RUN.region) ? RUN.region : RUN_REGION_KANTO;
+        return sRegions[region].firstFinale + floor - RUN_GAUNTLET;
+    }
+    return RUN.bosses[(floor - 1) / RUN_STAGE_SIZE];
 }
 
 static const u16 sStock[] = {
@@ -370,7 +396,8 @@ bool32 RunCanContinue(void)
 {
     return RUN.version == RUN_VERSION && RunRegionEnabled(RUN.region)
         && RUN.floor >= 1 && RUN.floor <= RUN_END
-        && RUN.phase >= RUN_DRAFT && RUN.phase < RUN_PHASE_COUNT;
+        && RUN.phase >= RUN_DRAFT && RUN.phase < RUN_PHASE_COUNT
+        && (!RunIsHoenn() || RunHoennScheduleValid());
 }
 
 void RunContinue(void)
@@ -400,7 +427,7 @@ void RunContinue(void)
         RunGenerateOffers();
         Go(PICK);
         break;
-    case RUN_READY: Go(RUN.floor == RUN_GAUNTLET ? OAK_INTRO : LAUNCH); break;
+    case RUN_READY: Go(RUN.floor == RUN_GAUNTLET && !RunIsHoenn() ? OAK_INTRO : LAUNCH); break;
     case RUN_WON: case RUN_LOST: Go(REGION); break;
     case RUN_PREP: Go(PREP); break;
     case RUN_REWARD: Go(REWARD); break;
@@ -1048,7 +1075,7 @@ static void DrawDraft(void)
     }
     if (RUN.phase == RUN_DRAFT)
     {
-        Print(4, 0, RunIsJohto() ? T("{COLOR BLUE}ELM'S LAB") : T("{COLOR BLUE}OAK'S LAB"));
+        Print(4, 0, sRegions[RUN.region].labHeading);
         Number(74, 0, RUN.draft + 1);
     }
     else
@@ -2239,7 +2266,7 @@ void RunField(void)
         return;
     case SAVE_FIGHT:
         RUN.phase = RUN_READY;
-        if (Save()) Go(RUN.floor == RUN_GAUNTLET ? OAK_INTRO : LAUNCH);
+        if (Save()) Go(RUN.floor == RUN_GAUNTLET && !RunIsHoenn() ? OAK_INTRO : LAUNCH);
         return;
     case LAUNCH:
         if (IsSEPlaying()) return;

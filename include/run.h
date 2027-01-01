@@ -25,7 +25,8 @@ struct Encounter
 {
     const u8 *name;
     u16 trainer, item;
-    u8 stat, pool[10];
+    u8 stat;
+    u16 pool[10];
 };
 extern const struct Encounter gRunOpponents[];
 extern u16 gRunTrainer;
@@ -34,7 +35,7 @@ extern struct Pokemon gRunOffers[3];
 extern u16 gRunItems[3];
 extern u16 gRunBerry;
 enum RunRegion {
-    RUN_REGION_KANTO = 0, RUN_REGION_JOHTO, RUN_REGION_COUNT
+    RUN_REGION_KANTO = 0, RUN_REGION_JOHTO, RUN_REGION_HOENN, RUN_REGION_COUNT
 };
 bool32 RunRegionEnabled(u32 region);
 bool32 RunStartRegion(u32 region);

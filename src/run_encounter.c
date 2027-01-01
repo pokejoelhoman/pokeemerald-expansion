@@ -7,7 +7,7 @@
 #include "party_menu.h"
 #include "random.h"
 #include "trainer_util.h"
-#include "run_johto.h"
+#include "run_hoenn.h"
 #include "constants/items.h"
 #include "constants/trainers.h"
 #include "data/run/kanto.h"
@@ -55,7 +55,7 @@ static u32 PreviousStage(u32 species)
 
 void RunRecordDeclined(u32 chosen)
 {
-    if (RUN.phase != RUN_RECRUIT)
+    if (RunIsHoenn() || RUN.phase != RUN_RECRUIT)
         return;
 
     // Reservoir sampling keeps six equally likely individuals without storing
@@ -421,7 +421,7 @@ u32 RunCurrentSpecial(void)
 {
     if (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT)
         return SPECIAL_NONE;
-    if (!RUN.special || RUN.special >= SPECIAL_COUNT || !gRunSpecials[RUN.special].species)
+    if (RunIsHoenn() || !RUN.special || RUN.special >= SPECIAL_COUNT || !gRunSpecials[RUN.special].species)
         return SPECIAL_NONE;
     u32 floor = RunSpecialFloor(RUN.special);
     if (RunIsJohto())
@@ -514,7 +514,7 @@ void RunSeedWild(void)
     RUN.special = SPECIAL_NONE;
     if (RunIsJohto())
         SeedJohtoWild();
-    else if (UniformRoll(4) == 0)
+    else if (!RunIsHoenn() && UniformRoll(4) == 0)
         RUN.special = 1 + UniformRoll(SPECIAL_KANTO_END - 1);
 }
 
@@ -535,21 +535,76 @@ bool32 RunHasWildEncounter(u32 nextFloor)
     return nextFloor >= 2 && nextFloor < RUN_GAUNTLET && nextFloor % RUN_STAGE_SIZE == 2;
 }
 
+static void DrawBosses(u32 first, u32 count)
+{
+    u8 bag[JB_COUNT > (u32)HB_COUNT ? JB_COUNT : HB_COUNT];
+    for (u32 i = 0; i < count; i++)
+        bag[i] = first + i;
+    for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
+    {
+        u32 j = UniformRoll(count);
+        RUN.bosses[i] = bag[j];
+        bag[j] = bag[--count];
+    }
+}
+
+void RunSeedHoennSchedule(u32 seed)
+{
+    RUN.seed = seed;
+    sRandom = LocalRandomSeed(seed);
+    DrawBosses(HB_FIRST, HB_COUNT);
+
+    // Choose five distinct stages after the opener, then one trainer per
+    // selected stage. Keep the format rolls independent of the boss pool.
+    sRandom = LocalRandomSeed(seed ^ 0x4A21D7B3);
+    u32 remaining = HOENN_DOUBLE_COUNT;
+    RUN.hoenn.doubleSlots = 0;
+    for (u32 stage = 1; stage < ARRAY_COUNT(RUN.bosses); stage++)
+    {
+        if (UniformRoll(ARRAY_COUNT(RUN.bosses) - stage) < remaining)
+        {
+            RUN.hoenn.doubleSlots |= 1u << (2 * stage + UniformRoll(2));
+            remaining--;
+        }
+    }
+    RunSeedWild();
+}
+
+bool32 RunHoennDoubleAt(u32 floor)
+{
+    if (!RunIsHoenn() || !floor || floor >= RUN_GAUNTLET || floor % RUN_STAGE_SIZE == 0)
+        return FALSE;
+    u32 trainer = floor - 1 - floor / RUN_STAGE_SIZE;
+    return (RUN.hoenn.doubleSlots & (1u << trainer)) != 0;
+}
+
+bool32 RunHoennScheduleValid(void)
+{
+    u32 seen = 0, doubles = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
+    {
+        u32 boss = RUN.bosses[i] - HB_FIRST;
+        u32 pair = (RUN.hoenn.doubleSlots >> (2 * i)) & 3;
+        if (boss >= HB_COUNT || (seen & (1u << boss)) || pair == 3 || (!i && pair))
+            return FALSE;
+        seen |= 1u << boss;
+        doubles += pair != 0;
+    }
+    return doubles == HOENN_DOUBLE_COUNT && RUN.wildSlots == FIRST_TRAINER_SLOTS;
+}
+
 void RunShuffle(void)
 {
+    if (RunIsHoenn())
+    {
+        RunSeedHoennSchedule(Random32());
+        return;
+    }
     RUN.seed = Random32();
     sRandom = LocalRandomSeed(RUN.seed);
     if (RunIsJohto())
     {
-        u8 bag[JB_COUNT];
-        for (u32 i = 0; i < JB_COUNT; i++)
-            bag[i] = JB_FIRST + i;
-        for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
-        {
-            u32 j = UniformRoll(JB_COUNT - i);
-            RUN.bosses[i] = bag[j];
-            bag[j] = bag[JB_COUNT - i - 1];
-        }
+        DrawBosses(JB_FIRST, JB_COUNT);
         RunSeedWild();
         return;
     }
@@ -569,13 +624,6 @@ void RunShuffle(void)
         RUN.bosses[i] = id;
     }
     RunSeedWild();
-}
-
-u32 RunBoss(u32 floor)
-{
-    if (floor >= RUN_GAUNTLET)
-        return (RunIsJohto() ? JG_OAK : PROF_OAK) + floor - RUN_GAUNTLET;
-    return RUN.bosses[(floor - 1) / RUN_STAGE_SIZE];
 }
 
 u32 RunLevel(u32 floor)
@@ -1117,7 +1165,7 @@ void RunGenerateOffers(void)
         ITEM_LIECHI_BERRY, ITEM_GANLON_BERRY, ITEM_SALAC_BERRY, ITEM_PETAYA_BERRY,
         ITEM_APICOT_BERRY, ITEM_LANSAT_BERRY, ITEM_STARF_BERRY,
     };
-    u8 choices[SPECIES_CELEBI];
+    u16 choices[SPECIES_CELEBI];
     u32 focused = 0;
     bool32 beast = RunBeastAppearance() != 0;
     u32 floor = beast ? BeastFinalFloor() : RUN.floor;
@@ -1251,12 +1299,12 @@ static bool32 SharesFamilySlot(u32 id, u32 species)
 
 // Build a weighted candidate order before resolving levels or evolutions.
 // Common lines may recur at reduced odds. A rare addition gets one chance.
-static u32 OrderFamilies(u8 *pool, u32 size, u32 id)
+static u32 OrderFamilies(u16 *pool, u32 size, u32 id)
 {
     if (id > KOICHI)
         return size; // Snorlax, the ghost and the finale have scripted pools.
 
-    u8 families[ARRAY_COUNT(gRunOpponents[0].pool)];
+    u16 families[ARRAY_COUNT(gRunOpponents[0].pool)];
     u8 weights[ARRAY_COUNT(families)];
     u8 uses[ARRAY_COUNT(families)] = {};
     memcpy(families, pool, sizeof(families));
@@ -1297,7 +1345,8 @@ static u32 OrderFamilies(u8 *pool, u32 size, u32 id)
 
 struct EnemyPick
 {
-    u8 species, level;
+    u16 species;
+    u8 level;
 };
 
 // Reconstruct the shuffle from the run seed without consuming party rolls.
@@ -1322,7 +1371,7 @@ u32 RunJohtoTrainerAt(u32 seed, u32 floor)
     return pick;
 }
 
-static u32 OrderJohtoFamilies(u8 *order, u32 id)
+static u32 OrderJohtoFamilies(u16 *order, u32 id)
 {
     const struct JohtoFamily *families = gJohtoTrainers[id].families;
     u8 weights[ARRAY_COUNT(gJohtoTrainers[0].families)];
@@ -1487,7 +1536,7 @@ static u32 BossPartnerKey(u32 id, u32 species)
     return RunStageAtLevel(species, 1);
 }
 
-static u32 OrderJohtoBoss(u8 *pool, const u8 *roster, u32 size, u32 level, u32 id)
+static u32 OrderJohtoBoss(u16 *pool, const u16 *roster, u32 size, u32 level, u32 id)
 {
     const struct JohtoBossRules *rules = &sJohtoBossRules[id - JB_FIRST];
     u8 uses[SPECIES_CELEBI + 1] = {};
@@ -1529,7 +1578,7 @@ static u32 OrderJohtoBoss(u8 *pool, const u8 *roster, u32 size, u32 level, u32 i
     return count;
 }
 
-static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 level, bool32 boss)
+static u32 PlanEnemyTeam(struct EnemyPick *team, const u16 *pool, u32 size, u32 level, bool32 boss)
 {
     // Grow from roughly two ordinary opponents to five. Bosses get an extra slot's worth.
     u32 budget = 180 + 4 * (level - 5) + Roll(21) + (boss ? 90 : 0);
@@ -1576,7 +1625,7 @@ static u32 PlanEnemyTeam(struct EnemyPick *team, const u8 *pool, u32 size, u32 l
 
 // Keep the two battle partners intact, including pre-battle items and PP.
 // Only shared training is applied when transferring them to the player.
-static void BossOffers(u32 id, struct Pokemon *party, u32 count, const u8 *pool, u32 size)
+static void BossOffers(u32 id, struct Pokemon *party, u32 count, const u16 *pool, u32 size)
 {
     u32 level = RunLevel(RUN.floor);
     u32 ace = GetMonData(&party[0], MON_DATA_SPECIES);
@@ -1612,7 +1661,7 @@ static void BossOffers(u32 id, struct Pokemon *party, u32 count, const u8 *pool,
     }
     else
     {
-        u8 choices[ARRAY_COUNT(gRunOpponents[0].pool)];
+        u16 choices[ARRAY_COUNT(gRunOpponents[0].pool)];
         n = 0;
         for (u32 i = 0; i < size; i++)
         {
@@ -1815,7 +1864,7 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         u32 trainer = RunJohtoTrainerAt(RUN.seed, floor);
         gRunOpponent = JOHTO_TRAINER_BASE + trainer;
         gRunTrainer = Roll(2);
-        u8 order[3 * ARRAY_COUNT(gJohtoTrainers[0].families)];
+        u16 order[3 * ARRAY_COUNT(gJohtoTrainers[0].families)];
         u32 size = OrderJohtoFamilies(order, trainer);
         struct EnemyPick team[PARTY_SIZE];
         u32 count = PlanEnemyTeam(team, order, size, level, FALSE);
@@ -1853,7 +1902,7 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
         gRunTrainer = ids[Roll(n)];
     }
 
-    u8 pool[ARRAY_COUNT(enc->pool)];
+    u16 pool[ARRAY_COUNT(enc->pool)];
     memcpy(pool, enc->pool, sizeof(pool));
     u32 size = 0;
     while (size < ARRAY_COUNT(pool) && pool[size])
@@ -1875,7 +1924,7 @@ static u32 BuildTeam(u32 floor, struct Pokemon *party, bool32 replay)
     }
     if (id == JB_SILVER)
         pool[0] = RunSilverStarter(RUN.seed);
-    u8 roster[ARRAY_COUNT(enc->pool)];
+    u16 roster[ARRAY_COUNT(enc->pool)];
     memcpy(roster, pool, sizeof(roster));
     u32 rosterSize = size;
     size = RunIsJohtoBoss(id) ? OrderJohtoBoss(pool, roster, size, level, id)

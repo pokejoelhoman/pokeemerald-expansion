@@ -114,10 +114,18 @@ variants.update({
     'TOGEPI_OMELETTE': ('EGGSTRAVAGANZA', None),
     'TOGETIC_OMELETTE': ('EGGSTRAVAGANZA', None),
 })
+hoenn = (root / 'src/data/pokemon/species_info/gen_3_families.h').read_text()
+hoenn_variants = {
+    'SPINDA_TIPSY': ('CONTRARY', None),
+    'KECLEON_INCOGNITO': ('PROTEAN', None),
+    'WINGULL_PEEKO': ('DRIZZLE', 'EVO_LEVEL, 25, SPECIES_PELIPPER_PEEKO'),
+    'PELIPPER_PEEKO': ('DRIZZLE', None),
+}
+variants.update(hoenn_variants)
 forms = []
 for name, (ability, evolution) in variants.items():
     base = name.split('_')[0]
-    source = johto if f'    [SPECIES_{base}] =' in johto else kanto
+    source = hoenn if name in hoenn_variants else (johto if f'    [SPECIES_{base}] =' in johto else kanto)
     block = source.split(f'    [SPECIES_{base}] =', 1)[1].split('\n    },', 1)[0]
     block = re.sub(r'        \.evolutions = EVOLUTION\(.*?\),\n', '', block + '\n', flags=re.S)
     block = re.sub(r'        \.(abilities|formSpeciesIdTable|formChangeTable) = .*\n', '', block)
@@ -136,6 +144,8 @@ for name, (ability, evolution) in variants.items():
             "it away. Its stamina is remarkable."),
 ''' + block[end:]
     overrides = {
+        'SPINDA_TIPSY': dict(HP=80, Attack=80, Defense=80, SpAttack=80, SpDefense=80, Speed=80),
+        'KECLEON_INCOGNITO': dict(SpAttack=90),
         'CHARIZARD_LAZY': dict(HP=100, Attack=135, Defense=90, SpAttack=150, SpDefense=95, Speed=100),
         'RATTATA_JOEY': dict(HP=100, Attack=115, Defense=100, SpAttack=85, SpDefense=100, Speed=115),
         'LEDIAN_ONE_PUNCH': dict(HP=55, Attack=95, Defense=50, SpAttack=95, SpDefense=110, Speed=95),

@@ -3234,6 +3234,8 @@ static bool32 IsKantoRunAbility(enum Ability ability)
 enum Ability GetSpeciesAbility(enum Species species, u8 slot)
 {
     species = SanitizeSpeciesId(species);
+    if (RunIsHoenn() && species >= SPECIES_SPINDA_TIPSY && species < SPECIES_CUSTOM_END)
+        return slot == 0 ? gSpeciesInfo[species].abilities[0] : ABILITY_NONE;
     if (RunIsHoenn())
         return slot < 2 ? gHoennSpecies[RunHoennBaseSpecies(species)].abilities[slot] : ABILITY_NONE;
     if (RunIsJohto() && species && species <= SPECIES_CELEBI)
@@ -3402,7 +3404,7 @@ const struct Evolution *GetSpeciesEvolutions(enum Species species)
     if (RunIsHoenn())
     {
         // Wurmple already has the two native personality branches.
-        evolutions = species == SPECIES_WURMPLE ? gSpeciesInfo[species].evolutions
+        evolutions = (species == SPECIES_WURMPLE || (species >= SPECIES_SPINDA_TIPSY && species < SPECIES_CUSTOM_END)) ? gSpeciesInfo[species].evolutions
                                                 : sHoennEvolutions[RunHoennBaseSpecies(species)];
     }
     else if (RunIsJohto() && species <= SPECIES_CELEBI)
@@ -4699,6 +4701,8 @@ enum Species GetEvolutionTargetSpecies(struct Pokemon *mon, enum EvolutionMode m
         return SPECIES_NONE;
     }
 
+    if (RunIsHoenn() && species >= SPECIES_SPINDA_TIPSY && targetSpecies >= SPECIES_SPINDA_TIPSY && targetSpecies < SPECIES_CUSTOM_END)
+        return targetSpecies;
     if (RunIsHoenn())
         return RunHoennBaseSpecies(targetSpecies);
     if (species >= SPECIES_PIKACHU_ASH && species < SPECIES_CUSTOM_END

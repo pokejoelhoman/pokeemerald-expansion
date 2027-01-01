@@ -123,6 +123,7 @@ static const struct MonSpotTemplate* GetSpeciesSpots(enum Species species)
 {
     switch (species)
     {
+    case SPECIES_SPINDA_TIPSY:
     case SPECIES_SPINDA:
             return &gSpindaSpotTemplate;
     default:

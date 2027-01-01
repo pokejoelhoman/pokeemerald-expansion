@@ -1148,7 +1148,7 @@ struct RunSave
             u16 roamerSpecies;
             u8 roamerSlots;
             bool8 roamerShiny;
-            u8 specialStage; // Reserved until the regional roster is enabled.
+            u8 specialStage; // One-based Hoenn special encounter reservation.
         } hoenn;
     };
 };

@@ -1192,7 +1192,7 @@ TEST("Johto specials: a seeded run has at most one active encounter and never di
             EXPECT_EQ(RUN.special, SPECIAL_NONE);
             continue;
         }
-        EXPECT(RUN.special >= SPECIAL_KANTO_END && RUN.special < SPECIAL_COUNT);
+        EXPECT(RUN.special >= SPECIAL_KANTO_END && RUN.special < SPECIAL_JOHTO_END);
         roster |= 1u << (RUN.special - SPECIAL_KANTO_END);
         hits++;
         RUN.phase = RUN_WILD;
@@ -1209,7 +1209,7 @@ TEST("Johto specials: a seeded run has at most one active encounter and never di
         EXPECT_EQ(seen, 1);
     }
     EXPECT(hits > 200 && hits < 310);
-    for (u32 id = SPECIAL_KANTO_END; id < SPECIAL_COUNT; id++)
+    for (u32 id = SPECIAL_KANTO_END; id < SPECIAL_JOHTO_END; id++)
         if (gRunSpecials[id].species)
             EXPECT(roster & (1u << (id - SPECIAL_KANTO_END)));
 }
@@ -1217,7 +1217,7 @@ TEST("Johto specials: a seeded run has at most one active encounter and never di
 TEST("Johto specials: replay preserves the partner and its exclusive moves stay recoverable")
 {
     u32 id = SPECIAL_QUAGGY;
-    for (u32 i = SPECIAL_KANTO_END; i < SPECIAL_COUNT; i++)
+    for (u32 i = SPECIAL_KANTO_END; i < SPECIAL_JOHTO_END; i++)
         if (gRunSpecials[i].species && i != SPECIAL_OMELETTE)
             PARAMETRIZE { id = i; }
     SetJohto();

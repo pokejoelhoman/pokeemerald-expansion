@@ -11,6 +11,7 @@
 #include "party_menu.h"
 #include "run_hoenn.h"
 #include "test/test.h"
+#include "test/battle.h"
 
 _Static_assert(offsetof(struct RunSave, oakTeam) == 32, "Preserve legacy Oak team offset");
 _Static_assert(offsetof(struct RunSave, hoenn) == 32, "Hoenn reuses the Oak team storage");
@@ -27,7 +28,7 @@ TEST("Hoenn run: seeded stages and doubles replay without duplicates")
     {
         RunSeedHoennSchedule(seed);
         EXPECT(RunCanContinue());
-        EXPECT_EQ(RUN.special, SPECIAL_NONE);
+        EXPECT(!RUN.special || RUN.special >= SPECIAL_JOHTO_END);
         EXPECT_EQ(RunBeastSpecies(), RUN.hoenn.roamerSpecies);
         u32 seen = 0, doubles = 0;
         for (u32 stage = 0; stage < ARRAY_COUNT(RUN.bosses); stage++)
@@ -74,6 +75,7 @@ TEST("Hoenn run: regional checkpoint preserves wide IDs and isolates Oak's reser
     RUN.hoenn.roamerSpecies = encounter.pool[0];
     RUN.hoenn.roamerSlots = 0x54;
     RUN.hoenn.roamerShiny = TRUE;
+    RUN.special = SPECIAL_PEEKO;
     RUN.hoenn.specialStage = 2;
     struct RunSave saved = RUN;
     RunRecordDeclined(3);
@@ -996,7 +998,7 @@ TEST("Hoenn wild: one Eon roll, three distinct stages and no changes to trainer 
         latios += species == SPECIES_LATIOS;
         stages |= RUN.hoenn.roamerSlots;
         EXPECT_EQ(RUN.beastSlots, 0);
-        EXPECT_EQ(RUN.special, SPECIAL_NONE);
+        EXPECT(!RUN.special || RUN.special >= SPECIAL_JOHTO_END);
         struct RunSave saved = RUN;
         RunSeedWild();
         EXPECT_EQ(saved.hoenn.doubleSlots, RUN.hoenn.doubleSlots);
@@ -1012,13 +1014,16 @@ TEST("Hoenn wild: one Eon roll, three distinct stages and no changes to trainer 
 TEST("Hoenn roaming: replay both escapes, final battle and exact offer across reloads")
 {
     static const u32 seeds[] = {31, 3094, 6, 8};
-    static const u8 finalFloors[] = {14, 23, 17, 23};
     EXPECT(RunStartRegion(RUN_REGION_HOENN));
     SetDoubleParties();
     RUN.draft = 3;
     for (u32 i = 0; i < ARRAY_COUNT(seeds); i++)
     {
         RunSeedHoennSchedule(seeds[i]);
+        u32 finalFloor = 0;
+        for (u32 stage = 0; stage < ARRAY_COUNT(RUN.bosses); stage++)
+            if (RUN.hoenn.roamerSlots & (1u << stage))
+                finalFloor = 2 + stage * RUN_STAGE_SIZE;
         u32 species = i % 2 ? SPECIES_LATIOS : SPECIES_LATIAS;
         EXPECT_EQ(RunBeastSpecies(), species);
         u32 seen = 0;
@@ -1041,7 +1046,7 @@ TEST("Hoenn roaming: replay both escapes, final battle and exact offer across re
                 first = *foe;
             EXPECT(SameBossRecruit(&first, foe));
             EXPECT_EQ(GetMonData(foe, MON_DATA_SPECIES), species);
-            EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(finalFloors[i]));
+            EXPECT_EQ(GetMonData(foe, MON_DATA_LEVEL), RunLevel(finalFloor));
             EXPECT_EQ(GetMonAbility(foe), ABILITY_LEVITATE);
             EXPECT_EQ(GetMonData(foe, MON_DATA_IS_SHINY), i == 1);
             EXPECT_EQ(GetMonData(foe, MON_DATA_HELD_ITEM), ITEM_NONE);
@@ -1049,7 +1054,7 @@ TEST("Hoenn roaming: replay both escapes, final battle and exact offer across re
             for (u32 f = MON_DATA_HP_IV; f <= MON_DATA_SPDEF_IV; f++)
                 EXPECT(GetMonData(foe, f) >= (i == 1 ? 31 : 16));
             for (u32 j = 0; j < MAX_MON_MOVES; j++)
-                EXPECT(HoennLegalMove(species, RunLevel(finalFloors[i]), GetMonData(foe, MON_DATA_MOVE1 + j)));
+                EXPECT(HoennLegalMove(species, RunLevel(finalFloor), GetMonData(foe, MON_DATA_MOVE1 + j)));
             RunSeedHoennSchedule(1);
             RUN = saved;
             EXPECT(RunCanContinue());
@@ -1060,7 +1065,7 @@ TEST("Hoenn roaming: replay both escapes, final battle and exact offer across re
             EXPECT_EQ(RunCanContinue(), seen == 3);
             if (seen == 3)
             {
-                EXPECT_EQ(RUN.floor, finalFloors[i]);
+                EXPECT_EQ(RUN.floor, finalFloor);
                 RunContinue();
                 RunGenerateOffers();
                 EXPECT(SameBossRecruit(&first, &gRunOffers[0]));
@@ -1085,7 +1090,7 @@ TEST("Hoenn wild: normal encounters are single, stage-legal and replay unchanged
         {
             RUN.phase = RunNextPhase(RUN.floor, FALSE);
             EXPECT_EQ(RUN.phase, RUN_WILD);
-            if (RunBeastAppearance())
+            if (RunBeastAppearance() || RunCurrentSpecial())
                 continue;
             RunGenerateWild();
             EXPECT(!RunHoennDoubleNext());
@@ -1333,4 +1338,82 @@ TEST("Hoenn launch: seeded campaigns preserve encounter pacing and the full rewa
     EXPECT_EQ(recruits, 16);
     EXPECT_EQ(rewards, 14);
     EXPECT_EQ(evs, 16 * 14 + 13 * 20);
+}
+
+TEST("Hoenn specials: a single independent roll reserves one wild slot clear of roamers")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    u32 total = 0, both = 0, seen = 0;
+    for (u32 seed = 0; seed < 1024; seed++)
+    {
+        RunSeedHoennSchedule(seed);
+        if (!RUN.special)
+        {
+            EXPECT_EQ(RUN.hoenn.specialStage, 0);
+            continue;
+        }
+        total++;
+        both += !!RunBeastSpecies();
+        EXPECT(RUN.special >= SPECIAL_JOHTO_END && RUN.special < SPECIAL_COUNT);
+        seen |= 1u << (RUN.special - SPECIAL_JOHTO_END);
+        RUN.phase = RUN_WILD;
+        for (RUN.floor = 2; RUN.floor < RUN_GAUNTLET; RUN.floor += RUN_STAGE_SIZE)
+        {
+            EXPECT(RunCanContinue());
+            EXPECT_EQ(RunCurrentSpecial(), RUN.floor == RunSpecialFloor(RUN.special) ? RUN.special : SPECIAL_NONE);
+        }
+    }
+    EXPECT(total > 200 && total < 310);
+    EXPECT(both > 32 && both < 96);
+    for (u32 id = SPECIAL_JOHTO_END; id < SPECIAL_COUNT; id++)
+        if (gRunSpecials[id].species)
+            EXPECT(seen & (1u << (id - SPECIAL_JOHTO_END)));
+}
+
+TEST("Hoenn specials: battle, reload and recruitment preserve the featured partner")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    SetDoubleParties();
+    RUN.hoenn.roamerSpecies = RUN.hoenn.roamerSlots = RUN.hoenn.roamerShiny = 0;
+    for (u32 id = SPECIAL_JOHTO_END; id < SPECIAL_COUNT; id++)
+    {
+        const struct RunSpecialData *data = &gRunSpecials[id];
+        if (!data->species)
+            continue;
+        RUN.special = id;
+        RUN.phase = RUN_WILD;
+        RUN.floor = data->floor;
+        RUN.hoenn.specialStage = RUN.floor / RUN_STAGE_SIZE + 1;
+        EXPECT(RunCanContinue());
+        RunGenerateWild();
+        u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+        EXPECT(count >= 1 && count <= 3);
+        struct Pokemon foe = gParties[B_TRAINER_OPPONENT_A][count - 1];
+        EXPECT_EQ(GetMonData(&foe, MON_DATA_SPECIES), data->species);
+        EXPECT_EQ(GetMonData(&foe, MON_DATA_LEVEL), RunLevel(data->floor));
+        EXPECT_EQ(GetMonData(&foe, MON_DATA_HELD_ITEM), data->item);
+        EXPECT_EQ(GetMonData(&foe, MON_DATA_IVS), 0x3FFFFFFF);
+        EXPECT_EQ(GetNature(&foe), data->nature);
+        EXPECT(GetMonAbility(&foe) != ABILITY_NONE);
+        EXPECT(!data->shiny || GetMonData(&foe, MON_DATA_IS_SHINY));
+        EXPECT(!RunHoennCanRecruit(data->species, 100));
+        EXPECT(RunHoennBaseSpecies(data->species));
+        RUN.phase = RUN_WILD_RECRUIT;
+        RunContinue();
+        RunGenerateOffers();
+        EXPECT(SameBossRecruit(&foe, &gRunOffers[0]));
+    }
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Incognito changes type more than once without switching")
+{
+    GIVEN {
+        PLAYER(SPECIES_KECLEON_INCOGNITO);
+        OPPONENT(SPECIES_SNORLAX) { MaxHP(900); HP(900); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_THUNDERBOLT); }
+        TURN { MOVE(player, MOVE_ICE_BEAM); }
+    } THEN {
+        EXPECT_EQ(player->types[0], TYPE_ICE);
+    }
 }

@@ -323,6 +323,23 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_ADAMANT, .item = ITEM_SILK_SCARF, .shiny = TRUE, .fixedLevel = 12,
         .moves = {MOVE_EGG_BOMB, MOVE_BARRAGE, MOVE_SOFT_BOILED, MOVE_SHADOW_BALL},
     },
+    [SPECIAL_TIPSY] = {
+        .species = SPECIES_SPINDA_TIPSY, .nickname = COMPOUND_STRING("Tipsy"), .floor = 8,
+        .nature = NATURE_BRAVE, .item = ITEM_SILK_SCARF, .shiny = TRUE,
+        .moves = {MOVE_SUPERPOWER, MOVE_OVERHEAT, MOVE_TEETER_DANCE, MOVE_FACADE},
+    },
+    [SPECIAL_INCOGNITO] = {
+        .species = SPECIES_KECLEON_INCOGNITO, .nickname = COMPOUND_STRING("Incognito"), .floor = 8,
+        .nature = NATURE_BRAVE, .item = ITEM_LEFTOVERS,
+        .moves = {MOVE_SHADOW_BALL, MOVE_BRICK_BREAK, MOVE_THUNDERBOLT, MOVE_ICE_BEAM},
+    },
+    [SPECIAL_PEEKO] = {
+        .species = SPECIES_WINGULL_PEEKO, .nickname = COMPOUND_STRING("Peeko"), .floor = 5,
+        .nature = NATURE_MODEST, .item = ITEM_MYSTIC_WATER,
+        .trainer = COMPOUND_STRING("Grunt"), .portrait = TRAINER_PIC_AQUA_GRUNT_M,
+        .support = {SPECIES_POOCHYENA},
+        .moves = {MOVE_WATER_PULSE, MOVE_WING_ATTACK, MOVE_MIST, MOVE_QUICK_ATTACK},
+    },
 };
 
 // These partners share Venusaur2's encounter roll and are never rolled alone.
@@ -407,7 +424,6 @@ void RunTutorMoves(struct Pokemon *mon, struct RunTutorList *list)
         for (u32 i = 0; i < ARRAY_COUNT(lessons); i++)
             if (CanLearnTeachableMove(species, lessons[i]))
                 AddTutorMove(mon, list, lessons[i], TUTOR_NPC);
-        return;
     }
 
     // A special recruit can recover its own starting moves even after evolution.
@@ -455,11 +471,14 @@ u32 RunCurrentSpecial(void)
 {
     if (RUN.phase != RUN_WILD && RUN.phase != RUN_WILD_RECRUIT)
         return SPECIAL_NONE;
-    if (RunIsHoenn() || !RUN.special || RUN.special >= SPECIAL_COUNT || !gRunSpecials[RUN.special].species)
+    if (!RUN.special || RUN.special >= SPECIAL_COUNT || !gRunSpecials[RUN.special].species)
         return SPECIAL_NONE;
     u32 floor = RunSpecialFloor(RUN.special);
+    if (RunIsHoenn())
+        return RUN.special >= SPECIAL_JOHTO_END && RUN.floor == floor
+            && RUN.hoenn.specialStage == floor / RUN_STAGE_SIZE + 1 && !RunBeastAppearance() ? RUN.special : SPECIAL_NONE;
     if (RunIsJohto())
-        return RUN.special >= SPECIAL_KANTO_END && RUN.floor == floor
+        return RUN.special >= SPECIAL_KANTO_END && RUN.special < SPECIAL_JOHTO_END && RUN.floor == floor
             && RUN.specialStage == floor / RUN_STAGE_SIZE + 1 && !RunBeastAppearance() ? RUN.special : SPECIAL_NONE;
     if (RUN.special >= SPECIAL_KANTO_END)
         return SPECIAL_NONE;
@@ -504,9 +523,9 @@ static void SeedJohtoWild(void)
     // Choose the encounter first. Shared floors must not dilute individual odds.
     if (UniformRoll(4) == 0)
     {
-        u8 choices[SPECIAL_COUNT - SPECIAL_KANTO_END];
+        u8 choices[SPECIAL_JOHTO_END - SPECIAL_KANTO_END];
         u32 count = 0;
-        for (u32 id = SPECIAL_KANTO_END; id < SPECIAL_COUNT; id++)
+        for (u32 id = SPECIAL_KANTO_END; id < SPECIAL_JOHTO_END; id++)
             if (gRunSpecials[id].species)
                 choices[count++] = id;
         if (count)
@@ -526,11 +545,24 @@ static void SeedJohtoWild(void)
 
 static void SeedHoennWild(void)
 {
-    // Keep the draw independent of bosses, doubles and the future special roll.
+    // Keep the draw independent of bosses, doubles and the special roll.
     RUN.hoenn.roamerSpecies = SPECIES_NONE;
     RUN.hoenn.roamerSlots = 0;
     RUN.hoenn.roamerShiny = FALSE;
     RUN.hoenn.specialStage = 0;
+    if (UniformRoll(4) == 0)
+    {
+        u8 choices[SPECIAL_COUNT - SPECIAL_JOHTO_END];
+        u32 count = 0;
+        for (u32 id = SPECIAL_JOHTO_END; id < SPECIAL_COUNT; id++)
+            if (gRunSpecials[id].species)
+                choices[count++] = id;
+        if (count)
+        {
+            RUN.special = choices[UniformRoll(count)];
+            RUN.hoenn.specialStage = RunSpecialFloor(RUN.special) / RUN_STAGE_SIZE + 1;
+        }
+    }
     sRandom = LocalRandomSeed(RUN.seed ^ 0xDF721953);
     if (UniformRoll(4))
         return;
@@ -694,6 +726,9 @@ bool32 RunHoennScheduleValid(void)
     u32 species = RUN.hoenn.roamerSpecies;
     u32 slots = RUN.hoenn.roamerSlots;
     u32 reserved = RUN.hoenn.specialStage;
+    if (RUN.special && (RUN.special < SPECIAL_JOHTO_END || RUN.special >= SPECIAL_COUNT
+        || !gRunSpecials[RUN.special].species || reserved != RunSpecialFloor(RUN.special) / RUN_STAGE_SIZE + 1))
+        return FALSE;
     if (reserved > ARRAY_COUNT(RUN.bosses) || (reserved && (slots & (1u << (reserved - 1)))))
         return FALSE;
     if (species == SPECIES_NONE)

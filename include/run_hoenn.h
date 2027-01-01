@@ -2,6 +2,7 @@
 #define GUARD_RUN_HOENN_H
 
 #include "run_johto.h"
+#include "pokemon.h"
 
 static inline bool32 RunIsHoenn(void)
 {
@@ -37,6 +38,8 @@ bool32 RunHoennCanRecruit(u32 species, u32 level);
 // Forms share the regional species entry but may have different move lists.
 static inline u32 RunHoennBaseSpecies(u32 species)
 {
+    if (species >= SPECIES_SPINDA_TIPSY && species < SPECIES_CUSTOM_END)
+        species = GetBaseSpecies(species);
     if (species >= SPECIES_CASTFORM_SUNNY && species <= SPECIES_CASTFORM_SNOWY)
         return SPECIES_CASTFORM;
     if (species >= SPECIES_DEOXYS_ATTACK && species <= SPECIES_DEOXYS_SPEED)

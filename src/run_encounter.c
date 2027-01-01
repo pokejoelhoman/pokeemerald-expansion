@@ -480,6 +480,23 @@ u32 RunCurrentSpecial(void)
     return RUN.floor == floor ? RUN.special : SPECIAL_NONE;
 }
 
+static u8 DrawRoamerSlots(u32 reservedStage)
+{
+    u8 slots = 0;
+    u8 available[ARRAY_COUNT(RUN.bosses)];
+    u32 count = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(available); i++)
+        if (i + 1 != reservedStage)
+            available[count++] = i;
+    for (u32 i = 0; i < 3; i++)
+    {
+        u32 pick = UniformRoll(count);
+        slots |= 1u << available[pick];
+        available[pick] = available[--count];
+    }
+    return slots;
+}
+
 // Use separate streams so changes to the special roster never reroll the
 // beast, its shiny flag or the chance of getting both in the same run.
 static void SeedJohtoWild(void)
@@ -504,21 +521,33 @@ static void SeedJohtoWild(void)
     RUN.beast = 1 + UniformRoll(3);
     RUN.beastShiny = UniformRoll(512) == 0;
 
-    u8 available[ARRAY_COUNT(RUN.bosses)];
-    u32 count = 0;
-    for (u32 i = 0; i < ARRAY_COUNT(available); i++)
-        if (i + 1 != RUN.specialStage)
-            available[count++] = i;
-    for (u32 i = 0; i < 3; i++)
-    {
-        u32 pick = UniformRoll(count);
-        RUN.beastSlots |= 1u << available[pick];
-        available[pick] = available[--count];
-    }
+    RUN.beastSlots = DrawRoamerSlots(RUN.specialStage);
+}
+
+static void SeedHoennWild(void)
+{
+    // Keep the draw independent of bosses, doubles and the future special roll.
+    RUN.hoenn.roamerSpecies = SPECIES_NONE;
+    RUN.hoenn.roamerSlots = 0;
+    RUN.hoenn.roamerShiny = FALSE;
+    RUN.hoenn.specialStage = 0;
+    sRandom = LocalRandomSeed(RUN.seed ^ 0xDF721953);
+    if (UniformRoll(4))
+        return;
+    RUN.hoenn.roamerSpecies = UniformRoll(2) ? SPECIES_LATIOS : SPECIES_LATIAS;
+    RUN.hoenn.roamerShiny = UniformRoll(512) == 0;
+    RUN.hoenn.roamerSlots = DrawRoamerSlots(RUN.hoenn.specialStage);
+}
+
+static u32 RoamerSlots(void)
+{
+    return RunIsHoenn() ? RUN.hoenn.roamerSlots : RUN.beastSlots;
 }
 
 u32 RunBeastSpecies(void)
 {
+    if (RunIsHoenn())
+        return RUN.hoenn.roamerSpecies;
     if (!RunIsJohto() || !RUN.beast)
         return SPECIES_NONE;
     return SPECIES_RAIKOU + RUN.beast - 1;
@@ -532,10 +561,11 @@ u32 RunBeastAppearance(void)
 
     // Derive progress from the saved floor, so a reset cannot advance a sighting.
     u32 bit = 1u << (RUN.floor / RUN_STAGE_SIZE);
-    if (!(RUN.beastSlots & bit))
+    u32 slots = RoamerSlots();
+    if (!(slots & bit))
         return 0;
     u32 appearance = 1;
-    for (u32 earlier = RUN.beastSlots & (bit - 1); earlier; earlier &= earlier - 1)
+    for (u32 earlier = slots & (bit - 1); earlier; earlier &= earlier - 1)
         appearance++;
     return appearance;
 }
@@ -548,7 +578,9 @@ void RunSeedWild(void)
     RUN.special = SPECIAL_NONE;
     if (RunIsJohto())
         SeedJohtoWild();
-    else if (!RunIsHoenn() && UniformRoll(4) == 0)
+    else if (RunIsHoenn())
+        SeedHoennWild();
+    else if (UniformRoll(4) == 0)
         RUN.special = 1 + UniformRoll(SPECIAL_KANTO_END - 1);
 }
 
@@ -659,6 +691,31 @@ u32 RunTrainerBattleFlags(void)
 
 bool32 RunHoennScheduleValid(void)
 {
+    u32 species = RUN.hoenn.roamerSpecies;
+    u32 slots = RUN.hoenn.roamerSlots;
+    u32 reserved = RUN.hoenn.specialStage;
+    if (reserved > ARRAY_COUNT(RUN.bosses) || (reserved && (slots & (1u << (reserved - 1)))))
+        return FALSE;
+    if (species == SPECIES_NONE)
+    {
+        if (slots || RUN.hoenn.roamerShiny)
+            return FALSE;
+    }
+    else
+    {
+        if ((species != SPECIES_LATIAS && species != SPECIES_LATIOS) || RUN.hoenn.roamerShiny > 1)
+            return FALSE;
+        u32 count = 0;
+        for (; slots; slots &= slots - 1)
+            count++;
+        if (count != 3)
+            return FALSE;
+    }
+    if ((RUN.phase == RUN_WILD || RUN.phase == RUN_WILD_RECRUIT) && !RunHasWildEncounter(RUN.floor))
+        return FALSE;
+    if (RUN.phase == RUN_WILD_RECRUIT && RunBeastFlees())
+        return FALSE;
+
     u32 seen = 0, doubles = 0;
     for (u32 i = 0; i < ARRAY_COUNT(RUN.bosses); i++)
     {
@@ -1022,7 +1079,8 @@ enum GenerationRole { ENEMY_MON, PLAYER_OFFER, BOSS_REPLAY };
 static void GenerateWithNature(struct Pokemon *mon, u32 species, u32 level, enum GenerationRole role, bool32 strong, const struct OakPartner *oak, u32 nature)
 {
     bool32 player = role == PLAYER_OFFER;
-    u32 shiny = player && species == RunBeastSpecies() ? RUN.beastShiny : Roll(512) == 0;
+    u32 shiny = player && species == RunBeastSpecies()
+        ? (RunIsHoenn() ? RUN.hoenn.roamerShiny : RUN.beastShiny) : Roll(512) == 0;
     if (!player && gRunOpponent == JB_RED_GYARADOS && species == SPECIES_GYARADOS)
         shiny = TRUE;
     u32 pid = Roll(65536) << 16;
@@ -1212,7 +1270,7 @@ static void ImproveWildIVs(struct Pokemon *mon)
 static u32 BeastFinalFloor(void)
 {
     u32 floor = 2;
-    for (u32 slots = RUN.beastSlots; slots > 1; slots >>= 1)
+    for (u32 slots = RoamerSlots(); slots > 1; slots >>= 1)
         floor += RUN_STAGE_SIZE;
     return floor;
 }
@@ -1222,6 +1280,15 @@ static void GenerateBeast(struct Pokemon *mon, u32 level)
     u32 species = RunBeastSpecies();
     Generate(mon, species, level, PLAYER_OFFER, FALSE, NULL);
     ImproveWildIVs(mon);
+    if (RunIsHoenn())
+    {
+        static const u16 coverage[] = {MOVE_ICE_BEAM, MOVE_THUNDERBOLT, MOVE_SURF};
+        SetMonMoveSlot(mon, MOVE_DRAGON_CLAW, 0);
+        SetMonMoveSlot(mon, MOVE_PSYCHIC, 1);
+        SetMonMoveSlot(mon, coverage[UniformRoll(ARRAY_COUNT(coverage))], 2);
+        SetMonMoveSlot(mon, species == SPECIES_LATIOS ? MOVE_CALM_MIND : level >= 45 ? MOVE_RECOVER : MOVE_WISH, 3);
+        return;
+    }
     SetMonMoveSlot(mon, MOVE_BITE, 1);
     if (species == SPECIES_SUICUNE)
     {

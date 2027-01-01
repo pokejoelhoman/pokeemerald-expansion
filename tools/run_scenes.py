@@ -1,4 +1,4 @@
-"""Pack the existing FireRed and staged Heart & Soul maps as full field backdrops."""
+"""Pack the existing FireRed, Emerald and staged Heart & Soul maps as full field backdrops."""
 import csv
 import json
 import struct
@@ -79,9 +79,9 @@ def key(name):
 
 
 @cache
-def tileset(root, kind, name):
+def tileset(root, kind, name, emerald=False):
     folder = next(p for p in (root / 'data/tilesets' / kind).iterdir()
-                  if key(p.name) == key(name) and (root == JOHTO or p.name.endswith('_frlg')))
+                  if key(p.name) == key(name) and (root == JOHTO or p.name.endswith('_frlg') != emerald))
     blocks = (folder / "metatiles.bin").read_bytes()
     if name == "gTileset_SilphCo":
         folder = folder.with_name("condominiums_frlg")
@@ -94,9 +94,10 @@ def word(data, index):
     return struct.unpack_from('<H', data, index * 2)[0]
 
 
-def render(root, layout, cx, cy):
+def render(root, layout, cx, cy, emerald=False):
     width, primary, secondary, path = layout
-    sets = tileset(root, 'primary', primary), tileset(root, 'secondary', secondary)
+    sets = tileset(root, 'primary', primary, emerald), tileset(root, 'secondary', secondary, emerald)
+    split, palettes = (512, 6) if emerald else (640, 7)
     grid = (root / path).read_bytes()
     frame = [[0] * 240 for _ in range(232)]
     for y, row in enumerate(frame):
@@ -105,17 +106,17 @@ def render(root, layout, cx, cy):
             if not 0 <= mx // 16 < width or not 0 <= my // 16 < len(grid) // (2 * width):
                 continue
             block = word(grid, my // 16 * width + mx // 16) & 1023
-            offset = (block % 640) * 8 + (mx // 8 % 2) + (my // 8 % 2) * 2
+            offset = (block % split) * 8 + (mx // 8 % 2) + (my // 8 % 2) * 2
             for layer in (4, 0):
-                code = word(sets[block >= 640][1], offset + layer)
+                code = word(sets[block >= split][1], offset + layer)
                 tile, bank = code & 1023, code >> 12
-                tiles = sets[tile >= 640][0]
-                index = tile % 640 * 8
+                tiles = sets[tile >= split][0]
+                index = tile % split * 8
                 u = index % tiles.width + (mx % 8 ^ (7 if code & 1024 else 0))
                 v = index // tiles.width * 8 + (my % 8 ^ (7 if code & 2048 else 0))
                 color = tiles.getpixel((u, v))
                 if color or not layer:
-                    row[x] = sets[bank >= 7][2][bank][color]
+                    row[x] = sets[bank >= palettes][2][bank][color]
                     break
     return frame
 
@@ -193,6 +194,9 @@ def main():
         for _, w, _, p, s, path, _ in csv.reader(list(f)[1:]):
             layouts[Path(path).parent.name] = int(w), p, s, path
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    frame = render(Path('.'), layouts['LittlerootTown_ProfessorBirchsLab'], 6, 4, emerald=True)
+    actor(frame, Path('.'), 'prof_birch', 120)
+    (OUTPUT / 'birch_lab.bin').write_bytes(pack(frame))
     for line in SCENES.strip().splitlines():
         boss, name, x, y, *people = line.split()
         root, suffix = (JOHTO, '_hns') if boss.startswith(('JB_', 'JG_')) else (Path('.'), '_Frlg')

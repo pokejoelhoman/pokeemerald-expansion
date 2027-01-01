@@ -802,7 +802,8 @@ void RunLaunch(void)
         }
         RunGenerateWild();
         // The music is the first cue, even when a trainer leads the encounter.
-        PlayMapChosenOrBattleBGM(RunBeastAppearance() ? MUS_C_VS_LEGEND_BEAST
+        PlayMapChosenOrBattleBGM(RunIsHoenn() ? MUS_VS_WILD
+                                 : RunBeastAppearance() ? MUS_C_VS_LEGEND_BEAST
                                  : special == SPECIAL_MISSINGNO ? MUS_RG_LAVENDER
                                  : special ? MUS_RG_VS_LEGEND : MUS_RG_VS_WILD);
         BattleTransition_StartOnField(trainer ? GetSpecialBattleTransition(B_TRANSITION_GROUP_TRAINER_HILL)

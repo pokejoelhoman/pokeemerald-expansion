@@ -115,8 +115,9 @@ static const struct RunRegionConfig sRegions[] = {
         .labHeading = T("{COLOR BLUE}BIRCH'S LAB"),
         .firstFinale = HG_BRANDON,
         .shuffle = RunShuffle,
-        .lab = MAP_LITTLEROOT_TOWN_PROFESSOR_BIRCHS_LAB,
-        .x = 6, .y = 6,
+        // Emerald story maps are absent from the FireRed map table.
+        .lab = MAP_RUN_STAGE,
+        .x = 7, .y = 6,
     },
 #endif
 };
@@ -171,6 +172,11 @@ static u32 StageBoss(void)
     return RunBoss(RUN.floor + UI.settling);
 }
 
+static bool32 InBirchLab(void)
+{
+    return RunIsHoenn() && ((RUN.floor == 1 && !UI.settling) || UI.screen == PICK || UI.screen == NAME_DONE);
+}
+
 u16 RunSetupMusic(void)
 {
     static const u16 locations[] = {
@@ -201,6 +207,8 @@ u16 RunSetupMusic(void)
         [FINAL_BOSS] = MAP_CERULEAN_CAVE_B1F,
     };
     u32 boss = StageBoss();
+    if (InBirchLab() || RunIsHoennBoss(boss))
+        return MUS_BIRCH_LAB;
     if (RunIsHoennFinale(boss))
     {
         static const u16 music[] = {MUS_B_PYRAMID_TOP, MUS_VICTORY_ROAD, MUS_RG_ENCOUNTER_DEOXYS,
@@ -475,6 +483,9 @@ static u32 LeaderScene(u32 species);
 // normal field camera starts at y=40 and pans to y=68 for the compact menu.
 static void ShowScene(u32 id)
 {
+    // Keep the lab visible until the Hoenn boss backdrops are assigned.
+    if (RunIsHoenn() && (InBirchLab() || id >= ARRAY_COUNT(sScenes) || !sScenes[id].data))
+        id = SCENE_BIRCH_LAB;
     if (UI.scene == id || id >= ARRAY_COUNT(sScenes) || !sScenes[id].data)
         return;
     UI.scene = id;

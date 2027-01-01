@@ -1,11 +1,12 @@
 // Packed by tools/run_scenes.py from the regional layouts and object graphics.
-enum { SCENE_JANINE = JG_END, SCENE_BLUE_GYM };
+enum { SCENE_JANINE = HG_END, SCENE_BLUE_GYM, SCENE_BIRCH_LAB };
 struct RunScene
 {
     const u32 *data;
     u16 size;
 };
 
+static const u32 sScene_BIRCH_LAB[] = INCBIN_U32("graphics/run/scenes/birch_lab.bin");
 static const u32 sScene_BROCK[] = INCBIN_U32("graphics/run/scenes/brock.bin");
 static const u32 sScene_MISTY[] = INCBIN_U32("graphics/run/scenes/misty.bin");
 static const u32 sScene_SURGE[] = INCBIN_U32("graphics/run/scenes/surge.bin");
@@ -109,6 +110,7 @@ static const struct RunScene sScenes[] = {
     [JG_LANCE] = SCENE(JG_LANCE),
     [JG_TOWERS] = SCENE(JG_TOWERS),
     [JG_RED] = SCENE(JG_RED),
+    [SCENE_BIRCH_LAB] = SCENE(BIRCH_LAB),
     [SCENE_JANINE] = SCENE(JANINE),
     [SCENE_BLUE_GYM] = SCENE(BLUE_GYM),
     [JG_OAK] = SCENE(PROF_OAK),

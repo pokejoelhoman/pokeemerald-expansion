@@ -72,6 +72,16 @@ enum HoennOpponent
 _Static_assert(HB_COUNT == 20 && HG_END <= 256, "Hoenn boss IDs must fit the saved schedule");
 _Static_assert(HG_END - HG_BRANDON == RUN_END - RUN_GAUNTLET + 1, "Hoenn finale length");
 
+static inline bool32 RunIsHoennBoss(u32 id)
+{
+    return id >= HB_FIRST && id < HB_END;
+}
+
+u8 RunHoennBossClass(u32 id);
+u8 RunBossPartnerPortrait(u32 id);
+u8 RunWinstratePortrait(u32 species);
+const u8 *RunWinstrateName(u32 species);
+
 enum HoennTrainerId
 {
     HT_BREEDER, HT_FAN, HT_FISHER, HT_LASS,

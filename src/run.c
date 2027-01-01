@@ -1549,8 +1549,8 @@ static void DrawPrep(u32 boss, u32 bossBattle)
     FramePrep();
     ShowScene(leader ? LeaderScene(leader) : boss);
     u32 pic = leader ? RunLeaderPortrait(leader) : RunPortrait(boss, gRunOpponents[boss].trainer);
-    if (boss == JG_TOWERS && UI.previewIndex % 2)
-        pic = TRAINER_PIC_JOHTO_HO_OH;
+    if (RunBossPartnerPortrait(boss) && UI.previewIndex % 2)
+        pic = RunBossPartnerPortrait(boss);
     UI.pic = CreateTrainerPicSprite(pic, TRUE, 200, 118, 15, TAG_NONE);
     if (UI.pic < MAX_SPRITES)
         gSprites[UI.pic].oam.priority = 0;
@@ -1845,10 +1845,10 @@ static void Draw(void)
             Print(4, 20, line);
         }
         Print(4, 38, boss == PROF_OAK ? T("Professor Oak") : gRunOpponents[boss].name);
-        if (boss == JG_TOWERS)
+        if (RunBossPartnerPortrait(boss))
         {
-            UI.pic = CreateTrainerPicSprite(TRAINER_PIC_JOHTO_LUGIA, TRUE, 162, 79, 15, TAG_NONE);
-            UI.secondPic = CreateTrainerPicSprite(TRAINER_PIC_JOHTO_HO_OH, TRUE, 203, 111, 14, TAG_NONE);
+            UI.pic = CreateTrainerPicSprite(gRunOpponents[boss].trainer, TRUE, 162, 79, 15, TAG_NONE);
+            UI.secondPic = CreateTrainerPicSprite(RunBossPartnerPortrait(boss), TRUE, 203, 111, 14, TAG_NONE);
             if (UI.secondPic < MAX_SPRITES)
                 gSprites[UI.secondPic].oam.priority = 0;
         }
@@ -2379,7 +2379,7 @@ void RunField(void)
     if (UI.screen == PREP)
     {
         u32 boss = RunBoss(RUN.floor);
-        if ((boss == JG_LEADERS || boss == JG_TOWERS) && ++UI.previewFrames == 90)
+        if ((boss == JG_LEADERS || RunBossPartnerPortrait(boss)) && ++UI.previewFrames == 90)
         {
             UI.previewFrames = 0;
             UI.previewIndex = (UI.previewIndex + 1) % (boss == JG_LEADERS ? PARTY_SIZE : 2);

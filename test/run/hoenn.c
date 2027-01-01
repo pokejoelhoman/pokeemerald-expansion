@@ -720,3 +720,150 @@ TEST("Hoenn trainers: each profile generates legal teams, paired leads and norma
         EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], count);
     }
 }
+
+TEST("Hoenn bosses: rewards, battle names and paired portraits")
+{
+    static const u16 rewards[] = {
+        ITEM_TM39, ITEM_TM08, ITEM_TM24, ITEM_TM50, ITEM_TM42, ITEM_TM40, ITEM_TM04, ITEM_HM03,
+        ITEM_TM31, ITEM_TM30, ITEM_TM13, ITEM_TM02, ITEM_TM26, ITEM_HM07, ITEM_TM35, ITEM_TM36,
+        ITEM_FULL_RESTORE, ITEM_TM29, ITEM_MACHO_BRACE, ITEM_TM27,
+    };
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_READY;
+    EXPECT_EQ(ARRAY_COUNT(rewards), HB_COUNT);
+    for (u32 i = 0; i < HB_COUNT; i++)
+    {
+        u32 id = gRunOpponent = HB_FIRST + i;
+        EXPECT_EQ(gRunOpponents[id].item, rewards[i]);
+        EXPECT_EQ(GetTrainerTowerOpponentClass(), RunHoennBossClass(id));
+        EXPECT_EQ(RunPortrait(id, 0), gRunOpponents[id].trainer);
+        EXPECT(gRunOpponents[id].trainer && gRunOpponents[id].trainer < TRAINER_PIC_COUNT);
+        u8 name[32];
+        GetTrainerTowerOpponentName(name);
+        EXPECT(StringLength(name) && StringLength(name) <= TRAINER_NAME_LENGTH);
+    }
+    EXPECT_EQ(RunBossPartnerPortrait(HB_MAGMA_ADMINS), TRAINER_PIC_RUN_COURTNEY);
+    EXPECT_EQ(RunBossPartnerPortrait(HB_AQUA_ADMINS), TRAINER_PIC_AQUA_ADMIN_F);
+    EXPECT_EQ(RunBossPartnerPortrait(HB_TATE_LIZA), TRAINER_PIC_NONE);
+    EXPECT_EQ(RunWinstratePortrait(SPECIES_MARILL), TRAINER_PIC_LASS);
+    EXPECT_EQ(RunWinstratePortrait(SPECIES_MEDICHAM), TRAINER_PIC_EXPERT_F);
+}
+
+static bool32 SameBossRecruit(struct Pokemon *offer, struct Pokemon *enemy)
+{
+    static const u32 fields[] = {
+        MON_DATA_SPECIES, MON_DATA_PERSONALITY, MON_DATA_IS_SHINY, MON_DATA_IVS,
+        MON_DATA_LEVEL, MON_DATA_HELD_ITEM, MON_DATA_ABILITY_NUM, MON_DATA_HIDDEN_NATURE,
+        MON_DATA_MOVE1, MON_DATA_MOVE2, MON_DATA_MOVE3, MON_DATA_MOVE4,
+        MON_DATA_PP1, MON_DATA_PP2, MON_DATA_PP3, MON_DATA_PP4,
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(fields); i++)
+        if (GetMonData(offer, fields[i]) != GetMonData(enemy, fields[i]))
+            return FALSE;
+    return TRUE;
+}
+
+TEST("Hoenn bosses: all twenty fights scale and replay exact recruits at every stage")
+{
+    u32 id = 0, floor = 0;
+    for (u32 i = HB_FIRST; i < HB_END; i++)
+        for (u32 f = RUN_STAGE_SIZE; f < RUN_GAUNTLET; f += RUN_STAGE_SIZE)
+            PARAMETRIZE { id = i; floor = f; }
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    SetDoubleParties();
+    RUN.phase = RUN_READY;
+    RUN.floor = floor;
+    RUN.seed = id * 0x41C64E6D + floor;
+    RUN.bosses[floor / RUN_STAGE_SIZE - 1] = id;
+    RunGenerateEnemy();
+    EXPECT_EQ(gRunOpponent, id);
+    bool32 pair = id == HB_MAGMA_ADMINS || id == HB_AQUA_ADMINS || id == HB_TATE_LIZA;
+    EXPECT_EQ(!!(RunTrainerBattleFlags() & BATTLE_TYPE_DOUBLE), pair);
+    struct RunRewards rewards = RunCalculateRewards((struct RunBonuses){});
+    EXPECT_EQ(rewards.baseMoney, 2 * (600 + floor * 70));
+    EXPECT_EQ(rewards.evGain, 20);
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    u32 count = gPartiesCount[B_TRAINER_OPPONENT_A];
+    EXPECT(count >= 2 && count <= PARTY_SIZE);
+    for (u32 i = 0; i < count; i++)
+    {
+        struct Pokemon *mon = &party[i];
+        u32 s = GetMonData(mon, MON_DATA_SPECIES);
+        u32 level = GetMonData(mon, MON_DATA_LEVEL);
+        EXPECT(s && s == RunBossStageAtLevel(s, level));
+        EXPECT(level >= RunLevel(floor) && level <= RunLevel(floor) + 2);
+        EXPECT(s != SPECIES_SHEDINJA || (id == HB_PHOEBE && floor >= 9 && level >= 20 && i >= 2));
+        if (!i && id == HB_MAY)
+        {
+            u32 family = RunStageAtLevel(s, 1);
+            EXPECT(family == SPECIES_TREECKO || family == SPECIES_TORCHIC || family == SPECIES_MUDKIP);
+        }
+        else if (!i || (pair && i == 1))
+            EXPECT_EQ(s, RunBossStageAtLevel(gRunOpponents[id].pool[i], level));
+        EXPECT(GetMonData(mon, MON_DATA_MOVE1));
+        for (u32 j = 0; j < MAX_MON_MOVES; j++)
+        {
+            u32 move = GetMonData(mon, MON_DATA_MOVE1 + j);
+            if (!move)
+                continue;
+            EXPECT(move < MOVES_COUNT_GEN3);
+            EXPECT(CanLearnTeachableMove(s, move) || HoennNaturalMove(s, level, move));
+            for (u32 k = 0; k < j; k++)
+                EXPECT(move != GetMonData(mon, MON_DATA_MOVE1 + k));
+        }
+    }
+    RUN.phase = RUN_RECRUIT;
+    RUN.floor++;
+    RunGenerateOffers();
+    EXPECT(SameBossRecruit(&gRunOffers[0], &party[0]));
+    bool32 found = FALSE;
+    for (u32 i = 1; i < count; i++)
+        found |= SameBossRecruit(&gRunOffers[1], &party[i]);
+    EXPECT(found);
+    for (u32 i = 0; i < 3; i++)
+    {
+        u32 s = GetMonData(&gRunOffers[i], MON_DATA_SPECIES);
+        EXPECT(s && RunHoennBaseSpecies(s) && s != SPECIES_SHEDINJA);
+        if (id == HB_KECLEON)
+            EXPECT_EQ(s, SPECIES_KECLEON);
+        else
+            for (u32 j = 0; j < i; j++)
+                EXPECT(RunStageAtLevel(s, 1) != RunStageAtLevel(GetMonData(&gRunOffers[j], MON_DATA_SPECIES), 1));
+        if (i == 2)
+            EXPECT(RunHoennCanRecruit(s, RunLevel(RUN.floor)));
+    }
+}
+
+TEST("Hoenn bosses: signature power gates and enemy-only Shedinja")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_READY;
+    struct Pokemon *party = gParties[B_TRAINER_OPPONENT_A];
+    for (u32 i = 0; i < 2; i++)
+    {
+        RUN.floor = i ? 18 : 3;
+        RUN.bosses[RUN.floor / RUN_STAGE_SIZE - 1] = HB_FLANNERY;
+        RunGenerateEnemy();
+        if (i)
+            EXPECT_EQ(GetMonData(party, MON_DATA_MOVE1), MOVE_OVERHEAT);
+        else
+            for (u32 j = 0; j < MAX_MON_MOVES; j++)
+                EXPECT(GetMonData(party, MON_DATA_MOVE1 + j) != MOVE_OVERHEAT);
+    }
+    RUN.bosses[7] = HB_PHOEBE;
+    bool32 seen = FALSE;
+    for (u32 seed = 0; seed < 100 && !seen; seed++)
+    {
+        RUN.floor = 24;
+        RUN.seed = seed;
+        RunGenerateEnemy();
+        for (u32 i = 2; i < gPartiesCount[B_TRAINER_OPPONENT_A]; i++)
+            seen |= GetMonData(&party[i], MON_DATA_SPECIES) == SPECIES_SHEDINJA;
+    }
+    EXPECT(seen);
+    RUN.phase = RUN_RECRUIT;
+    RUN.floor++;
+    RunGenerateOffers();
+    for (u32 i = 0; i < 3; i++)
+        EXPECT(GetMonData(&gRunOffers[i], MON_DATA_SPECIES) != SPECIES_SHEDINJA);
+}

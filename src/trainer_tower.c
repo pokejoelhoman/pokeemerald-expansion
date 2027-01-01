@@ -390,6 +390,8 @@ u8 GetTrainerTowerOpponentClass(void)
     case SPECIAL_NONE: break;
     default: return TRAINER_CLASS_BOSS_FRLG;
     }
+    if (RunIsHoennBoss(gRunOpponent))
+        return RunHoennBossClass(gRunOpponent);
     if (RunIsJohtoBoss(gRunOpponent) || RunIsJohtoFinale(gRunOpponent))
         return RunJohtoBossClass(gRunOpponent);
     if (RunIsHoennTrainer(gRunOpponent))
@@ -411,17 +413,21 @@ void GetTrainerTowerOpponentName(u8 *dest)
     else if (RunIsJohtoTrainer(gRunOpponent))
         StringCopy(dest, gJohtoTrainers[gRunOpponent - JOHTO_TRAINER_BASE].variants[gRunTrainer].name);
     // Battle messages allow ten characters. Keep full titles in the preview.
+    else if (gRunOpponent == HB_TATE_LIZA)
+        StringCopy(dest, COMPOUND_STRING("Tate&Liza"));
+    else if (gRunOpponent == HB_MAGMA_ADMINS || gRunOpponent == HB_AQUA_ADMINS)
+        StringCopy(dest, COMPOUND_STRING("Duo"));
     else if (gRunOpponent == JG_TOWERS)
         StringCopy(dest, COMPOUND_STRING("Tower Duo"));
     else if (gRunOpponent == JB_KIMONO_GIRLS)
         StringCopy(dest, COMPOUND_STRING("Kimono"));
     else if (gRunOpponent == JB_RED_GYARADOS)
         StringCopy(dest, COMPOUND_STRING("Gyarados"));
-    else if (gRunOpponent == JG_LEADERS)
+    else if (gRunOpponent == JG_LEADERS || gRunOpponent == HB_WINSTRATES)
     {
         u32 slot = gBattlerPartyIndexes[B_BATTLER_1];
         u32 species = slot < PARTY_SIZE ? GetMonData(&gParties[B_TRAINER_OPPONENT_A][slot], MON_DATA_SPECIES) : SPECIES_NONE;
-        StringCopy(dest, RunLeaderName(species));
+        StringCopy(dest, gRunOpponent == HB_WINSTRATES ? RunWinstrateName(species) : RunLeaderName(species));
     }
     else if (gRunOpponent == JG_OAK)
         StringCopy(dest, COMPOUND_STRING("Oak"));
@@ -446,11 +452,22 @@ u8 GetTrainerTowerTrainerFrontSpriteId(void)
     return RunPortrait(gRunOpponent, gRunTrainer);
 }
 
+u8 RunBossPartnerPortrait(u32 id)
+{
+    switch (id)
+    {
+    case HB_MAGMA_ADMINS: return TRAINER_PIC_RUN_COURTNEY;
+    case HB_AQUA_ADMINS: return TRAINER_PIC_AQUA_ADMIN_F;
+    case JG_TOWERS: return TRAINER_PIC_JOHTO_HO_OH;
+    default: return TRAINER_PIC_NONE;
+    }
+}
+
 u8 RunPortrait(u32 opponent, u32 trainer)
 {
     if (opponent == JG_LEADERS)
         return RunLeaderPortrait(RunJohtoLeaderAt(RUN.seed, 0));
-    if (RunIsJohtoBoss(opponent) || RunIsJohtoFinale(opponent))
+    if (RunIsHoennBoss(opponent) || RunIsJohtoBoss(opponent) || RunIsJohtoFinale(opponent))
         return gRunOpponents[opponent].trainer;
     if (RunIsHoennTrainer(opponent))
         return gHoennTrainers[opponent - HOENN_TRAINER_BASE].variants[trainer].portrait;

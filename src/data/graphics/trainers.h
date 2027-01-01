@@ -211,6 +211,9 @@ const u16 gTrainerPalette_Twins[] = INCGFX_U16("graphics/trainers/front_pics/twi
 const u32 gTrainerFrontPic_Sailor[] = INCGFX_U32("graphics/trainers/front_pics/sailor.png", ".4bpp.smol");
 const u16 gTrainerPalette_Sailor[] = INCGFX_U16("graphics/trainers/front_pics/sailor.png", ".gbapal");
 
+const u32 gTrainerFrontPic_Courtney[] = INCGFX_U32("graphics/trainers/front_pics/magma_admin_f.png", ".4bpp.smol");
+const u16 gTrainerPalette_Courtney[] = INCGFX_U16("graphics/trainers/front_pics/magma_admin_f.png", ".gbapal");
+
 const u32 gTrainerFrontPic_MagmaAdmin[] = INCGFX_U32("graphics/trainers/front_pics/magma_admin.png", ".4bpp.smol");
 const u16 gTrainerPalette_MagmaAdmin[] = INCGFX_U16("graphics/trainers/front_pics/magma_admin.png", ".gbapal");
 
@@ -587,6 +590,8 @@ extern const u32 gMonFrontPic_Butterfree[], gMonFrontPic_Squirtle[], gMonFrontPi
 extern const u16 gMonShinyPalette_Butterfree[], gMonPalette_Squirtle[], gMonPalette_Tentacruel[], gMonPalette_Aerodactyl[];
 extern const u32 gMonFrontPic_Sudowoodo[], gMonFrontPic_Gyarados[];
 extern const u16 gMonPalette_Sudowoodo[], gMonShinyPalette_Gyarados[];
+extern const u32 gMonFrontPic_Kecleon[];
+extern const u16 gMonPalette_Kecleon[];
 extern const u32 gMonFrontPic_Snorlax[], gMonFrontPic_Mewtwo[];
 extern const u16 gMonPalette_Snorlax[], gMonPalette_Mewtwo[];
 
@@ -708,6 +713,8 @@ const struct TrainerPicInfo gTrainerPicInfo[TRAINER_PIC_COUNT] =
     [TRAINER_PIC_RUN_SQUIRTLE] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Squirtle, gMonPalette_Squirtle)},
     [TRAINER_PIC_RUN_TENTACRUEL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Tentacruel, gMonPalette_Tentacruel)},
     [TRAINER_PIC_RUN_AERODACTYL] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Aerodactyl, gMonPalette_Aerodactyl)},
+    [TRAINER_PIC_RUN_COURTNEY] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_Courtney, gTrainerPalette_Courtney)},
+    [TRAINER_PIC_RUN_KECLEON] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Kecleon, gMonPalette_Kecleon)},
     [TRAINER_PIC_RUN_SNORLAX] = {.frontPic = TRAINER_FRONT_PIC(gMonFrontPic_Snorlax, gMonPalette_Snorlax)},
     [TRAINER_PIC_RUN_GHOST] = {.frontPic = TRAINER_FRONT_PIC(gGhostFrontPic, gGhostPalette)},
     [TRAINER_PIC_RUN_BIRDS] = {.frontPic = TRAINER_FRONT_PIC(gTrainerFrontPic_RunBirds, gTrainerPalette_RunBirds)},

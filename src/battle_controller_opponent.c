@@ -41,7 +41,7 @@
 #include "trainer_hill.h"
 #include "trainer.h"
 #include "trainer_pokemon_sprites.h"
-#include "run_johto.h"
+#include "run_hoenn.h"
 #include "trainer_tower.h"
 #include "test_runner.h"
 #include "test/battle.h"
@@ -386,12 +386,13 @@ static void SpriteCB_LeaderSendOut(struct Sprite *sprite)
 
 static void OpponentSendOut(enum BattlerId battler)
 {
-    if (gRunOpponent == JG_LEADERS && HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER))
+    if ((gRunOpponent == JG_LEADERS || gRunOpponent == HB_WINSTRATES) && HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER))
     {
         u32 slot = gBattleResources->bufferA[battler][1];
         if (slot < PARTY_SIZE)
         {
-            u32 pic = RunLeaderPortrait(GetMonData(&gParties[B_TRAINER_OPPONENT_A][slot], MON_DATA_SPECIES));
+            u32 species = GetMonData(&gParties[B_TRAINER_OPPONENT_A][slot], MON_DATA_SPECIES);
+            u32 pic = gRunOpponent == HB_WINSTRATES ? RunWinstratePortrait(species) : RunLeaderPortrait(species);
             u16 sprite = CreateTrainerPicSprite(pic, TRUE, 298, 40, 0, GetTrainerPicTag(pic, TRUE));
             if (sprite < MAX_SPRITES)
                 gSprites[sprite].callback = SpriteCB_LeaderSendOut;
@@ -418,7 +419,9 @@ static void SpriteCB_TrainerPartner(struct Sprite *sprite)
 static void ShowTrainerPartner(enum BattlerId battler, u32 primary)
 {
     u16 pic;
-    if (primary == TRAINER_PIC_JOHTO_LUGIA)
+    if (HasAnyBattleFlags(BATTLE_TYPE_TRAINER_TOWER) && (gRunOpponent == HB_MAGMA_ADMINS || gRunOpponent == HB_AQUA_ADMINS))
+        pic = RunBossPartnerPortrait(gRunOpponent);
+    else if (primary == TRAINER_PIC_JOHTO_LUGIA)
         pic = TRAINER_PIC_JOHTO_HO_OH;
     else if (primary == TRAINER_PIC_ROCKET_GRUNT_M_FRLG && (RunCurrentSpecial() == SPECIAL_ROCKET || RunCurrentSpecial() == SPECIAL_WOBBA))
         pic = TRAINER_PIC_ROCKET_GRUNT_F_FRLG;

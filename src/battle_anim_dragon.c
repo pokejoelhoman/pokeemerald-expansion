@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_anim.h"
 #include "battle_anim_internal.h"
 #include "scanline_effect.h"
@@ -356,7 +357,7 @@ static void AnimDragonRushStep(struct Sprite *sprite)
 
     sprite->x2 = Cos(sprite->data[1], 20);
     sprite->y2 = Sin(sprite->data[1], 20);
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 
     sprite->data[2]++;

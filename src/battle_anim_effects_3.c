@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "malloc.h"
 #include "battle.h"
 #include "battle_anim.h"
@@ -1378,7 +1379,7 @@ static void AnimMeanLookEye_Step2(struct Sprite *sprite)
     {
         sprite->invisible = FALSE;
         sprite->affineAnimPaused = 0;
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
             sprite->callback = AnimMeanLookEye_Step3;
     }
 }
@@ -1588,7 +1589,7 @@ static void AnimLetterZ(struct Sprite *sprite)
 
 static void AnimFang(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -1634,7 +1635,7 @@ static void AnimSpotlight_Step1(struct Sprite *sprite)
     {
     case 0:
         sprite->invisible = FALSE;
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
             sprite->data[0]++;
         break;
     case 1:
@@ -1661,7 +1662,7 @@ static void AnimSpotlight_Step1(struct Sprite *sprite)
         sprite->data[0]++;
         break;
     case 5:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         {
             sprite->invisible = TRUE;
             sprite->callback = AnimSpotlight_Step2;
@@ -2085,7 +2086,7 @@ static void TormentAttacker_Step(u8 taskId)
 
 static void TormentAttacker_Callback(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
     {
         gTasks[sprite->data[0]].data[sprite->data[1]]--;
         DestroySprite(sprite);
@@ -3144,7 +3145,7 @@ static void AnimPainSplitProjectile(struct Sprite *sprite)
 
         sprite->data[1] += 192;
         sprite->data[2] += 128;
-        if (sprite->animEnded)
+        if (BattleFrameAnimFinished(sprite))
             DestroyAnimSprite(sprite);
     }
 }
@@ -3291,7 +3292,7 @@ void AnimFlatterSpotlight_Step(struct Sprite *sprite)
     {
     case 0:
         sprite->invisible = FALSE;
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
             sprite->data[1]++;
         break;
     case 1:
@@ -3302,7 +3303,7 @@ void AnimFlatterSpotlight_Step(struct Sprite *sprite)
         }
         break;
     case 2:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         {
             sprite->invisible = TRUE;
             sprite->data[1]++;
@@ -5554,7 +5555,7 @@ void AnimKnockOffStrike_Step(struct Sprite *sprite)
 
     sprite->x2 = Cos(sprite->data[1], 20);
     sprite->y2 = Sin(sprite->data[1], 20);
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 
     sprite->data[2]++;

@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_anim.h"
 #include "item_menu_icons.h"
 #include "sprite.h"
@@ -6954,7 +6955,7 @@ static void AnimGrowingShockWaveOrbOnTarget(struct Sprite *sprite)
         sprite->data[0]++;
         break;
     case 1:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
             DestroySpriteAndMatrix(sprite);
         break;
     }
@@ -7047,7 +7048,7 @@ static void SpriteCB_SpriteToCentreOfSide(struct Sprite *sprite)
 
         sprite->data[0]++;
     }
-    else if (sprite->animEnded || sprite->affineAnimEnded)
+    else if (BattleFrameAnimFinished(sprite) || BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
     {
         DestroySpriteAndMatrix(sprite);
     }
@@ -7694,7 +7695,7 @@ static void SpriteCB_AnimSpriteOnSelectedMonPos(struct Sprite *sprite)
             sprite->data[0]++;
         }
     }
-    else if (sprite->animEnded || sprite->affineAnimEnded)
+    else if (BattleFrameAnimFinished(sprite) || BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
     {
         DestroySpriteAndMatrix(sprite);
     }
@@ -8398,7 +8399,7 @@ static void SpriteCB_AnimSpriteOnTargetSideCentre(struct Sprite *sprite)
 
         sprite->data[0]++;
     }
-    else if (sprite->animEnded || sprite->affineAnimEnded)
+    else if (BattleFrameAnimFinished(sprite) || BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
     {
         DestroySpriteAndMatrix(sprite);
     }

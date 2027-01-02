@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_controllers.h"
@@ -757,7 +758,7 @@ static void AnimTask_ThrowBall_StandingTrainer_Step(u8 taskId)
 
 static void Task_PlayerThrow_Wait(u8 taskId)
 {
-    if (gSprites[gBattlerSpriteIds[GetBattlerAtPosition(B_POSITION_PLAYER_LEFT)]].animEnded)
+    if (BattleFrameAnimFinished(&gSprites[gBattlerSpriteIds[GetBattlerAtPosition(B_POSITION_PLAYER_LEFT)]]))
     {
         StartSpriteAnim(&gSprites[gBattlerSpriteIds[GetBattlerAtPosition(B_POSITION_PLAYER_LEFT)]], 0);
         DestroyTask(taskId);
@@ -908,7 +909,7 @@ static void SpriteCB_Ball_MonShrink_Step(struct Sprite *sprite)
 
 static void SpriteCB_Ball_Bounce(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
     {
         sprite->sState = 0;
         sprite->sAmplitude = 40;
@@ -1420,11 +1421,12 @@ static void SpriteCB_Ball_Release_Step(struct Sprite *sprite)
 static void SpriteCB_Ball_Release_Wait(struct Sprite *sprite)
 {
     bool8 released = FALSE;
+    bool32 ballFinished = BattleFrameAnimFinished(sprite);
 
-    if (sprite->animEnded)
+    if (ballFinished)
         sprite->invisible = TRUE;
 
-    if (gSprites[gBattlerSpriteIds[gBattleAnimTarget]].affineAnimEnded)
+    if (BattleAffineAnimFinished(&gSprites[gBattlerSpriteIds[gBattleAnimTarget]], BATTLE_ANIM_WAIT_LIMIT))
     {
         StartSpriteAffineAnim(&gSprites[gBattlerSpriteIds[gBattleAnimTarget]], BATTLER_AFFINE_NORMAL);
         released = TRUE;
@@ -1435,7 +1437,7 @@ static void SpriteCB_Ball_Release_Wait(struct Sprite *sprite)
         gSprites[gBattlerSpriteIds[gBattleAnimTarget]].y2 = gSprites[gBattlerSpriteIds[gBattleAnimTarget]].sOffsetY >> 8;
     }
 
-    if (sprite->animEnded && released)
+    if (ballFinished && released)
     {
         gSprites[gBattlerSpriteIds[gBattleAnimTarget]].y2 = 0;
         gSprites[gBattlerSpriteIds[gBattleAnimTarget]].invisible = gBattleSpritesDataPtr->animationData->wildMonInvisible;
@@ -2377,7 +2379,7 @@ static void SpriteCB_PokeBlock_Arc(struct Sprite *sprite)
 // Destroy after end of player animation
 static void SpriteCB_ThrowPokeBlock_Free(struct Sprite *sprite)
 {
-    if (gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].animEnded)
+    if (BattleFrameAnimFinished(&gSprites[gBattlerSpriteIds[gBattleAnimAttacker]]))
     {
         if (++sprite->data[0] > 0)
         {

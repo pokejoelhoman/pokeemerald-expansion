@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_gfx_sfx_util.h"
 #include "data.h"
 #include "decompress.h"
@@ -156,7 +157,7 @@ static void SpriteCB_SmokescreenImpactMain(struct Sprite *sprite)
 
 static void SpriteCB_SmokescreenImpact(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
     {
         gSprites[sprite->sMainSpriteId].sActiveSprites--;
         DestroySprite(sprite);

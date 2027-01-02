@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle.h"
 #include "battle_anim.h"
 #include "bg.h"
@@ -502,7 +503,7 @@ static void AnimLick_Step(struct Sprite *sprite)
     bool8 r5 = FALSE;
     bool8 r6 = FALSE;
 
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
     {
         if (!sprite->invisible)
             sprite->invisible = TRUE;

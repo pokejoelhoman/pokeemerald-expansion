@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_anim.h"
 #include "gpu_regs.h"
 #include "random.h"
@@ -1012,7 +1013,7 @@ void AnimRevengeScratch(struct Sprite *sprite)
 // Fist shrinks toward target and shakes
 static void AnimFocusPunchFist(struct Sprite *sprite)
 {
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, 32))
     {
         sprite->data[1] = (sprite->data[1] + 40) & 0xFF;
         sprite->x2 = Sin(sprite->data[1], 2);

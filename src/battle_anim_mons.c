@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_interface.h"
@@ -635,13 +636,13 @@ static void UNUSED TranslateSpriteToBattleAttackerPos(struct Sprite *sprite)
 
 void RunStoredCallbackWhenAffineAnimEnds(struct Sprite *sprite)
 {
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         SetCallbackToStoredInData6(sprite);
 }
 
 void RunStoredCallbackWhenAnimEnds(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         SetCallbackToStoredInData6(sprite);
 }
 
@@ -1471,7 +1472,7 @@ void AnimSpriteOnMonPos(struct Sprite *sprite)
         sprite->data[0]++;
 
     }
-    else if (sprite->animEnded || sprite->affineAnimEnded)
+    else if (BattleFrameAnimFinished(sprite) || BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
     {
         DestroySpriteAndMatrix(sprite);
     }

@@ -6,6 +6,7 @@
 #include "string_util.h"
 #include "text.h"
 #include "battle_anim.h"
+#include "battle_anim_wait.h"
 #include "test/test.h"
 #include "decompress.h"
 
@@ -277,6 +278,11 @@ EWRAM_DATA s16 gSpriteCoordOffsetX = 0;
 EWRAM_DATA s16 gSpriteCoordOffsetY = 0;
 EWRAM_DATA struct OamMatrix gOamMatrices[OAM_MATRIX_COUNT] = {0};
 EWRAM_DATA bool8 gAffineAnimsDisabled = FALSE;
+
+// Count only explicit waits, never the age of a sprite or the duration of
+// a whole move. Keep both channels independent and leave callback data intact.
+static EWRAM_DATA u8 sFrameWait[MAX_SPRITES + 1] = {0};
+static EWRAM_DATA u8 sAffineWait[MAX_SPRITES + 1] = {0};
 
 void ResetSpriteData(void)
 {
@@ -649,6 +655,8 @@ void SetOamMatrix(u8 matrixNum, u16 a, u16 b, u16 c, u16 d)
 
 void ResetSprite(struct Sprite *sprite)
 {
+    sFrameWait[sprite - gSprites] = 0;
+    sAffineWait[sprite - gSprites] = 0;
     *sprite = sDummySprite;
 }
 
@@ -1405,8 +1413,25 @@ void ApplyAffineAnimFrame(u8 matrixNum, struct AffineAnimFrameCmd *frameCmd)
     }
 }
 
+// Latch completion just like the animation interpreter. Multi-stage effects
+// may need several more callbacks before they release their resources.
+bool32 BattleFrameAnimFinished(struct Sprite *sprite)
+{
+    if (!sprite->animEnded && ++sFrameWait[sprite - gSprites] >= BATTLE_ANIM_WAIT_LIMIT)
+        sprite->animEnded = TRUE;
+    return sprite->animEnded;
+}
+
+bool32 BattleAffineAnimFinished(struct Sprite *sprite, u8 limit)
+{
+    if (!sprite->affineAnimEnded && ++sAffineWait[sprite - gSprites] >= limit)
+        sprite->affineAnimEnded = TRUE;
+    return sprite->affineAnimEnded;
+}
+
 void StartSpriteAnim(struct Sprite *sprite, u8 animNum)
 {
+    sFrameWait[sprite - gSprites] = 0;
     sprite->animNum = animNum;
     sprite->animBeginning = TRUE;
     sprite->animEnded = FALSE;
@@ -1421,6 +1446,7 @@ void StartSpriteAnimIfDifferent(struct Sprite *sprite, u8 animNum)
 void SeekSpriteAnim(struct Sprite *sprite, u8 animCmdIndex)
 {
     u8 temp = sprite->animPaused;
+    sFrameWait[sprite - gSprites] = 0;
     sprite->animCmdIndex = animCmdIndex - 1;
     sprite->animDelayCounter = 0;
     sprite->animBeginning = FALSE;
@@ -1435,6 +1461,7 @@ void SeekSpriteAnim(struct Sprite *sprite, u8 animCmdIndex)
 void StartSpriteAffineAnim(struct Sprite *sprite, u8 animNum)
 {
     u8 matrixNum = GetSpriteMatrixNum(sprite);
+    sAffineWait[sprite - gSprites] = 0;
     AffineAnimStateStartAnim(matrixNum, animNum);
     sprite->affineAnimBeginning = TRUE;
     sprite->affineAnimEnded = FALSE;
@@ -1450,6 +1477,7 @@ void StartSpriteAffineAnimIfDifferent(struct Sprite *sprite, u8 animNum)
 void ChangeSpriteAffineAnim(struct Sprite *sprite, u8 animNum)
 {
     u8 matrixNum = GetSpriteMatrixNum(sprite);
+    sAffineWait[sprite - gSprites] = 0;
     sAffineAnimStates[matrixNum].animNum = animNum;
     sprite->affineAnimBeginning = TRUE;
     sprite->affineAnimEnded = FALSE;

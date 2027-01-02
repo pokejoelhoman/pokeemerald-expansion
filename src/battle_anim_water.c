@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle.h"
 #include "battle_anim.h"
 #include "battle_anim_internal.h"
@@ -609,7 +610,7 @@ static void AnimKnockOffAquaTailStep(struct Sprite *sprite)
     sprite->data[1] &= 0xFF;
     sprite->x2 = Cos(sprite->data[1], 20);
     sprite->y2 = Sin(sprite->data[1], 20);
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 
     sprite->data[2]++;
@@ -666,7 +667,7 @@ static void AnimRainDrop_Step(struct Sprite *sprite)
         sprite->x2++;
         sprite->y2 += 4;
     }
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroySprite(sprite);
 }
 
@@ -919,7 +920,7 @@ static void AnimHydroCannonCharge(struct Sprite *sprite)
 
 static void AnimHydroCannonCharge_Step(struct Sprite *sprite)
 {
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, 120))
         DestroyAnimSprite(sprite);
 }
 

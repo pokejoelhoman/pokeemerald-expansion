@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_anim.h"
 #include "palette.h"
 #include "sprite.h"
@@ -962,7 +963,7 @@ static void AnimBounceBallShrink(struct Sprite *sprite)
         ++sprite->data[0];
         break;
     case 1:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, 48))
             DestroyAnimSprite(sprite);
         break;
     }

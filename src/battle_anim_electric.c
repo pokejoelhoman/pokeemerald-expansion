@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_anim.h"
 #include "constants/rgb.h"
 #include "trig.h"
@@ -593,7 +594,7 @@ static void AnimLightning(struct Sprite *sprite)
 
 static void AnimLightning_Step(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -609,7 +610,7 @@ static void AnimUnusedSpinningFist(struct Sprite *sprite)
 
 static void AnimUnusedSpinningFist_Step(struct Sprite *sprite)
 {
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         DestroySpriteAndMatrix(sprite);
 }
 
@@ -1342,7 +1343,7 @@ void AnimGrowingShockWaveOrb(struct Sprite *sprite)
         sprite->data[0]++;
         break;
     case 1:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
             DestroySpriteAndMatrix(sprite);
         break;
     }
@@ -1542,7 +1543,7 @@ static bool8 CreateShockWaveLightningSprite(struct Task *task, u8 taskId)
 
 static void AnimShockWaveLightning(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
     {
         gTasks[sprite->data[6]].data[sprite->data[7]]--;
         DestroySprite(sprite);
@@ -1590,7 +1591,7 @@ static void AnimIon_Step(struct Sprite *sprite)
         sprite->x2++;
         sprite->y2 += 4;
     }
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroySprite(sprite);
 }
 

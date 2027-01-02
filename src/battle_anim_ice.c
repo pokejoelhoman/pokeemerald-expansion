@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_anim.h"
 #include "bg.h"
 #include "field_weather.h"
@@ -944,7 +945,7 @@ static void AnimWaveFromCenterOfTarget(struct Sprite *sprite)
     }
     else
     {
-        if (sprite->animEnded)
+        if (BattleFrameAnimFinished(sprite))
             DestroyAnimSprite(sprite);
     }
 }
@@ -1759,6 +1760,6 @@ static void AnimSnowflakes_Step(struct Sprite *sprite)
         sprite->y2 += 2;
         sprite->x2--;
     }
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroySprite(sprite);
 }

@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "malloc.h"
 #include "battle_anim.h"
 #include "battle_interface.h"
@@ -1860,7 +1861,7 @@ static void AnimViceGripPincer(struct Sprite *sprite)
 
 static void AnimViceGripPincer_Step(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -1896,7 +1897,7 @@ static void AnimGuillotinePincer(struct Sprite *sprite)
 
 static void AnimGuillotinePincer_Step1(struct Sprite *sprite)
 {
-    if (AnimTranslateLinear(sprite) && sprite->animEnded)
+    if (AnimTranslateLinear(sprite) && BattleFrameAnimFinished(sprite))
     {
         SeekSpriteAnim(sprite, 0);
         sprite->animPaused = 1;
@@ -2675,7 +2676,7 @@ static void AnimSoftBoiledEgg_Step2(struct Sprite *sprite)
 
 static void AnimSoftBoiledEgg_Step3(struct Sprite *sprite)
 {
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
     {
         StartSpriteAffineAnim(sprite, 1);
         sprite->data[0] = 0;
@@ -2962,7 +2963,7 @@ static void AnimTask_SpeedDust_Step(u8 taskId)
 static void AnimSpeedDust(struct Sprite *sprite)
 {
     sprite->invisible = gTasks[sprite->data[0]].data[5];
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
     {
         gTasks[sprite->data[0]].data[sprite->data[1]]--;
         DestroySprite(sprite);
@@ -3461,7 +3462,7 @@ static void AnimSpitUpOrb(struct Sprite *sprite)
 
 static void AnimEyeSparkle_Step(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -3573,7 +3574,7 @@ static void AnimFurySwipes(struct Sprite *sprite)
         StartSpriteAnim(sprite, gBattleAnimArgs[2]);
         sprite->data[0]++;
     }
-    else if (sprite->animEnded)
+    else if (BattleFrameAnimFinished(sprite))
     {
         DestroyAnimSprite(sprite);
     }
@@ -3612,7 +3613,7 @@ static void AnimMovementWaves(struct Sprite *sprite)
 
 static void AnimMovementWaves_Step(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
     {
         if (--sprite->data[0])
             StartSpriteAnim(sprite, sprite->data[1]);

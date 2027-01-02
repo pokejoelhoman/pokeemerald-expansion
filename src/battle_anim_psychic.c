@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "battle_anim.h"
 #include "gpu_regs.h"
 #include "palette.h"
@@ -701,7 +702,7 @@ static void AnimWallSparkle(struct Sprite *sprite)
     }
     else
     {
-        if (sprite->animEnded || sprite->affineAnimEnded)
+        if (BattleFrameAnimFinished(sprite) || BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
             DestroySpriteAndMatrix(sprite);
     }
 }
@@ -762,7 +763,7 @@ static void AnimQuestionMark_Step2(struct Sprite *sprite)
     switch (sprite->data[0])
     {
     case 0:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         {
             FreeOamMatrix(sprite->oam.matrixNum);
             sprite->oam.affineMode = ST_OAM_AFFINE_OFF;
@@ -1323,7 +1324,7 @@ void AnimPsychoBoost(struct Sprite *sprite)
         sprite->data[0]++;
         break;
     case 1:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         {
             PlaySE12WithPanning(SE_M_TELEPORT, BattleAnimAdjustPanning(SOUND_PAN_ATTACKER));
             ChangeSpriteAffineAnim(sprite, 1);

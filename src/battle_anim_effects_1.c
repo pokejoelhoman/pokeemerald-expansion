@@ -1,4 +1,5 @@
 #include "global.h"
+#include "battle_anim_wait.h"
 #include "malloc.h"
 #include "battle_anim.h"
 #include "battle_anim_internal.h"
@@ -2990,7 +2991,7 @@ static void AnimWoodHammerHammer(struct Sprite *sprite)
 
 static void AnimWoodHammerHammer_WaitForPunch(struct Sprite *sprite)
 {
-    if (!sprite->affineAnimEnded)
+    if (!BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         return;
 
     if (sprite->data[6] != 0)
@@ -3019,7 +3020,7 @@ static void AnimWoodHammerHammer_WaitForPunch(struct Sprite *sprite)
 
 static void AnimWoodHammerHammer_WaitForDestruction(struct Sprite *sprite)
 {
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
     {
         DestroySpriteAndMatrix(sprite);
     }
@@ -3261,7 +3262,7 @@ static void AnimMoveSmallCloudAnimate(struct Sprite *sprite)
     sprite->x2 += sprite->data[0];
     sprite->y2 += sprite->data[1];
 
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         DestroyAnimSprite(sprite);
 }
 #define ONE_IF_ZERO(x) ((x) > 0 ? (x) : 1)
@@ -3464,7 +3465,7 @@ static void AnimMoveAccupressureTransition(struct Sprite *sprite)
         }
         break;
     case 1:
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         {
             DestroyAnimSprite(sprite);
         }
@@ -4042,7 +4043,7 @@ static void AnimConstrictBinding_Step2(struct Sprite *sprite)
         sprite->data[2] ^= 1;
     }
 
-    if (sprite->affineAnimEnded)
+    if (BattleAffineAnimFinished(sprite, 32))
     {
         if (--sprite->data[7] > 0)
             StartSpriteAffineAnim(sprite, sprite->data[6]);
@@ -4141,7 +4142,7 @@ void AnimMimicOrb(struct Sprite *sprite)
         break;
     case 1:
         sprite->invisible = FALSE;
-        if (sprite->affineAnimEnded)
+        if (BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         {
             ChangeSpriteAffineAnim(sprite, 1);
             sprite->data[0] = 25;
@@ -4406,7 +4407,7 @@ static void AnimPresentHealParticle(struct Sprite *sprite)
 
     sprite->data[0]++;
     sprite->y2 = sprite->data[1] * sprite->data[0];
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -4536,7 +4537,7 @@ static void AnimTrickBag_Step1(struct Sprite *sprite)
         }
         break;
     case 1:
-        if (sprite->data[3] && sprite->affineAnimEnded)
+        if (sprite->data[3] && BattleAffineAnimFinished(sprite, BATTLE_ANIM_WAIT_LIMIT))
         {
             sprite->data[0] = 0;
             sprite->data[2] = 0;
@@ -5057,7 +5058,7 @@ void AnimNeedleArmSpike_Step(struct Sprite *sprite)
 
 static void AnimWhipHit_WaitEnd(struct Sprite *sprite)
 {
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -5542,7 +5543,7 @@ static void AnimBubbleBurst_Step(struct Sprite *sprite)
         sprite->data[1]++;
     }
 
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -6152,7 +6153,7 @@ static void AnimEndureEnergy_Step(struct Sprite *sprite)
     }
 
     sprite->y -= sprite->data[0];
-    if (sprite->animEnded)
+    if (BattleFrameAnimFinished(sprite))
         DestroyAnimSprite(sprite);
 }
 
@@ -6189,7 +6190,7 @@ static void AnimSharpenSphere_Step(struct Sprite *sprite)
         }
     }
 
-    if (sprite->animEnded && sprite->data[1] > 16 && sprite->invisible)
+    if (BattleFrameAnimFinished(sprite) && sprite->data[1] > 16 && sprite->invisible)
         DestroyAnimSprite(sprite);
 }
 

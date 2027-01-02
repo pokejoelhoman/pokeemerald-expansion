@@ -113,6 +113,7 @@ enum RunSpecial {
     SPECIAL_MENACE,
     SPECIAL_SURPRISE,
     SPECIAL_CLIMATE,
+    SPECIAL_DOUBLE_A,
     SPECIAL_COUNT
 };
 struct RunSpecialData

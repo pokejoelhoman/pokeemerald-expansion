@@ -2775,6 +2775,12 @@ const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =
         .description = COMPOUND_STRING("Attacks change the weather."),
         .aiRating = 7,
     },
+    [ABILITY_PERFECT_POLARITY] =
+    {
+        .name = _("Perfect Polarity"),
+        .description = COMPOUND_STRING("Sp. Atk and Sp. Def +50%."),
+        .aiRating = 7,
+    },
     [ABILITY_ITEM_DUPE] =
     {
         .name = _("Item Dupe"),

@@ -7141,6 +7141,10 @@ static inline u32 CalcAttackStat(struct DamageContext *ctx)
     // attacker's abilities
     switch (ctx->abilities[battlerAtk])
     {
+    case ABILITY_PERFECT_POLARITY:
+        if (IsBattleMoveSpecial(move))
+            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.5));
+        break;
     case ABILITY_HUGE_POWER:
     case ABILITY_PURE_POWER:
         if (IsBattleMovePhysical(move))
@@ -7418,6 +7422,10 @@ static inline u32 CalcDefenseStat(struct DamageContext *ctx)
     // target's abilities
     switch (ctx->abilities[ctx->battlerDef])
     {
+    case ABILITY_PERFECT_POLARITY:
+        if (!usesDefStat)
+            modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.5));
+        break;
     case ABILITY_BEAUTY_SLEEP:
         if (gBattleMons[battlerDef].status1 & STATUS1_SLEEP)
             modifier = uq4_12_multiply_half_down(modifier, UQ_4_12(1.5));

@@ -175,6 +175,60 @@ const struct SpeciesInfo gSpeciesInfo[] =
 
     #include "../run/forms.inc"
 
+    [SPECIES_PLUSLE_DOUBLE_A] =
+    {
+        .baseHP = 80,
+        .baseAttack = 50,
+        .baseDefense = 65,
+        .baseSpeed = 95,
+        .baseSpAttack = 85,
+        .baseSpDefense = 85,
+        .types = MON_TYPES(TYPE_ELECTRIC),
+        .genderRatio = MON_GENDERLESS,
+        .friendship = STANDARD_FRIENDSHIP,
+        .growthRate = GROWTH_MEDIUM_FAST,
+        .eggGroups = MON_EGG_GROUPS(EGG_GROUP_NO_EGGS_DISCOVERED),
+        .abilities = { ABILITY_PERFECT_POLARITY },
+        .speciesName = _("Plus&Minus"),
+        .cryId = CRY_PLUSLE,
+        .natDexNum = NATIONAL_DEX_PLUSLE,
+        .categoryName = _("Cheering"),
+        .height = 4,
+        .weight = 84,
+        .description = COMPOUND_STRING(
+            "They cheer in perfect rhythm. When\n"
+            "their paws meet, sparks fly from\n"
+            "both of their tails."),
+        .pokemonScale = 515,
+        .trainerScale = 256,
+        .frontPic = sDoubleAFront,
+        .frontPicSize = MON_COORDS_SIZE(64, 48),
+        .frontPicYOffset = 9,
+        .frontAnimFrames = ANIM_FRAMES(
+            ANIMCMD_FRAME(0, 10),
+            ANIMCMD_FRAME(1, 10),
+            ANIMCMD_FRAME(0, 10),
+            ANIMCMD_FRAME(1, 10),
+            ANIMCMD_FRAME(0, 10),
+        ),
+        .frontAnimId = ANIM_V_SQUISH_AND_BOUNCE,
+        .backPic = sDoubleABack,
+        .backPicSize = MON_COORDS_SIZE(64, 48),
+        .backPicYOffset = 7,
+        .backAnimId = BACK_ANIM_CONCAVE_ARC_SMALL,
+        .palette = sDoubleAPalette,
+        .shinyPalette = sDoubleAShinyPalette,
+        .iconSprite = sDoubleAIcon,
+        .iconPalIndex = 0,
+        .pokemonJumpType = PKMN_JUMP_TYPE_NONE,
+        FOOTPRINT(Plusle)
+        SHADOW(0, 3, SHADOW_SIZE_M)
+        .levelUpLearnset = sPlusleLevelUpLearnset,
+        .teachableLearnset = sPlusleTeachableLearnset,
+        .eggMoveLearnset = sPlusleEggMoveLearnset,
+        .formSpeciesIdTable = (const u16[]){ SPECIES_PLUSLE, SPECIES_PLUSLE_DOUBLE_A, FORM_SPECIES_END },
+    },
+
     [SPECIES_MISSINGNO] =
     {
         .baseHP = 33,

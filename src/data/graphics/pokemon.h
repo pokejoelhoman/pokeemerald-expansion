@@ -11664,6 +11664,12 @@ const u32 gObjectEventPic_Substitute[] = INCGFX_COMP("graphics/pokemon/question_
 #endif //P_MEGA_EVOLUTIONS
 #endif //P_FAMILY_ELECTRIKE
 
+static const u32 sDoubleAFront[] = INCGFX_U32("graphics/pokemon/double_a/anim_front.png", ".4bpp.smol");
+static const u32 sDoubleABack[] = INCGFX_U32("graphics/pokemon/double_a/back.png", ".4bpp.smol");
+static const u16 sDoubleAPalette[] = INCGFX_U16("graphics/pokemon/double_a/normal.pal", ".gbapal");
+static const u16 sDoubleAShinyPalette[] = INCGFX_U16("graphics/pokemon/double_a/shiny.pal", ".gbapal");
+static const u8 sDoubleAIcon[] = INCGFX_U8("graphics/pokemon/double_a/icon.png", ".4bpp.rlfast");
+
 #if P_FAMILY_PLUSLE
 #if !P_GBA_STYLE_SPECIES_GFX
     const u32 gMonFrontPic_Plusle[] = INCGFX_U32("graphics/pokemon/plusle/anim_front.png", ".4bpp.smol");

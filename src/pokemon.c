@@ -3326,6 +3326,8 @@ const struct HoennMoves *RunHoennMoves(u32 species)
     static const u16 noMoves[] = {MOVE_UNAVAILABLE};
     static const struct HoennMoves empty = {noLevels, noMoves, noMoves, noMoves};
 
+    if (species == SPECIES_PLUSLE_DOUBLE_A)
+        return &sDoubleAMoves;
     if (species >= SPECIES_DEOXYS_ATTACK && species <= SPECIES_DEOXYS_SPEED)
         return &sHoennDeoxysForms[species - SPECIES_DEOXYS_ATTACK];
     species = RunHoennBaseSpecies(species);

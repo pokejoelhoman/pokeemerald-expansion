@@ -401,6 +401,11 @@ const struct RunSpecialData gRunSpecials[SPECIAL_COUNT] =
         .nature = NATURE_MODEST, .item = ITEM_SILVER_POWDER, .shiny = TRUE,
         .moves = {MOVE_BUG_BITE, MOVE_POISON_STING, MOVE_STRING_SHOT, MOVE_HARDEN},
     },
+    [SPECIAL_DOUBLE_A] = {
+        .species = SPECIES_PLUSLE_DOUBLE_A, .nickname = COMPOUND_STRING("Double A"), .floor = 11,
+        .nature = NATURE_TIMID, .item = ITEM_MAGNET,
+        .moves = {MOVE_THUNDERBOLT, MOVE_HELPING_HAND, MOVE_ENCORE, MOVE_WISH},
+    },
     [SPECIAL_CLIMATE] = {
         .species = SPECIES_CASTFORM_CLIMATE, .nickname = COMPOUND_STRING("Forecast"), .floor = 17,
         .nature = NATURE_TIMID, .item = ITEM_MYSTIC_WATER,

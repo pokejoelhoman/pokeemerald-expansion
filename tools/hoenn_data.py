@@ -40,4 +40,15 @@ for table, keys in [("sHoennMoves", species), ("sHoennDeoxysForms", forms)]:
             "    },",
         ])
     lines.append("};")
+# The duo shares all machine, tutor and egg moves. At level 28 each
+# partner contributes a distinct move, so merge by (level, move).
+for key in ("TMMoves", "TutorMoves", "EggMoves"):
+    assert data["PLUSLE"][key] == data["MINUN"][key]
+levels = sorted({(m["Level"], m["Move"]) for name in ("PLUSLE", "MINUN") for m in data[name]["LevelMoves"]})
+lines.append("static const struct HoennMoves sDoubleAMoves = {")
+lines.append("    .levels = (const struct LevelUpMove[]){" +
+             "".join(f"{{{move}, {level}}}, " for level, move in levels) + "{LEVEL_UP_MOVE_END, 0}},")
+for field in ("machines", "eggs", "tutors"):
+    lines.append(f"    .{field} = sHoennMoves[SPECIES_PLUSLE].{field},")
+lines.append("};")
 (target / "hoenn_moves.inc").write_text("\n".join(lines) + "\n")

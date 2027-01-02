@@ -1702,3 +1702,86 @@ SINGLE_BATTLE_TEST("Hoenn specials: Climate Control respects Air Lock")
         EXPECT_EQ(player->species, SPECIES_CASTFORM_CLIMATE);
     }
 }
+
+TEST("Hoenn specials: Double A is one recruit with both Emerald learnsets")
+{
+    EXPECT(RunStartRegion(RUN_REGION_HOENN));
+    RUN.phase = RUN_WILD;
+    RUN.floor = 11;
+    RUN.special = SPECIAL_DOUBLE_A;
+    RUN.hoenn.specialStage = 4;
+    RUN.hoenn.roamerSpecies = RUN.hoenn.roamerSlots = RUN.hoenn.roamerShiny = 0;
+    EXPECT(RunCanContinue());
+    RunGenerateWild();
+    EXPECT_EQ(gPartiesCount[B_TRAINER_OPPONENT_A], 1);
+    struct Pokemon mon = gParties[B_TRAINER_OPPONENT_A][0];
+    EXPECT_EQ(GetMonData(&mon, MON_DATA_SPECIES), SPECIES_PLUSLE_DOUBLE_A);
+    EXPECT_EQ(GetMonData(&mon, MON_DATA_LEVEL), 28);
+    EXPECT_EQ(GetMonAbility(&mon), ABILITY_PERFECT_POLARITY);
+    EXPECT_EQ(GetNature(&mon), NATURE_TIMID);
+    EXPECT_EQ(GetMonData(&mon, MON_DATA_HELD_ITEM), ITEM_MAGNET);
+    EXPECT_EQ(GetMonData(&mon, MON_DATA_MOVE1), MOVE_THUNDERBOLT);
+    EXPECT_EQ(GetMonData(&mon, MON_DATA_MOVE2), MOVE_HELPING_HAND);
+    EXPECT_EQ(GetMonData(&mon, MON_DATA_MOVE3), MOVE_ENCORE);
+    EXPECT_EQ(GetMonData(&mon, MON_DATA_MOVE4), MOVE_WISH);
+    RUN.phase = RUN_TUTOR;
+    struct RunTutorList list;
+    RunTutorMoves(&mon, &list);
+    EXPECT(HasHoennLesson(&list, MOVE_FAKE_TEARS, TUTOR_LEVEL));
+    EXPECT(HasHoennLesson(&list, MOVE_CHARM, TUTOR_LEVEL));
+    for (u32 i = 0; i < list.count; i++)
+        EXPECT_NE(list.moves[i], MOVE_ELECTROWEB);
+    EXPECT(!CanLearnTeachableMove(SPECIES_PLUSLE_DOUBLE_A, MOVE_ELECTROWEB));
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_PLUSLE, 0), ABILITY_PLUS);
+    EXPECT_EQ(GetSpeciesAbility(SPECIES_MINUN, 0), ABILITY_MINUS);
+}
+
+SINGLE_BATTLE_TEST("Hoenn specials: Perfect Polarity gives both special stats a 1.5 multiplier in singles", s16 dealt, s16 taken)
+{
+    enum Species species;
+    u32 stat;
+    PARAMETRIZE { species = SPECIES_PLUSLE_DOUBLE_A; stat = 100; }
+    PARAMETRIZE { species = SPECIES_PLUSLE; stat = 150; }
+    PARAMETRIZE { species = SPECIES_PLUSLE; stat = 100; }
+    GIVEN {
+        PLAYER(species) { SpAttack(stat); SpDefense(stat); Speed(200); MaxHP(800); HP(800); }
+        OPPONENT(SPECIES_WOBBUFFET) { SpAttack(100); SpDefense(100); Speed(50); MaxHP(800); HP(800); }
+    } WHEN {
+        TURN { MOVE(player, MOVE_WATER_GUN); MOVE(opponent, MOVE_WATER_GUN); }
+    } SCENE {
+        HP_BAR(opponent, captureDamage: &results[i].dealt);
+        HP_BAR(player, captureDamage: &results[i].taken);
+    } FINALLY {
+        EXPECT_EQ(results[0].dealt, results[1].dealt);
+        EXPECT_EQ(results[0].taken, results[1].taken);
+        EXPECT_GT(results[0].dealt, results[2].dealt);
+        EXPECT_GT(results[2].taken, results[0].taken);
+    }
+}
+
+DOUBLE_BATTLE_TEST("Hoenn specials: Perfect Polarity works beside an unrelated ally and leaves physical stats alone", s16 dealt, s16 taken)
+{
+    enum Species species;
+    enum Move move;
+    u32 stat;
+    PARAMETRIZE { species = SPECIES_PLUSLE_DOUBLE_A; stat = 100; move = MOVE_WATER_GUN; }
+    PARAMETRIZE { species = SPECIES_PLUSLE; stat = 150; move = MOVE_WATER_GUN; }
+    PARAMETRIZE { species = SPECIES_PLUSLE_DOUBLE_A; stat = 100; move = MOVE_TACKLE; }
+    PARAMETRIZE { species = SPECIES_PLUSLE; stat = 100; move = MOVE_TACKLE; }
+    GIVEN {
+        PLAYER(species) { Attack(100); Defense(100); SpAttack(stat); SpDefense(stat); Speed(200); MaxHP(800); HP(800); }
+        PLAYER(SPECIES_KECLEON) { Speed(100); }
+        OPPONENT(SPECIES_WOBBUFFET) { Speed(50); MaxHP(800); HP(800); }
+        OPPONENT(SPECIES_WOBBUFFET) { Speed(30); }
+    } WHEN {
+        TURN { MOVE(playerLeft, move, target: opponentLeft); MOVE(opponentLeft, move, target: playerLeft); }
+    } SCENE {
+        HP_BAR(opponentLeft, captureDamage: &results[i].dealt);
+        HP_BAR(playerLeft, captureDamage: &results[i].taken);
+    } FINALLY {
+        EXPECT_EQ(results[0].dealt, results[1].dealt);
+        EXPECT_EQ(results[0].taken, results[1].taken);
+        EXPECT_EQ(results[2].dealt, results[3].dealt);
+        EXPECT_EQ(results[2].taken, results[3].taken);
+    }
+}

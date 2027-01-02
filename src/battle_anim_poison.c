@@ -648,6 +648,9 @@ void AnimBubbleEffect(struct Sprite *sprite)
         sprite->y += gBattleAnimArgs[1];
     }
 
+    // The bubble normally finishes its scale animation in just over 20 frames.
+    // Bound its lifetime so a stalled affine animation cannot block damage.
+    sprite->data[2] = 32;
     sprite->callback = AnimBubbleEffect_Step;
 }
 
@@ -658,7 +661,7 @@ static void AnimBubbleEffect_Step(struct Sprite *sprite)
     sprite->data[1] += 0x30;
     sprite->y2 = -(sprite->data[1] >> 8);
 
-    if (sprite->affineAnimEnded)
+    if (sprite->affineAnimEnded || --sprite->data[2] == 0)
         DestroyAnimSprite(sprite);
 }
 

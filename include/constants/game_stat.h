@@ -55,7 +55,9 @@
 #define GAME_STAT_PLAYED_BERRY_CRUSH          51
 #define GAME_STAT_DEXNAV_SCANNED              52
 
-#define NUM_USED_GAME_STATS                   53
+// Regional wins use consecutive slots indexed by RunRegion.
+#define GAME_STAT_REGION_WINS_START           53
+#define NUM_USED_GAME_STATS                   56
 #define NUM_GAME_STATS                        64
 
 #endif // GUARD_CONSTANTS_GAME_STAT_H

@@ -622,6 +622,9 @@ TEST("Johto finale: six regional fights, presentation, rewards and final payout"
     static const u16 battle[] = {MUS_RG_VS_TRAINER, MUS_RG_VS_TRAINER, MUS_RG_VS_CHAMPION,
         MUS_RG_VS_GYM_LEADER, MUS_RG_VS_LEGEND, MUS_RG_VS_CHAMPION};
     SetJohto();
+    // Reset the post-battle preview before checking each current boss.
+    RUN.phase = RUN_PREP;
+    RunContinue();
     for (u32 i = 0; i < ARRAY_COUNT(prizes); i++)
     {
         RUN.floor = RUN_GAUNTLET + i;

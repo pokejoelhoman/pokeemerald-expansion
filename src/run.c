@@ -11,6 +11,7 @@
 #include "evolution_scene.h"
 #include "field_screen_effect.h"
 #include "hall_of_fame_frlg.h"
+#include "international_string_util.h"
 #include "item.h"
 #include "item_menu.h"
 #include "main_menu.h"
@@ -120,6 +121,9 @@ static const struct RunRegionConfig sRegions[] = {
     },
 };
 _Static_assert(ARRAY_COUNT(sRegions) == RUN_REGION_COUNT, "Register every released region");
+
+_Static_assert(GAME_STAT_REGION_WINS_START + RUN_REGION_COUNT <= NUM_USED_GAME_STATS, "Reserve a win counter for each region");
+_Static_assert(NUM_USED_GAME_STATS <= NUM_GAME_STATS, "Game stats must fit the save");
 
 bool32 RunRegionEnabled(u32 region)
 {
@@ -479,6 +483,11 @@ void RunContinue(void)
         Go(INVALID);
         return;
     }
+    // Older saves only identify the most recent victory if it is still
+    // the current checkpoint. Reopening the same save must never add a win.
+    if (RUN.phase == RUN_WON && RUN.floor == RUN_END && GetGameStat(GAME_STAT_ENTERED_HOF)
+        && !GetGameStat(GAME_STAT_REGION_WINS_START + RUN.region))
+        SetGameStat(GAME_STAT_REGION_WINS_START + RUN.region, 1);
     RestoreMilestones(RUN.floor - 1);
     // Older 30-battle saves have no schedule. Derive it from their original seed.
     if (!RUN.wildSlots)
@@ -1007,6 +1016,7 @@ static void Pay(void)
         UI.pickup = ITEM_NONE;
     if (RUN.floor == RUN_END)
     {
+        IncrementGameStat(GAME_STAT_REGION_WINS_START + RUN.region);
         RUN.phase = RUN_WON;
         return;
     }
@@ -1530,8 +1540,15 @@ static void DrawRegions(void)
             Row(y, sRegions[i].name);
             if (!RunRegionEnabled(i))
                 Print(115, y, T("Coming soon"));
-            else if (active && i == RUN.region)
-                Print(115, y, T("{COLOR BLUE}Continue"));
+            else
+            {
+                u8 wins[9];
+                if (active && i == RUN.region)
+                    Print(72, y, T("{COLOR BLUE}Continue"));
+                Print(134, y, T("Wins"));
+                ConvertIntToDecimalStringN(wins, GetGameStat(GAME_STAT_REGION_WINS_START + i), STR_CONV_MODE_LEFT_ALIGN, 8);
+                Print(GetStringRightAlignXOffset(FONT_NORMAL, wins, 212), y, wins);
+            }
         }
     }
     UI.count = count;

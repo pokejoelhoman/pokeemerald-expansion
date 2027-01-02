@@ -726,8 +726,7 @@ u8 HandleSavingData(u8 saveType)
             EraseFlashSector(i);
         [[fallthrough]];
     case SAVE_HALL_OF_FAME:
-        if (GetGameStat(GAME_STAT_ENTERED_HOF) < 999)
-            IncrementGameStat(GAME_STAT_ENTERED_HOF);
+        IncrementGameStat(GAME_STAT_ENTERED_HOF);
 
         // Write the full save slot first
         CopyPartyAndObjectsToSave();

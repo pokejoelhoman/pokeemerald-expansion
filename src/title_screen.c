@@ -565,7 +565,7 @@ void CB2_InitTitleScreen(void)
 {
     if (IS_FRLG)
     {
-        CB2_InitTitleScreenFrlg();
+        CB2_InitCircuitTitle();
         return;
     }
     switch (gMain.state)

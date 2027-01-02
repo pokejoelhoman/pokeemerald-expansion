@@ -15,7 +15,10 @@ TEST("Regional wins: only a completed legacy checkpoint can identify a historica
         RUN.phase = RUN_LOST;
         RunContinue();
         EXPECT_EQ(GetGameStat(stat), 0);
+        EXPECT_EQ(RunRegionWins(region), 0);
         RUN.phase = RUN_WON;
+        EXPECT_EQ(RunRegionWins(region), 1);
+        EXPECT_EQ(GetGameStat(stat), 0); // Title preview must be read-only.
         RunContinue();
         RunContinue();
         EXPECT_EQ(GetGameStat(stat), 1);

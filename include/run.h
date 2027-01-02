@@ -38,6 +38,7 @@ enum RunRegion {
     RUN_REGION_KANTO = 0, RUN_REGION_JOHTO, RUN_REGION_HOENN, RUN_REGION_COUNT
 };
 bool32 RunRegionEnabled(u32 region);
+u32 RunRegionWins(u32 region);
 bool32 RunStartRegion(u32 region);
 bool32 RunCanContinue(void);
 void RunChooseRegion(void);

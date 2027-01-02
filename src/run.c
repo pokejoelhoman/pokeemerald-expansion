@@ -467,6 +467,18 @@ bool32 RunCanContinue(void)
         && (!RunIsHoenn() || RunHoennScheduleValid());
 }
 
+// The title can read legacy victories before Continue persists them.
+u32 RunRegionWins(u32 region)
+{
+    if (!RunRegionEnabled(region))
+        return 0;
+    u32 wins = GetGameStat(GAME_STAT_REGION_WINS_START + region);
+    if (!wins && RUN.region == region && RUN.phase == RUN_WON && RUN.floor == RUN_END
+        && RunCanContinue() && GetGameStat(GAME_STAT_ENTERED_HOF))
+        return 1;
+    return wins;
+}
+
 void RunContinue(void)
 {
     InitUi();
@@ -483,11 +495,7 @@ void RunContinue(void)
         Go(INVALID);
         return;
     }
-    // Older saves only identify the most recent victory if it is still
-    // the current checkpoint. Reopening the same save must never add a win.
-    if (RUN.phase == RUN_WON && RUN.floor == RUN_END && GetGameStat(GAME_STAT_ENTERED_HOF)
-        && !GetGameStat(GAME_STAT_REGION_WINS_START + RUN.region))
-        SetGameStat(GAME_STAT_REGION_WINS_START + RUN.region, 1);
+    SetGameStat(GAME_STAT_REGION_WINS_START + RUN.region, RunRegionWins(RUN.region));
     RestoreMilestones(RUN.floor - 1);
     // Older 30-battle saves have no schedule. Derive it from their original seed.
     if (!RUN.wildSlots)
@@ -1546,7 +1554,7 @@ static void DrawRegions(void)
                 if (active && i == RUN.region)
                     Print(72, y, T("{COLOR BLUE}Continue"));
                 Print(134, y, T("Wins"));
-                ConvertIntToDecimalStringN(wins, GetGameStat(GAME_STAT_REGION_WINS_START + i), STR_CONV_MODE_LEFT_ALIGN, 8);
+                ConvertIntToDecimalStringN(wins, RunRegionWins(i), STR_CONV_MODE_LEFT_ALIGN, 8);
                 Print(GetStringRightAlignXOffset(FONT_NORMAL, wins, 212), y, wins);
             }
         }
